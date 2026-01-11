@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser"
 import GlobalErrorHandler from "./app/middlewares/globalErrorHandler"
 import router from "./app/routes"
 import morgan from "morgan"
+import { redis } from "./redis"
 
 const app: Application = express()
 export const corsOptions = {
@@ -14,6 +15,13 @@ export const corsOptions = {
   allowedHeaders: ["Content-Type", "Authorization"],
   credentials: true,
 }
+
+async function connectRedis() {
+  await redis.connect()
+  console.log("Redis connected successfully")
+}
+
+connectRedis()
 
 // Middleware setup
 app.use(cors(corsOptions))

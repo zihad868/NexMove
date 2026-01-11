@@ -1,23 +1,12 @@
-import { UserRole, UserStatus } from "@prisma/client";
+import { UserRole, UserStatus } from "@prisma/client"
 
 export interface IUser {
-  id?: string;
-  email: string;
-  firstName: string;
-  lastName: string;
-  password: string;
-  role: UserRole;
-  profession:string;
-  promoCode:string;
-  status: UserStatus;
-  isDeleted:boolean;
-  createdAt?: Date;
-  updatedAt?: Date;
-}
-
-export type IUserFilterRequest = {
-  name?: string | undefined;
-  email?: string | undefined;
-  contactNumber?: string | undefined;
-  searchTerm?: string | undefined;
+  id?: string
+  name: string
+  email: string
+  profileImage?: string | null
+  phoneNumber?: string | null
+  role?: UserRole
+  status?: UserStatus
+  isVerified?: boolean
 }

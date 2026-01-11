@@ -1,6 +1,5 @@
 import prisma from "../../../shared/prisma"
 import ApiError from "../../../errors/ApiErrors"
-import { IUser, IUserFilterRequest } from "./user.interface"
 import * as bcrypt from "bcrypt"
 import { IPaginationOptions } from "../../../interfaces/paginations"
 import { paginationHelper } from "../../../helpers/paginationHelper"
@@ -13,7 +12,10 @@ import { jwtHelpers } from "../../../helpers/jwtHelpers"
 import { Secret } from "jsonwebtoken"
 
 // Create a new user in the database.
-const createUserIntoDb = async (payload: User) => {
+const createUserIntoDb = async (
+  payload: User,
+  role: UserRole = UserRole.USER
+) => {
   const existingUser = await prisma.user.findFirst({
     where: {
       email: payload.email,
@@ -33,6 +35,8 @@ const createUserIntoDb = async (payload: User) => {
     Number(config.bcrypt_salt_rounds)
   )
 
+  payload.role = role
+
   const result = await prisma.$transaction(async (prisma) => {
     const result = await prisma.user.create({
       data: { ...payload, password: hashedPassword },
@@ -40,6 +44,8 @@ const createUserIntoDb = async (payload: User) => {
         id: true,
         name: true,
         email: true,
+        phoneNumber: true,
+        profileImage: true,
         role: true,
         createdAt: true,
         updatedAt: true,
@@ -121,7 +127,7 @@ const getUsersFromDb = async (query: any) => {
 }
 
 // update profile by user won profile uisng token or email and id
-const updateProfile = async (user: IUser, payload: User) => {
+const updateProfile = async (user: User, payload: User) => {
   const userInfo = await prisma.user.findUnique({
     where: {
       email: user.email,
@@ -166,7 +172,7 @@ const updateProfile = async (user: IUser, payload: User) => {
 }
 
 // update user data into database by id fir admin
-const updateUserIntoDb = async (payload: IUser, id: string) => {
+const updateUserIntoDb = async (payload: User, id: string) => {
   const userInfo = await prisma.user.findUniqueOrThrow({
     where: {
       id: id,

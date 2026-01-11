@@ -17,15 +17,32 @@ model User {
   isVerified   Boolean    @default(false)
   needsPasswordChange Boolean @default(false)
 
-  customerId String?
   role         UserRole   @default(USER)
   status       UserStatus @default(ACTIVE)
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
+  Driver Driver[]
+
   @@map("Users")
   Otp Otp[]
 }
+
+model Driver{
+  id           String     @id @default(auto()) @map("_id") @db.ObjectId
+  userId       String     @map("user_id") @db.ObjectId
+  licenseNumber String
+  vehicleDetails String
+  isAvailable  Boolean    @default(true)
+  isVerified Boolean @default(false)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("Drivers")
+}
+
 
 model Otp {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
@@ -41,10 +58,10 @@ model Otp {
 }
 
 enum UserRole {
-  ADMIN
-  TEACHER
-  SUPER_ADMIN
   USER
+  DRIVER
+  SUPER_ADMIN
+  ADMIN
 }
 
 enum UserStatus {
