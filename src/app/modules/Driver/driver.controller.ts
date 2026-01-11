@@ -13,7 +13,7 @@ const createDriver = catchAsync(async (req, res) => {
 })
 
 const getAllDrivers = catchAsync(async (req, res) => {
-  const drivers = await DriverServices.getAllDrivers
+  const drivers = await DriverServices.getAllDrivers()
   sendResponse(res, {
     statusCode: 200,
     message: "Drivers fetched successfully",
@@ -21,7 +21,18 @@ const getAllDrivers = catchAsync(async (req, res) => {
   })
 })
 
+const updateDriverLocation = catchAsync(async (req, res) => {
+  console.log("updating driver location")
+  await DriverServices.updateDriverLocation(req.body)
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Driver location updated successfully",
+    data: null,
+  })
+})
+
 export const DriverController = {
   createDriver,
   getAllDrivers,
+  updateDriverLocation,
 }
