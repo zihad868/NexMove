@@ -1,7 +1,11 @@
 import express from "express"
 import { userRoutes } from "../modules/User/user.route"
 import { AuthRoutes } from "../modules/Auth/auth.routes"
-import { driverRoutes } from "../modules/Driver/driver.route"
+import { DriverRoutes } from "../modules/Driver/driver.route"
+import { RideRoutes } from "../modules/Ride/ride.route"
+import { notificationRoutes } from "../modules/Ride/notification.route"
+import { locationRoutes } from "../modules/Ride/location.route"
+import { SSERoutes } from "../middlewares/sse"
 
 const router = express.Router()
 
@@ -16,7 +20,23 @@ const moduleRoutes = [
   },
   {
     path: "/drivers",
-    route: driverRoutes,
+    route: DriverRoutes,
+  },
+  {
+    path: "/rides",
+    route: RideRoutes,
+  },
+  {
+    path: "/notifications",
+    route: notificationRoutes,
+  },
+  {
+    path: "/locations",
+    route: locationRoutes,
+  },
+  {
+    path: "/notifications",
+    route: SSERoutes,
   },
 ]
 

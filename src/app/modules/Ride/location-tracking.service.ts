@@ -1,0 +1,243 @@
+import redis from "../../../redis"
+import { notificationService } from "./notification.service"
+import { emitToRide } from "../../helpers/socketHelper"
+
+/**
+ * Real-time Location Tracking Service
+ * Handles driver location updates and broadcasts to users in real-time
+ */
+
+const DRIVER_LOCATION_TTL = 3600 // 1 hour
+const LOCATION_UPDATE_INTERVAL = 5000 // 5 seconds
+
+/**
+ * Update driver's real-time location and broadcast to watching users
+ */
+const updateDriverLocation = async (
+  driverId: string,
+  lat: number,
+  lng: number,
+  rideId?: string
+) => {
+  const driverKey = `driver:${driverId}`
+  const liveKey = "drivers:live"
+
+  const timestamp = new Date().toISOString()
+
+  // Update location in Redis
+  await Promise.all([
+    // Store in hash for location details
+    redis.hset(driverKey, {
+      lat: lat.toString(),
+      lng: lng.toString(),
+      lastUpdated: timestamp,
+      isOnline: "true",
+    }),
+
+    // Add to sorted set for geo-spatial queries
+    redis.geoadd(liveKey, lng, lat, driverKey),
+
+    // Set expiration
+    redis.expire(driverKey, DRIVER_LOCATION_TTL),
+  ])
+
+  // If driver is on an active ride, notify the user
+  if (rideId) {
+    await broadcastLocationToUser(rideId, driverId, lat, lng)
+  }
+
+  return {
+    driverId,
+    lat,
+    lng,
+    timestamp,
+  }
+}
+
+/**
+ * Broadcast driver location to watching user in real-time
+ */
+const broadcastLocationToUser = async (
+  rideId: string,
+  driverId: string,
+  lat: number,
+  lng: number
+) => {
+  const channel = `ride:${rideId}:location`
+  const payload = {
+    driverId,
+    lat,
+    lng,
+    timestamp: new Date().toISOString(),
+  }
+
+  await redis.publish(channel, JSON.stringify(payload))
+
+  // Also emit via Socket.IO for WebSocket clients
+  emitToRide(rideId, "location-update", payload)
+}
+
+/**
+ * Get driver's current location
+ */
+const getDriverLocation = async (driverId: string) => {
+  const driverKey = `driver:${driverId}`
+  const location = await redis.hgetall(driverKey)
+
+  if (!location || !location.lat || !location.lng) {
+    return null
+  }
+
+  return {
+    driverId,
+    lat: parseFloat(location.lat),
+    lng: parseFloat(location.lng),
+    lastUpdated: location.lastUpdated,
+    isOnline: location.isOnline === "true",
+  }
+}
+
+/**
+ * Find nearby drivers within radius
+ */
+const getNearbyDrivers = async (
+  lat: number,
+  lng: number,
+  radiusMeters: number = 7000,
+  limit: number = 20
+) => {
+  const nearbyDrivers = await redis.georadius(
+    "drivers:live",
+    lng,
+    lat,
+    radiusMeters,
+    "m",
+    "WITHCOORD",
+    "WITHDIST",
+    "ASC",
+    "COUNT",
+    limit
+  )
+
+  return nearbyDrivers.map((item: any) => ({
+    driverId: item[0].split(":")[1],
+    distance: parseFloat(item[1]),
+    coordinates: {
+      lat: item[2][1],
+      lng: item[2][0],
+    },
+  }))
+}
+
+/**
+ * Calculate ETA to destination
+ * Simple calculation: distance / average speed
+ * In production, use actual routing API (Google Maps, etc.)
+ */
+const calculateETA = (
+  driverLat: number,
+  driverLng: number,
+  destLat: number,
+  destLng: number,
+  avgSpeedKmh: number = 40 // Average city speed
+) => {
+  const distance = haversineDistance(driverLat, driverLng, destLat, destLng)
+  const etaMinutes = Math.ceil((distance / avgSpeedKmh) * 60)
+  return etaMinutes
+}
+
+/**
+ * Calculate distance between two coordinates (Haversine formula)
+ */
+const haversineDistance = (
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number => {
+  const R = 6371 // Earth's radius in km
+  const dLat = toRad(lat2 - lat1)
+  const dLon = toRad(lon2 - lon1)
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2)
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  return R * c
+}
+
+const toRad = (deg: number): number => {
+  return deg * (Math.PI / 180)
+}
+
+/**
+ * Set driver as online
+ */
+const setDriverOnline = async (driverId: string, lat: number, lng: number) => {
+  return updateDriverLocation(driverId, lat, lng)
+}
+
+/**
+ * Set driver as offline
+ */
+const setDriverOffline = async (driverId: string) => {
+  const driverKey = `driver:${driverId}`
+  await redis.hset(driverKey, "isOnline", "false")
+}
+
+/**
+ * Get driver's online status
+ */
+const isDriverOnline = async (driverId: string) => {
+  const location = await getDriverLocation(driverId)
+  return location?.isOnline ?? false
+}
+
+/**
+ * Subscribe to driver location updates (for real-time tracking)
+ */
+const subscribeToLocationUpdates = (rideId: string) => {
+  const channel = `ride:${rideId}:location`
+  return channel
+}
+
+/**
+ * Subscribe to ride notifications
+ */
+const subscribeToRideNotifications = (rideId: string) => {
+  const channel = `ride:${rideId}:notifications`
+  return channel
+}
+
+/**
+ * Publish location update to ride channel
+ */
+const publishLocationUpdate = async (
+  rideId: string,
+  location: {
+    driverId: string
+    lat: number
+    lng: number
+    timestamp: string
+  }
+) => {
+  const channel = `ride:${rideId}:location`
+  await redis.publish(channel, JSON.stringify(location))
+}
+
+export const locationTrackingService = {
+  updateDriverLocation,
+  broadcastLocationToUser,
+  getDriverLocation,
+  getNearbyDrivers,
+  calculateETA,
+  haversineDistance,
+  setDriverOnline,
+  setDriverOffline,
+  isDriverOnline,
+  subscribeToLocationUpdates,
+  subscribeToRideNotifications,
+  publishLocationUpdate,
+}

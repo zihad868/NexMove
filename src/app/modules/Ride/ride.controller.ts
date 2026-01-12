@@ -1,0 +1,176 @@
+import { Request, Response } from "express"
+import catchAsync from "../../../shared/catchAsync"
+import sendResponse from "../../../shared/sendResponse"
+import { RideServices } from "./ride.service"
+import ApiError from "../../../errors/ApiErrors"
+
+/**
+ * User creates a ride request
+ * POST /rides
+ */
+const createRide = catchAsync(async (req: Request, res: Response) => {
+  const result = await RideServices.createRide(req.body)
+
+  sendResponse(res, {
+    statusCode: 201,
+    message: "Ride request created successfully",
+    data: result,
+  })
+})
+
+/**
+ * Driver views available rides nearby
+ * GET /rides/available
+ */
+const getAvailableRides = catchAsync(async (req: Request, res: Response) => {
+  const { driverId } = req.query
+
+  if (!driverId || typeof driverId !== "string") {
+    throw new ApiError(400, "Driver ID is required")
+  }
+
+  const rides = await RideServices.getAvailableRidesForDriver(driverId)
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Available rides fetched successfully",
+    data: rides,
+  })
+})
+
+/**
+ * Driver makes a counter-offer
+ * POST /rides/:id/counter-offer
+ */
+const makeCounterOffer = catchAsync(async (req: Request, res: Response) => {
+  const { id: rideId } = req.params
+  const payload = { ...req.body, rideId }
+
+  const offer = await RideServices.makeCounterOffer(payload)
+
+  sendResponse(res, {
+    statusCode: 201,
+    message: "Counter-offer submitted successfully",
+    data: offer,
+  })
+})
+
+/**
+ * User accepts a counter-offer
+ * POST /rides/:id/accept-offer
+ */
+const acceptCounterOffer = catchAsync(async (req: Request, res: Response) => {
+  const { id: rideId } = req.params
+  const { offerId, userId } = req.body
+
+  const ride = await RideServices.acceptCounterOffer({
+    userId,
+    rideId,
+    offerId,
+  })
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Offer accepted successfully",
+    data: ride,
+  })
+})
+
+/**
+ * Driver accepts ride at original price
+ * POST /rides/:id/accept
+ */
+const acceptRide = catchAsync(async (req: Request, res: Response) => {
+  const { id: rideId } = req.params
+  const { driverId } = req.body
+
+  const ride = await RideServices.acceptRideDirectly({ driverId, rideId })
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Ride accepted successfully",
+    data: ride,
+  })
+})
+
+/**
+ * Get ride details by ID
+ * GET /rides/:id
+ */
+const getRideById = catchAsync(async (req: Request, res: Response) => {
+  const { id: rideId } = req.params
+  const { requesterId } = req.query
+
+  if (!requesterId || typeof requesterId !== "string") {
+    throw new ApiError(400, "Requester ID is required")
+  }
+
+  const ride = await RideServices.getRideById(rideId, requesterId)
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Ride details fetched successfully",
+    data: ride,
+  })
+})
+
+/**
+ * Get user's rides
+ * GET /rides/user/:userId
+ */
+const getUserRides = catchAsync(async (req: Request, res: Response) => {
+  const { userId } = req.params
+
+  const rides = await RideServices.getUserRides(userId)
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "User rides fetched successfully",
+    data: rides,
+  })
+})
+
+/**
+ * Get driver's rides
+ * GET /rides/driver/:driverId
+ */
+const getDriverRides = catchAsync(async (req: Request, res: Response) => {
+  const { driverId } = req.params
+
+  const rides = await RideServices.getDriverRides(driverId)
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Driver rides fetched successfully",
+    data: rides,
+  })
+})
+
+/**
+ * Update ride status (start, complete, cancel)
+ * PATCH /rides/:id/status
+ */
+const updateRideStatus = catchAsync(async (req: Request, res: Response) => {
+  const { id: rideId } = req.params
+  const { status, requesterId } = req.body
+
+  const ride = await RideServices.updateRideStatus(rideId, status, requesterId)
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Ride status updated successfully",
+    data: ride,
+  })
+})
+
+export const RideController = {
+  createRide,
+  getAvailableRides,
+  makeCounterOffer,
+  acceptCounterOffer,
+  acceptRide,
+  getRideById,
+  getUserRides,
+  getDriverRides,
+  updateRideStatus,
+}

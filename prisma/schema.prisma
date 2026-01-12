@@ -23,6 +23,8 @@ model User {
   updatedAt    DateTime   @updatedAt
 
   Driver Driver[]
+  rides Ride[] @relation("UserRides")
+  notifications Notification[]
 
   @@map("Users")
   Otp Otp[]
@@ -39,6 +41,8 @@ model Driver{
   updatedAt    DateTime   @updatedAt
 
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rides    Ride[]   @relation("DriverRides")
+  rideOffers RideOffer[]
 
   @@map("Drivers")
 }
@@ -57,6 +61,102 @@ model Otp {
   @@map("Otps")
 }
 
+model Ride {
+  id                 String       @id @default(auto()) @map("_id") @db.ObjectId
+  userId             String       @map("user_id") @db.ObjectId
+  driverId           String?      @map("driver_id") @db.ObjectId
+  
+  pickupLat          Float
+  pickupLng          Float
+  pickupAddress      String?
+  
+  destinationLat     Float
+  destinationLng     Float
+  destinationAddress String?
+  
+  offeredPrice       Float
+  finalPrice         Float?
+  
+  status             RideStatus   @default(PENDING)
+  
+  // Real-time tracking
+  startedAt          DateTime?    // When ride actually started (driver arrived at pickup)
+  completedAt        DateTime?    // When ride was completed
+  cancelledAt        DateTime?    // When ride was cancelled
+  cancelReason       String?      // Reason for cancellation
+  
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  
+  user               User         @relation("UserRides", fields: [userId], references: [id], onDelete: Cascade)
+  driver             Driver?      @relation("DriverRides", fields: [driverId], references: [id])
+  offers             RideOffer[]
+  stops              RideStop[]
+  notifications      Notification[]
+  
+  @@map("Rides")
+}
+
+model RideOffer {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  rideId      String   @map("ride_id") @db.ObjectId
+  driverId    String   @map("driver_id") @db.ObjectId
+  
+  offeredPrice Float
+  message      String?
+  status       OfferStatus @default(PENDING)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  ride        Ride     @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  driver      Driver   @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  
+  @@map("RideOffers")
+}
+
+model RideStop {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  rideId    String   @map("ride_id") @db.ObjectId
+  
+  sequence  Int      // Order of stops: 1, 2, 3, etc.
+  lat       Float
+  lng       Float
+  address   String?
+  
+  arrivedAt DateTime?  // When driver arrived at this stop
+  status    StopStatus @default(PENDING)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  ride      Ride     @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  
+  @@map("RideStops")
+}
+
+enum RideStatus {
+  PENDING
+  NEGOTIATING
+  ACCEPTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum StopStatus {
+  PENDING
+  ARRIVED
+  SKIPPED
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+}
+
 enum UserRole {
   USER
   DRIVER
@@ -68,4 +168,42 @@ enum UserStatus {
   ACTIVE
   INACTIVE
   BLOCKED
+}
+
+model Notification {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  rideId      String   @map("ride_id") @db.ObjectId
+  userId      String   @map("user_id") @db.ObjectId // Could be driver or rider
+  
+  type        NotificationType
+  title       String
+  message     String
+  
+  // Payload for real-time data
+  data        String?  // JSON stringified data
+  
+  isRead      Boolean  @default(false)
+  readAt      DateTime?
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  ride        Ride     @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("Notifications")
+}
+
+enum NotificationType {
+  RIDE_REQUESTED
+  OFFER_RECEIVED
+  OFFER_ACCEPTED
+  OFFER_REJECTED
+  OFFER_COUNTER
+  DRIVER_ARRIVED
+  RIDE_STARTED
+  STOP_REACHED
+  RIDE_COMPLETED
+  RIDE_CANCELLED
+  DRIVER_LOCATION_UPDATE
 }

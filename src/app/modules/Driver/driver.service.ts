@@ -71,7 +71,7 @@ export const updateDriverLocation = async (data: {
     await redis.geoadd("drivers:live", lng, lat, memberName)
 
     await redis.del(memberName)
-    
+
     // Store driver data in hash
     await redis.hset(memberName, "lat", String(lat))
     await redis.hset(memberName, "lng", String(lng))
@@ -88,8 +88,104 @@ export const updateDriverLocation = async (data: {
   }
 }
 
+const findNearbyDrivers = async (params: {
+  latitude: number
+  longitude: number
+  radiusMeters?: number // default 7000 (7km)
+  limit?: number // default 10
+}): Promise<{
+  count: number
+  drivers: Array<{
+    driverId: string
+    distanceKm: string
+    latitude: number
+    longitude: number
+    name?: string
+    vehicleDetails?: string
+    licenseNumber?: string
+    // add rating, vehicleType etc if you have them
+  }>
+}> => {
+  const { latitude, longitude, radiusMeters = 7000, limit = 10 } = params
+
+  // Input validation
+  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+    throw new ApiError(400, "Invalid latitude or longitude")
+  }
+
+  if (radiusMeters < 100 || radiusMeters > 50000) {
+    throw new ApiError(400, "Radius must be between 100m and 50km")
+  }
+
+  try {
+    // 1. Search in Redis Geo using GEORADIUS
+    const nearby = await redis.georadius(
+      "drivers:live",
+      longitude,
+      latitude,
+      radiusMeters,
+      "m",
+      "WITHCOORD",
+      "WITHDIST",
+      "ASC",
+      "COUNT",
+      Math.min(limit, 20)
+    )
+
+    if (nearby.length === 0) {
+      return { count: 0, drivers: [] }
+    }
+
+    // 2. Enrich with Prisma data
+    const driversList = await Promise.all(
+      nearby.map(async (item: any) => {
+        const driverId = item[0].split(":")[1]
+
+        const driver = await prisma.driver.findFirst({
+          where: { id: driverId }, // assuming driver.id is string/ObjectId
+          include: {
+            user: {
+              select: { name: true },
+            },
+          },
+        })
+
+        // You might want to check availability here
+        // if (!driver?.isAvailable) return null;
+
+        if (!driver) return null
+
+        return {
+          driverId,
+          distanceKm: item[1]
+            ? (parseFloat(item[1]) / 1000).toFixed(1)
+            : "unknown",
+          latitude: item[2] ? parseFloat(item[2][1]) : 0,
+          longitude: item[2] ? parseFloat(item[2][0]) : 0,
+          name: driver.user?.name || "Unknown",
+          vehicleDetails: driver.vehicleDetails,
+          licenseNumber: driver.licenseNumber,
+        }
+      })
+    )
+
+    const validDrivers = driversList.filter(
+      (d): d is NonNullable<typeof d> => d !== null
+    )
+
+    return {
+      count: validDrivers.length,
+      drivers: validDrivers,
+    }
+  } catch (error) {
+    console.error("Error finding nearby drivers:", error)
+    throw new ApiError(500, "Failed to find nearby drivers")
+  }
+}
+
 export const DriverServices = {
   createDriver,
   getAllDrivers,
   updateDriverLocation,
+  findNearbyDrivers,
 }

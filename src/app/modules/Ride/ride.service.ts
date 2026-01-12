@@ -1,0 +1,734 @@
+import prisma from "../../../shared/prisma"
+import ApiError from "../../../errors/ApiErrors"
+import redis from "../../../redis"
+import { RideStatus, OfferStatus } from "@prisma/client"
+import {
+  ICreateRideRequest,
+  ICounterOfferRequest,
+  IAcceptOfferRequest,
+  IAcceptRideRequest,
+} from "./ride.interface"
+import { notificationService } from "./notification.service"
+import { locationTrackingService } from "./location-tracking.service"
+
+/**
+ * User creates a ride request
+ * Automatically finds nearby drivers within radius
+ */
+const createRide = async (payload: ICreateRideRequest) => {
+  const { userId, pickup, destination, stops, offeredPrice } = payload
+
+  // Validate user exists
+  const user = await prisma.user.findUnique({ where: { id: userId } })
+  if (!user) {
+    throw new ApiError(404, "User not found")
+  }
+
+  if (offeredPrice <= 0) {
+    throw new ApiError(400, "Offered price must be greater than 0")
+  }
+
+  // Create ride with stops
+  const ride = await prisma.ride.create({
+    data: {
+      userId,
+      pickupLat: pickup.lat,
+      pickupLng: pickup.lng,
+      pickupAddress: pickup.address,
+      destinationLat: destination.lat,
+      destinationLng: destination.lng,
+      destinationAddress: destination.address,
+      offeredPrice,
+      status: RideStatus.PENDING,
+      stops: stops
+        ? {
+            create: stops.map((stop, index) => ({
+              sequence: index + 1,
+              lat: stop.lat,
+              lng: stop.lng,
+              address: stop.address,
+              status: "PENDING",
+            })),
+          }
+        : undefined,
+    },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          phoneNumber: true,
+        },
+      },
+      stops: {
+        orderBy: {
+          sequence: "asc",
+        },
+      },
+    },
+  })
+
+  // Find nearby drivers (within 7km)
+  const nearbyDrivers = await redis.georadius(
+    "drivers:live",
+    pickup.lng,
+    pickup.lat,
+    7000, // 7km radius
+    "m",
+    "WITHCOORD",
+    "WITHDIST",
+    "ASC",
+    "COUNT",
+    20
+  )
+
+  const driverIds = nearbyDrivers.map((item: any) => item[0].split(":")[1])
+
+  // Send notifications to nearby drivers in real-time
+  if (driverIds.length > 0) {
+    await notificationService.notifyNearbyDrivers(ride.id, driverIds, {
+      pickupLat: ride.pickupLat,
+      pickupLng: ride.pickupLng,
+      pickupAddress: ride.pickupAddress,
+      destinationLat: ride.destinationLat,
+      destinationLng: ride.destinationLng,
+      destinationAddress: ride.destinationAddress,
+      offeredPrice: ride.offeredPrice,
+    })
+  }
+
+  return {
+    ride,
+    notifiedDrivers: driverIds.length,
+    driverIds,
+  }
+}
+
+/**
+ * Get available rides for a driver (within radius)
+ */
+const getAvailableRidesForDriver = async (driverId: string) => {
+  // Get driver's current location from Redis
+  const driverKey = `driver:${driverId}`
+  const location = await redis.hgetall(driverKey)
+
+  if (!location || !location.lat || !location.lng) {
+    throw new ApiError(
+      400,
+      "Driver location not found. Please update location first."
+    )
+  }
+
+  console.log(location)
+
+  const driverLat = parseFloat(location.lat)
+  const driverLng = parseFloat(location.lng)
+
+  // Find rides that are PENDING or NEGOTIATING
+  // Note: MongoDB/Prisma has issues filtering by null directly, so we fetch and filter in JS
+  const allPendingRides = await prisma.ride.findMany({
+    where: {
+      status: {
+        in: [RideStatus.PENDING, RideStatus.NEGOTIATING],
+      },
+    },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          phoneNumber: true,
+        },
+      },
+      stops: {
+        orderBy: {
+          sequence: "asc",
+        },
+      },
+      offers: {
+        where: {
+          driverId,
+        },
+        orderBy: {
+          createdAt: "desc",
+        },
+        take: 1,
+      },
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  })
+
+  // Filter to only rides without a driver assigned yet
+  const unassignedRides = allPendingRides.filter((ride) => !ride.driverId)
+
+  console.log(
+    "allPendingRides found:",
+    allPendingRides.length,
+    "unassigned:",
+    unassignedRides.length
+  )
+
+  // Filter by distance (simple calculation - for production use proper geospatial query)
+  const nearbyRides = unassignedRides.filter((ride) => {
+    const distance = calculateDistance(
+      driverLat,
+      driverLng,
+      ride.pickupLat,
+      ride.pickupLng
+    )
+    console.log("distance ===>", distance)
+    return distance <= 10 // 10km
+  })
+
+  return nearbyRides.map((ride) => ({
+    ...ride,
+    distance: calculateDistance(
+      driverLat,
+      driverLng,
+      ride.pickupLat,
+      ride.pickupLng
+    ).toFixed(2),
+    // myLastOffer: ride.offers[0] || null,
+  }))
+}
+
+/**
+ * Driver makes a counter-offer
+ */
+const makeCounterOffer = async (payload: ICounterOfferRequest) => {
+  const { driverId, rideId, offeredPrice, message } = payload
+
+  // Validate ride exists and is available
+  const ride = await prisma.ride.findUnique({
+    where: { id: rideId },
+    include: { user: true },
+  })
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found")
+  }
+
+  if (
+    ride.status === RideStatus.ACCEPTED ||
+    ride.status === RideStatus.IN_PROGRESS
+  ) {
+    throw new ApiError(400, "Ride is no longer available")
+  }
+
+  if (ride.driverId && ride.driverId !== driverId) {
+    throw new ApiError(400, "Ride already assigned to another driver")
+  }
+
+  // Validate driver
+  const driver = await prisma.driver.findUnique({
+    where: { id: driverId },
+    include: { user: true },
+  })
+
+  if (!driver) {
+    throw new ApiError(404, "Driver not found")
+  }
+
+  // Create counter offer
+  const offer = await prisma.rideOffer.create({
+    data: {
+      rideId,
+      driverId,
+      offeredPrice,
+      message,
+      status: OfferStatus.PENDING,
+    },
+    include: {
+      driver: {
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              phoneNumber: true,
+            },
+          },
+        },
+      },
+    },
+  })
+
+  // Update ride status to NEGOTIATING
+  await prisma.ride.update({
+    where: { id: rideId },
+    data: { status: RideStatus.NEGOTIATING },
+  })
+
+  // Notify user about the offer
+  await notificationService.notifyOfferReceived(
+    rideId,
+    ride.userId,
+    driver.user.name,
+    offeredPrice
+  )
+
+  return offer
+}
+
+/**
+ * User accepts a counter-offer from a driver
+ */
+const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
+  const { userId, rideId, offerId } = payload
+
+  // Validate ride ownership
+  const ride = await prisma.ride.findFirst({
+    where: {
+      id: rideId,
+      userId,
+    },
+  })
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found or unauthorized")
+  }
+
+  // Get the offer
+  const offer = await prisma.rideOffer.findUnique({
+    where: { id: offerId },
+    include: { driver: true },
+  })
+
+  if (!offer || offer.rideId !== rideId) {
+    throw new ApiError(404, "Offer not found")
+  }
+
+  if (offer.status !== OfferStatus.PENDING) {
+    throw new ApiError(400, "Offer is no longer available")
+  }
+
+  // Accept this offer and reject others
+  await prisma.$transaction([
+    // Accept the selected offer
+    prisma.rideOffer.update({
+      where: { id: offerId },
+      data: { status: OfferStatus.ACCEPTED },
+    }),
+    // Reject other pending offers
+    prisma.rideOffer.updateMany({
+      where: {
+        rideId,
+        id: { not: offerId },
+        status: OfferStatus.PENDING,
+      },
+      data: { status: OfferStatus.REJECTED },
+    }),
+    // Update ride
+    prisma.ride.update({
+      where: { id: rideId },
+      data: {
+        driverId: offer.driverId,
+        finalPrice: offer.offeredPrice,
+        status: RideStatus.ACCEPTED,
+      },
+    }),
+  ])
+
+  const updatedRide = await prisma.ride.findUnique({
+    where: { id: rideId },
+    include: {
+      user: true,
+      driver: {
+        include: {
+          user: true,
+        },
+      },
+      offers: true,
+    },
+  })
+
+  if (updatedRide?.driver) {
+    // Notify driver that their offer was accepted
+    await notificationService.notifyOfferAccepted(
+      rideId,
+      offer.driverId,
+      updatedRide.user.name
+    )
+
+    // Get driver location and send to user
+    const driverLocation = await locationTrackingService.getDriverLocation(
+      offer.driverId
+    )
+    if (driverLocation) {
+      // Notify user with driver's location
+      await notificationService.sendNotification(
+        rideId,
+        ride.userId,
+        "DRIVER_LOCATION_UPDATE",
+        "Driver Accepted Your Offer",
+        `${updatedRide.driver.user.name} has accepted and is heading to your pickup location`,
+        driverLocation
+      )
+    }
+  }
+
+  return updatedRide
+}
+
+/**
+ * Driver accepts the original price (no negotiation)
+ */
+const acceptRideDirectly = async (payload: IAcceptRideRequest) => {
+  const { driverId, rideId } = payload
+
+  const ride = await prisma.ride.findUnique({
+    where: { id: rideId },
+  })
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found")
+  }
+
+  if (
+    ride.status !== RideStatus.PENDING &&
+    ride.status !== RideStatus.NEGOTIATING
+  ) {
+    throw new ApiError(400, "Ride is no longer available")
+  }
+
+  if (ride.driverId && ride.driverId !== driverId) {
+    throw new ApiError(400, "Ride already assigned to another driver")
+  }
+
+  // Assign ride to driver
+  const updatedRide = await prisma.ride.update({
+    where: { id: rideId },
+    data: {
+      driverId,
+      finalPrice: ride.offeredPrice,
+      status: RideStatus.ACCEPTED,
+    },
+    include: {
+      user: true,
+      driver: {
+        include: {
+          user: true,
+        },
+      },
+    },
+  })
+
+  // Reject all pending offers
+  const pendingOffers = await prisma.rideOffer.findMany({
+    where: {
+      rideId,
+      status: OfferStatus.PENDING,
+    },
+  })
+
+  await prisma.rideOffer.updateMany({
+    where: {
+      rideId,
+      status: OfferStatus.PENDING,
+    },
+    data: {
+      status: OfferStatus.REJECTED,
+    },
+  })
+
+  // Notify driver about acceptance
+  const driver = await prisma.driver.findUnique({
+    where: { id: driverId },
+    include: { user: true },
+  })
+
+  if (driver) {
+    await notificationService.notifyOfferAccepted(
+      rideId,
+      driverId,
+      updatedRide.user.name
+    )
+  }
+
+  return updatedRide
+}
+
+/**
+ * Get ride details by ID
+ */
+const getRideById = async (rideId: string, requesterId: string) => {
+  const ride = await prisma.ride.findUnique({
+    where: { id: rideId },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          phoneNumber: true,
+        },
+      },
+      driver: {
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              phoneNumber: true,
+            },
+          },
+        },
+      },
+      stops: {
+        orderBy: {
+          sequence: "asc",
+        },
+      },
+      offers: {
+        include: {
+          driver: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  name: true,
+                },
+              },
+            },
+          },
+        },
+        orderBy: {
+          createdAt: "desc",
+        },
+      },
+    },
+  })
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found")
+  }
+
+  // Authorization check (user or driver can view)
+  const isAuthorized =
+    ride.userId === requesterId ||
+    ride.driverId === requesterId ||
+    ride.offers.some((offer) => offer.driverId === requesterId)
+
+  if (!isAuthorized) {
+    throw new ApiError(403, "Not authorized to view this ride")
+  }
+
+  return ride
+}
+
+/**
+ * Get user's rides
+ */
+const getUserRides = async (userId: string) => {
+  const rides = await prisma.ride.findMany({
+    where: { userId },
+    include: {
+      driver: {
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              phoneNumber: true,
+            },
+          },
+        },
+      },
+      stops: {
+        orderBy: {
+          sequence: "asc",
+        },
+      },
+      offers: {
+        include: {
+          driver: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  name: true,
+                },
+              },
+            },
+          },
+        },
+        orderBy: {
+          createdAt: "desc",
+        },
+      },
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  })
+
+  return rides
+}
+
+/**
+ * Get driver's rides (accepted and in-progress)
+ */
+const getDriverRides = async (driverId: string) => {
+  const rides = await prisma.ride.findMany({
+    where: { driverId },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          phoneNumber: true,
+        },
+      },
+      stops: {
+        orderBy: {
+          sequence: "asc",
+        },
+      },
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  })
+
+  return rides
+}
+
+/**
+ * Update ride status (e.g., start trip, complete trip)
+ */
+const updateRideStatus = async (
+  rideId: string,
+  status: RideStatus,
+  requesterId: string
+) => {
+  const ride = await prisma.ride.findUnique({
+    where: { id: rideId },
+    include: {
+      user: true,
+      driver: {
+        include: {
+          user: true,
+        },
+      },
+      stops: true,
+    },
+  })
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found")
+  }
+
+  // Only driver or user can update
+  if (ride.userId !== requesterId && ride.driverId !== requesterId) {
+    throw new ApiError(403, "Not authorized")
+  }
+
+  // Handle status transitions with notifications
+  const updateData: any = { status }
+
+  if (status === RideStatus.IN_PROGRESS) {
+    // Driver has picked up the user
+    updateData.startedAt = new Date()
+
+    if (ride.driver) {
+      await notificationService.notifyRideStarted(
+        rideId,
+        ride.userId,
+        ride.driver.user.name,
+        15 // Estimated 15 minutes
+      )
+    }
+  } else if (status === RideStatus.COMPLETED) {
+    // Ride completed
+    updateData.completedAt = new Date()
+
+    if (ride.driver) {
+      const duration = ride.startedAt
+        ? Math.round(
+            (new Date().getTime() - ride.startedAt.getTime()) / 60000
+          )
+        : 0
+
+      await notificationService.notifyRideCompleted(
+        rideId,
+        ride.driverId!,
+        ride.userId,
+        ride.finalPrice || ride.offeredPrice,
+        duration
+      )
+    }
+  } else if (status === RideStatus.CANCELLED) {
+    // Ride cancelled
+    updateData.cancelledAt = new Date()
+    updateData.cancelReason = "User cancelled"
+
+    if (ride.driver) {
+      await notificationService.notifyRideCancelled(
+        rideId,
+        ride.driverId,
+        ride.userId,
+        requesterId === ride.userId ? "user" : "driver",
+        "Ride cancelled by user"
+      )
+    }
+  }
+
+  const updatedRide = await prisma.ride.update({
+    where: { id: rideId },
+    data: updateData,
+    include: {
+      user: true,
+      driver: {
+        include: {
+          user: true,
+        },
+      },
+      stops: {
+        orderBy: {
+          sequence: "asc",
+        },
+      },
+    },
+  })
+
+  return updatedRide
+}
+
+// Helper: Calculate distance between two coordinates (Haversine formula)
+function calculateDistance(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  console.log("calculateDistance")
+  const R = 6371 // Radius of Earth in km
+  const dLat = toRad(lat2 - lat1)
+  const dLon = toRad(lon2 - lon1)
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) *
+      Math.cos(toRad(lat2)) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2)
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  console.log("distance: " + R * c)
+  return R * c
+}
+
+function toRad(deg: number): number {
+  return deg * (Math.PI / 180)
+}
+
+export const RideServices = {
+  createRide,
+  getAvailableRidesForDriver,
+  makeCounterOffer,
+  acceptCounterOffer,
+  acceptRideDirectly,
+  getRideById,
+  getUserRides,
+  getDriverRides,
+  updateRideStatus,
+}

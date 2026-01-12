@@ -7,6 +7,9 @@
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "tsc",
     "generate": "ts-node src/generate-module.ts",
+    "geo:inspect": "ts-node src/tools/inspect-redis-geo.ts",
+    "ride:debug": "ts-node src/tools/debug-rides.ts",
+    "ride:test": "ts-node src/tools/test-available-rides.ts",
     "postinstall": "prisma generate",
     "test": "echo \"Error: no test specified\" && exit 1",
     "cModule": "node scripts/generateModule.js"
@@ -50,7 +53,8 @@
     "node-cron": "^3.0.3",
     "nodemailer": "^6.9.14",
     "nodemon": "^3.1.4",
-    "socket.io": "^4.7.5",
+    "socket.io": "^4.8.3",
+    "socket.io-redis": "^5.4.0",
     "stripe": "^16.8.0",
     "zod": "^3.23.8"
   }

@@ -1,29 +1,35 @@
-import { Server } from "http";
-import config from "./config";
+import { Server } from "http"
+import config from "./config"
 
-import prisma from "./shared/prisma";
-import app from "./app";
+import prisma from "./shared/prisma"
+import app from "./app"
+import RideSocket from "./socket"
 
-let server: Server;
+let server: Server
+let rideSocket: RideSocket
 
 async function startServer() {
   server = app.listen(config.port, () => {
-    console.log("Server is listiening on port ", config.port);
-  });
+    console.log("Server is listening on port ", config.port)
+  })
+
+  // Initialize Socket.IO for real-time features
+  rideSocket = new RideSocket(server)
+  console.log("Socket.IO initialized for real-time communication")
 }
 
 async function main() {
-  await startServer();
+  await startServer()
   const exitHandler = () => {
     if (server) {
       server.close(() => {
-        console.info("Server closed!");
+        console.info("Server closed!")
         // restartServer();
-      });
+      })
     } else {
-      process.exit(1);
+      process.exit(1)
     }
-  };
+  }
 
   // const restartServer = () => {
   //   console.info("Restarting server...");
@@ -31,25 +37,25 @@ async function main() {
   // };
 
   process.on("uncaughtException", (error) => {
-    console.log("Uncaught Exception: ", error);
-    exitHandler();
-  });
+    console.log("Uncaught Exception: ", error)
+    exitHandler()
+  })
 
   process.on("unhandledRejection", (error) => {
-    console.log("Unhandled Rejection: ", error);
-    exitHandler();
-  });
+    console.log("Unhandled Rejection: ", error)
+    exitHandler()
+  })
 
   // Handling the server shutdown with SIGTERM and SIGINT
   process.on("SIGTERM", () => {
-    console.log("SIGTERM signal received. Shutting down gracefully...");
-    exitHandler();
-  });
+    console.log("SIGTERM signal received. Shutting down gracefully...")
+    exitHandler()
+  })
 
   process.on("SIGINT", () => {
-    console.log("SIGINT signal received. Shutting down gracefully...");
-    exitHandler();
-  });
+    console.log("SIGINT signal received. Shutting down gracefully...")
+    exitHandler()
+  })
 }
 
-main();
+main()
