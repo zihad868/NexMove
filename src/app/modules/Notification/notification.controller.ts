@@ -8,7 +8,11 @@ import { notificationService } from "./notification.service"
  * Get user's notifications (paginated)
  */
 const getUserNotifications = catchAsync(async (req: Request, res: Response) => {
-  const { userId } = req.params
+  const userId = req.user?.id
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
   const limit = parseInt(req.query.limit as string) || 20
   const offset = parseInt(req.query.offset as string) || 0
 
@@ -29,7 +33,11 @@ const getUserNotifications = catchAsync(async (req: Request, res: Response) => {
  * Get unread notification count
  */
 const getUnreadCount = catchAsync(async (req: Request, res: Response) => {
-  const { userId } = req.params
+  const userId = req.user?.id
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
 
   const count = await notificationService.getUnreadCount(userId)
 
@@ -59,8 +67,11 @@ const markAsRead = catchAsync(async (req: Request, res: Response) => {
  * Mark all notifications as read for user
  */
 const markAllAsRead = catchAsync(async (req: Request, res: Response) => {
-  const { userId } = req.params
+  const userId = req.user?.id
 
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
   await notificationService.markAllAsRead(userId)
 
   sendResponse(res, {

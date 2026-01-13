@@ -23,7 +23,7 @@ model User {
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
 
-  Driver Driver[]
+  Driver Driver?
   rides Ride[] @relation("UserRides")
   notifications Notification[]
 
@@ -33,7 +33,7 @@ model User {
 
 model Driver{
   id           String     @id @default(auto()) @map("_id") @db.ObjectId
-  userId       String     @map("user_id") @db.ObjectId
+  userId       String     @map("user_id") @db.ObjectId @unique
   licenseNumber String
   vehicleDetails String
   isAvailable  Boolean    @default(true)

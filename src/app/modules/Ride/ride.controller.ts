@@ -3,6 +3,7 @@ import catchAsync from "../../../shared/catchAsync"
 import sendResponse from "../../../shared/sendResponse"
 import { RideServices } from "./ride.service"
 import ApiError from "../../../errors/ApiErrors"
+import prisma from "../../../shared/prisma"
 
 /**
  * User creates a ride request
@@ -119,7 +120,11 @@ const getRideById = catchAsync(async (req: Request, res: Response) => {
  * GET /rides/user/:userId
  */
 const getUserRides = catchAsync(async (req: Request, res: Response) => {
-  const { userId } = req.params
+  const userId = req.user?.id
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
 
   const rides = await RideServices.getUserRides(userId)
 
@@ -135,9 +140,21 @@ const getUserRides = catchAsync(async (req: Request, res: Response) => {
  * GET /rides/driver/:driverId
  */
 const getDriverRides = catchAsync(async (req: Request, res: Response) => {
-  const { driverId } = req.params
+  const userId = req.user?.id
 
-  const rides = await RideServices.getDriverRides(driverId)
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
+
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+  })
+
+  if (!driver) {
+    throw new ApiError(404, "Driver not found")
+  }
+
+  const rides = await RideServices.getDriverRides(driver?.id)
 
   sendResponse(res, {
     statusCode: 200,

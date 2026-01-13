@@ -1,5 +1,7 @@
 import express from "express"
 import { locationController } from "./location.controller"
+import auth from "../../middlewares/auth"
+import { UserRole } from "@prisma/client"
 
 const router = express.Router()
 
@@ -8,7 +10,11 @@ const router = express.Router()
  */
 
 // Update driver's location
-router.post("/update", locationController.updateDriverLocation)
+router.post(
+  "/update",
+  auth(UserRole.DRIVER),
+  locationController.updateDriverLocation
+)
 
 // Get driver's current location
 router.get("/driver/:driverId", locationController.getDriverLocation)
@@ -17,12 +23,12 @@ router.get("/driver/:driverId", locationController.getDriverLocation)
 router.get("/driver/:driverId/status", locationController.getOnlineStatus)
 
 // Find nearby drivers
-router.get("/nearby", locationController.getNearbyDrivers)
+router.get("/nearby", auth(UserRole.USER), locationController.getNearbyDrivers)
 
 // Set driver online
-router.post("/online", locationController.setOnline)
+router.post("/online", auth(UserRole.DRIVER), locationController.setOnline)
 
 // Set driver offline
-router.post("/offline", locationController.setOffline)
+router.post("/offline", auth(UserRole.DRIVER), locationController.setOffline)
 
 export const locationRoutes = router
