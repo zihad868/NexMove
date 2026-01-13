@@ -2,8 +2,8 @@ import { Server as HTTPServer } from "http"
 import { Server as SocketIOServer, Socket } from "socket.io"
 import { initializeSocketIO } from "./app/helpers/socketHelper"
 import redis from "./redis"
-import { notificationService } from "./app/modules/Ride/notification.service"
-import { locationTrackingService } from "./app/modules/Ride/location-tracking.service"
+import { locationTrackingService } from "./app/modules/Location/location-tracking.service"
+import { notificationService } from "./app/modules/Notification/notification.service"
 
 class RideSocket {
   private io: SocketIOServer

@@ -16,6 +16,7 @@ model User {
   password     String
   isVerified   Boolean    @default(false)
   needsPasswordChange Boolean @default(false)
+  customerId   String?    // Stripe Customer ID
 
   role         UserRole   @default(USER)
   status       UserStatus @default(ACTIVE)
