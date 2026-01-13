@@ -2,7 +2,6 @@ import { Request, Response } from "express"
 import catchAsync from "../../../shared/catchAsync"
 import sendResponse from "../../../shared/sendResponse"
 import { locationTrackingService } from "./location-tracking.service"
-import { RideServices } from "./ride.service"
 import ApiError from "../../../errors/ApiErrors"
 
 /**

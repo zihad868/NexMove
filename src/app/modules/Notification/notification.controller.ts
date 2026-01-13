@@ -1,8 +1,8 @@
 import { Request, Response } from "express"
 import catchAsync from "../../../shared/catchAsync"
 import sendResponse from "../../../shared/sendResponse"
-import { notificationService } from "./notification.service"
 import ApiError from "../../../errors/ApiErrors"
+import { notificationService } from "./notification.service"
 
 /**
  * Get user's notifications (paginated)

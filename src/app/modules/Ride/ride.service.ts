@@ -8,8 +8,8 @@ import {
   IAcceptOfferRequest,
   IAcceptRideRequest,
 } from "./ride.interface"
-import { notificationService } from "./notification.service"
-import { locationTrackingService } from "./location-tracking.service"
+import { locationTrackingService } from "../Location/location-tracking.service"
+import { notificationService } from "../Notification/notification.service"
 
 /**
  * User creates a ride request
@@ -645,9 +645,7 @@ const updateRideStatus = async (
 
     if (ride.driver) {
       const duration = ride.startedAt
-        ? Math.round(
-            (new Date().getTime() - ride.startedAt.getTime()) / 60000
-          )
+        ? Math.round((new Date().getTime() - ride.startedAt.getTime()) / 60000)
         : 0
 
       await notificationService.notifyRideCompleted(

@@ -1,5 +1,4 @@
 import redis from "../../../redis"
-import { notificationService } from "./notification.service"
 import { emitToRide } from "../../helpers/socketHelper"
 
 /**

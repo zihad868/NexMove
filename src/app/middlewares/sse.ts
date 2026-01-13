@@ -1,7 +1,7 @@
 import { Request, Response, Router } from "express"
-import { notificationService } from "../modules/Ride/notification.service"
 import auth from "../middlewares/auth"
 import redis from "../../redis"
+import { notificationService } from "../modules/Notification/notification.service"
 
 const router = Router()
 
