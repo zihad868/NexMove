@@ -3,9 +3,9 @@ import { userRoutes } from "../modules/User/user.route"
 import { AuthRoutes } from "../modules/Auth/auth.routes"
 import { DriverRoutes } from "../modules/Driver/driver.route"
 import { RideRoutes } from "../modules/Ride/ride.route"
-import { notificationRoutes } from "../modules/Ride/notification.route"
-import { locationRoutes } from "../modules/Ride/location.route"
 import { SSERoutes } from "../middlewares/sse"
+import { notificationRoutes } from "../modules/Notification/notification.route"
+import { locationRoutes } from "../modules/Location/location.route"
 
 const router = express.Router()
 
