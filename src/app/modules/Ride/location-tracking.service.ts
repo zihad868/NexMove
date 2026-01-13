@@ -24,6 +24,8 @@ const updateDriverLocation = async (
 
   const timestamp = new Date().toISOString()
 
+  console.log(driverId, lat, lng)
+
   // Update location in Redis
   await Promise.all([
     // Store in hash for location details

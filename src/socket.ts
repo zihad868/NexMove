@@ -31,6 +31,18 @@ class RideSocket {
   }
 
   private setupConnections() {
+    const parsePayload = <T = any>(raw: any): T => {
+      if (typeof raw === "string") {
+        try {
+          return JSON.parse(raw) as T
+        } catch (error) {
+          console.error("Failed to parse socket payload", error)
+          return raw as T
+        }
+      }
+      return raw as T
+    }
+
     this.io.on("connection", (socket: Socket) => {
       console.log(`User connected: ${socket.id}`)
 
@@ -38,6 +50,8 @@ class RideSocket {
       socket.on(
         "identify",
         (data: { userId: string; role: "user" | "driver" }) => {
+          data = JSON.parse(data as any) // Ensure data is parsed
+          console.log(data)
           socket.data.userId = data.userId
           socket.data.role = data.role
           console.log(`User ${data.userId} (${data.role}) identified`)
@@ -64,21 +78,39 @@ class RideSocket {
           lng: number
         }) => {
           try {
-            const { driverId, rideId, lat, lng } = data
+            const parsed = typeof data === "string" ? JSON.parse(data) : data
+
+            const { driverId, rideId, lat, lng } = parsed || {}
+
+            const numLat = Number(lat)
+            const numLng = Number(lng)
+            const missing =
+              !driverId ||
+              !rideId ||
+              Number.isNaN(numLat) ||
+              Number.isNaN(numLng)
+
+            if (missing) {
+              socket.emit("error", {
+                message:
+                  "driver-location requires driverId, rideId, lat, lng (numbers)",
+              })
+              return
+            }
 
             // Update location in Redis
             await locationTrackingService.updateDriverLocation(
               driverId,
-              lat,
-              lng,
+              numLat,
+              numLng,
               rideId
             )
 
             // Broadcast to all users watching this ride
             this.io.to(`ride:${rideId}`).emit("location-update", {
               driverId,
-              lat,
-              lng,
+              lat: numLat,
+              lng: numLng,
               timestamp: new Date().toISOString(),
             })
 
