@@ -197,6 +197,35 @@ const isDriverOnline = async (driverId: string) => {
 }
 
 /**
+ * Set driver's availability status
+ * Status can be: ONLINE_AVAILABLE, IN_RIDE, OFFLINE
+ */
+const setDriverStatus = async (
+  driverId: string,
+  status: "ONLINE_AVAILABLE" | "IN_RIDE" | "OFFLINE"
+) => {
+  const driverKey = `driver:${driverId}`
+  await redis.hset(driverKey, "status", status)
+}
+
+/**
+ * Get driver's availability status
+ */
+const getDriverStatus = async (driverId: string) => {
+  const driverKey = `driver:${driverId}`
+  const status = await redis.hget(driverKey, "status")
+  return (status as "ONLINE_AVAILABLE" | "IN_RIDE" | "OFFLINE") || "OFFLINE"
+}
+
+/**
+ * Check if driver is available to receive new ride offers
+ */
+const isDriverAvailable = async (driverId: string) => {
+  const status = await getDriverStatus(driverId)
+  return status === "ONLINE_AVAILABLE"
+}
+
+/**
  * Subscribe to driver location updates (for real-time tracking)
  */
 const subscribeToLocationUpdates = (rideId: string) => {
@@ -238,6 +267,9 @@ export const locationTrackingService = {
   setDriverOnline,
   setDriverOffline,
   isDriverOnline,
+  setDriverStatus,
+  getDriverStatus,
+  isDriverAvailable,
   subscribeToLocationUpdates,
   subscribeToRideNotifications,
   publishLocationUpdate,

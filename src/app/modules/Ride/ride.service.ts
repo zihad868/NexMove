@@ -84,9 +84,19 @@ const createRide = async (payload: ICreateRideRequest) => {
 
   const driverIds = nearbyDrivers.map((item: any) => item[0].split(":")[1])
 
-  // Send notifications to nearby drivers in real-time
-  if (driverIds.length > 0) {
-    await notificationService.notifyNearbyDrivers(ride.id, driverIds, {
+  // Filter to only include drivers who are ONLINE_AVAILABLE (not IN_RIDE or OFFLINE)
+  const availableDriverIds = await Promise.all(
+    driverIds.map(async (driverId) => {
+      const isAvailable = await locationTrackingService.isDriverAvailable(
+        driverId
+      )
+      return isAvailable ? driverId : null
+    })
+  ).then((results) => results.filter((id): id is string => id !== null))
+
+  // Send notifications to available nearby drivers in real-time
+  if (availableDriverIds.length > 0) {
+    await notificationService.notifyNearbyDrivers(ride.id, availableDriverIds, {
       pickupLat: ride.pickupLat,
       pickupLng: ride.pickupLng,
       pickupAddress: ride.pickupAddress,
@@ -99,8 +109,8 @@ const createRide = async (payload: ICreateRideRequest) => {
 
   return {
     ride,
-    notifiedDrivers: driverIds.length,
-    driverIds,
+    notifiedDrivers: availableDriverIds.length,
+    driverIds: availableDriverIds,
   }
 }
 
@@ -345,6 +355,9 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
   })
 
   if (updatedRide?.driver) {
+    // Set driver status to IN_RIDE
+    await locationTrackingService.setDriverStatus(offer.driverId, "IN_RIDE")
+
     // Notify driver that their offer was accepted
     await notificationService.notifyOfferAccepted(
       rideId,
@@ -440,6 +453,8 @@ const acceptRideDirectly = async (payload: IAcceptRideRequest) => {
   })
 
   if (driver) {
+    // Set driver status to IN_RIDE
+    await locationTrackingService.setDriverStatus(driverId, "IN_RIDE")
     await notificationService.notifyOfferAccepted(
       rideId,
       driverId,
@@ -648,6 +663,12 @@ const updateRideStatus = async (
         ? Math.round((new Date().getTime() - ride.startedAt.getTime()) / 60000)
         : 0
 
+      // Set driver status back to ONLINE_AVAILABLE
+      await locationTrackingService.setDriverStatus(
+        ride.driverId!,
+        "ONLINE_AVAILABLE"
+      )
+
       await notificationService.notifyRideCompleted(
         rideId,
         ride.driverId!,
@@ -662,6 +683,12 @@ const updateRideStatus = async (
     updateData.cancelReason = "User cancelled"
 
     if (ride.driver) {
+      // Set driver status back to ONLINE_AVAILABLE if ride is cancelled
+      await locationTrackingService.setDriverStatus(
+        ride.driverId!,
+        "ONLINE_AVAILABLE"
+      )
+
       await notificationService.notifyRideCancelled(
         rideId,
         ride.driverId,

@@ -16,7 +16,8 @@ Flow documentation showing REST APIs, Socket events (emit/listen), and data exam
 8. [Scenario 7: Multiple Stops](#scenario-7-multiple-stops)
 9. [Scenario 8: Ride Completion](#scenario-8-ride-completion)
 10. [Scenario 9: Ride Cancellation](#scenario-9-ride-cancellation)
-11. [Socket.IO Events Reference](#socketio-events-reference)
+11. [Driver Availability Status System](#driver-availability-status-system)
+12. [Socket.IO Events Reference](#socketio-events-reference)
 
 ---
 
@@ -84,7 +85,10 @@ Response: { ride: { id: "ride-abc123", status: "PENDING", ... } }
 - Creates `Ride` in DB (status: PENDING)
 - Creates `RideStop[]` if stops provided
 - Queries Redis: Find drivers within 7km
-- Creates notifications for nearby drivers
+- **Filters drivers**: Only drivers with status `ONLINE_AVAILABLE` receive offers
+  - Drivers with status `IN_RIDE` are skipped
+  - Drivers with status `OFFLINE` are skipped
+- Creates notifications for available nearby drivers
 - Publishes to Redis + Emits via Socket.IO
 
 **3. Nearby Drivers Notified**
@@ -198,6 +202,7 @@ Response: { ride, acceptedOffer }
 - Marks selected offer: ACCEPTED
 - Rejects other offers: REJECTED
 - Updates `Ride`: assigns driverId, sets finalPrice, status = ACCEPTED
+- **Sets driver status to `IN_RIDE`** (prevents receiving new ride offers)
 - Creates notifications for both parties
 - Emits socket events
 
@@ -279,6 +284,7 @@ Response: { ride }
 
 - Assigns driver, sets finalPrice = offeredPrice
 - Sets status = ACCEPTED
+- **Sets driver status to `IN_RIDE`** (prevents receiving new ride offers)
 - Rejects any pending offers
 - Creates notifications
 
@@ -467,6 +473,7 @@ Response: { ride }
 **2. Backend Actions**
 
 - Updates `Ride`: status = COMPLETED, completedAt = now
+- **Sets driver status back to `ONLINE_AVAILABLE`** (driver can now receive new ride offers)
 - Creates notifications with summary
 - Emits socket events
 - Driver removed from active tracking (Redis)
@@ -533,6 +540,7 @@ Response: { ride }
 **2. Backend Actions**
 
 - Updates `Ride`: status = CANCELLED, cancelledAt = now, cancelledBy
+- **Sets driver status back to `ONLINE_AVAILABLE`** (if a driver was assigned)
 - Creates notifications for other party
 - Emits socket events
 - Rejects all pending offers
@@ -563,6 +571,62 @@ Receive: {
 
 - Driver stops location updates if active
 - User stops watching if active
+
+---
+
+## Driver Availability Status System
+
+### Overview
+
+The system tracks driver availability to ensure only available drivers receive ride offers. This prevents drivers who are already in a ride or offline from being notified of new ride requests.
+
+### Driver Status States
+
+| Status             | Description                                                   | Can Receive Offers? |
+| ------------------ | ------------------------------------------------------------- | ------------------- |
+| `ONLINE_AVAILABLE` | Driver is online and available to receive new ride offers     | ✅ Yes              |
+| `IN_RIDE`          | Driver is currently on a ride (from acceptance to completion) | ❌ No               |
+| `OFFLINE`          | Driver is offline or has closed the app                       | ❌ No               |
+
+### Status Transitions
+
+```
+[Driver goes online] → ONLINE_AVAILABLE
+[Driver accepts ride] → IN_RIDE
+[Ride completed/cancelled] → ONLINE_AVAILABLE
+[Driver goes offline] → OFFLINE
+```
+
+### Implementation Details
+
+**When Ride Created (Scenario 1):**
+
+- System finds all drivers within 7km radius
+- Filters to only drivers with status `ONLINE_AVAILABLE`
+- Sends ride notifications only to available drivers
+
+**When Driver Accepts Ride (Scenarios 3 & 4):**
+
+- Driver status automatically changes to `IN_RIDE`
+- Driver will not receive new ride offers until current ride completes
+
+**When Ride Completes (Scenario 8):**
+
+- Driver status automatically changes back to `ONLINE_AVAILABLE`
+- Driver can now receive new ride offers
+
+**When Ride Cancelled (Scenario 9):**
+
+- Driver status automatically changes back to `ONLINE_AVAILABLE`
+- Driver can receive new ride offers immediately
+
+### API Integration
+
+Status changes are handled automatically by the backend. Drivers don't need to manually manage their status during rides. However, drivers should:
+
+1. Set status to `ONLINE_AVAILABLE` when starting work (via location update)
+2. System automatically manages `IN_RIDE` status during active rides
+3. Set status to `OFFLINE` when ending work shift
 
 ---
 

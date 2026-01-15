@@ -67,6 +67,9 @@ export const updateDriverLocation = async (data: {
   console.log("DRIVER KEY:", memberName)
 
   try {
+    // Check if driver has a status before deletion
+    const existingStatus = await redis.hget(memberName, "status")
+
     // 1️⃣ Add to GEO
     await redis.geoadd("drivers:live", lng, lat, memberName)
 
@@ -77,6 +80,15 @@ export const updateDriverLocation = async (data: {
     await redis.hset(memberName, "lng", String(lng))
     await redis.hset(memberName, "lastUpdated", new Date().toISOString())
     await redis.hset(memberName, "isOnline", "true")
+
+    // Restore or set status to ONLINE_AVAILABLE
+    if (existingStatus && existingStatus !== "OFFLINE") {
+      // Keep existing status (e.g., IN_RIDE)
+      await redis.hset(memberName, "status", existingStatus)
+    } else {
+      // Set to ONLINE_AVAILABLE if no status or was offline
+      await redis.hset(memberName, "status", "ONLINE_AVAILABLE")
+    }
 
     // 3️⃣ Set expiration
     // await redis.expire(memberName, 300) // 5 minutes
