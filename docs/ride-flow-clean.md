@@ -46,7 +46,31 @@ Backend Action:
   - Stores userId and role in socket
 ```
 
-**Step 3: Setup Listeners**
+**Step 3 (Drivers Only): Go Online**
+
+```
+Driver EMIT: 'driver-go-online'
+Data: {
+  driverId: "driver-456",
+  lat: 23.8103,
+  lng: 90.4125
+}
+
+Driver LISTEN: 'driver-online-success'
+Receives: {
+  driverId: "driver-456",
+  status: "ONLINE_AVAILABLE",
+  location: { lat: 23.8103, lng: 90.4125 },
+  timestamp: "2026-01-15T10:00:00Z"
+}
+
+Backend Action:
+  - Sets driver location in Redis
+  - Sets driver status to ONLINE_AVAILABLE
+  - Driver can now receive ride offers
+```
+
+**Step 4: Setup Listeners**
 
 ```
 Frontend LISTEN: 'notification'
@@ -58,6 +82,59 @@ Purpose: All real-time notifications (ride requests, offers, status changes)
 Frontend LISTEN: 'error'
 Receives: { message: "Error description" }
 Purpose: Validation errors from socket events
+```
+
+**Driver Going Offline:**
+
+```
+EXPLICIT OFFLINE (Driver clicks "End Shift" button):
+Driver EMIT: 'driver-go-offline'
+Data: {
+  driverId: "driver-456"
+}
+
+Driver LISTEN: 'driver-offline-success'
+Receives: {
+  driverId: "driver-456",
+  status: "OFFLINE",
+  timestamp: "2026-01-15T18:00:00Z"
+}
+
+Note: Cannot go offline while in active ride (IN_RIDE status)
+Backend will return error if attempted.
+
+AUTOMATIC OFFLINE (Backend handles these automatically):
+
+1. Socket Disconnects (Network Loss, App Crash, Phone Died):
+   - If status is ONLINE_AVAILABLE → immediately marked OFFLINE
+   - If status is IN_RIDE → status preserved for 5 minutes (grace period for reconnection)
+   - No frontend action needed - backend detects disconnect automatically
+
+2. App Closing Detection (Optional):
+   Driver EMIT: 'driver-closing-app'
+   Data: {
+     driverId: "driver-456"
+   }
+   - Browser beforeunload event can emit this
+   - Best effort only (may not always work)
+   - Backend still detects disconnect as backup
+
+3. Location Timeout:
+   - If no location updates for 10 minutes → marked OFFLINE
+   - Handles cases where GPS is turned off
+   - Backend monitors location staleness automatically
+
+4. Disconnect During Ride (IN_RIDE):
+   - Status preserved as IN_RIDE (driver may reconnect)
+   - 5-minute grace period starts
+   - If no reconnection in 5 mins → auto-marked OFFLINE
+   - Logs: "Driver hasn't reconnected in 5 mins - marking OFFLINE"
+
+RECONNECTION HANDLING:
+- Driver reconnects → must emit 'identify' again
+- Check for active ride via API
+- If active ride exists → resume location tracking
+- If no active ride and was online → can go online again
 ```
 
 ---
@@ -622,11 +699,73 @@ The system tracks driver availability to ensure only available drivers receive r
 
 ### API Integration
 
-Status changes are handled automatically by the backend. Drivers don't need to manually manage their status during rides. However, drivers should:
+Status changes are handled automatically by the backend. Drivers don't need to manually manage their status during rides.
 
-1. Set status to `ONLINE_AVAILABLE` when starting work (via location update)
+**Driver Responsibilities:**
+
+1. Emit `driver-go-online` when starting work shift
 2. System automatically manages `IN_RIDE` status during active rides
-3. Set status to `OFFLINE` when ending work shift
+3. Emit `driver-go-offline` when ending work shift (optional - see automatic offline)
+
+**Backend Responsibilities:**
+
+1. Automatically detect socket disconnects and mark drivers offline
+2. Preserve `IN_RIDE` status for 5 minutes on disconnect (reconnection grace period)
+3. Monitor location staleness and mark offline after 10 minutes of no updates
+
+---
+
+### Connection Management & Offline Detection
+
+The backend automatically handles driver offline detection through multiple mechanisms:
+
+#### 1. Explicit Offline (Manual)
+
+- Driver clicks "End Shift" button
+- Frontend emits `driver-go-offline` event
+- Backend confirms with `driver-offline-success`
+- Status immediately set to `OFFLINE`
+
+#### 2. Automatic Offline on Disconnect (Network Loss, App Crash)
+
+- Socket disconnects for any reason
+- Backend detects disconnect event automatically
+- **If status is `ONLINE_AVAILABLE`:**
+  - Immediately marked `OFFLINE`
+  - Location data cleared
+- **If status is `IN_RIDE`:**
+  - Status preserved for 5-minute grace period
+  - Allows driver to reconnect and continue ride
+  - If no reconnection in 5 minutes → marked `OFFLINE`
+
+#### 3. App Closing Detection (Optional)
+
+- Frontend can emit `driver-closing-app` on browser/app close
+- Best effort only (beforeunload event may not always fire)
+- Backend still detects disconnect as backup
+
+#### 4. Location Timeout Detection
+
+- Backend monitors location update timestamps
+- If no updates for 10 minutes → marked `OFFLINE`
+- Handles cases where GPS is disabled or permissions revoked
+
+#### Reconnection Flow
+
+```
+Driver reconnects after disconnect
+    ↓
+Frontend emits 'identify' event
+    ↓
+Backend restores user session
+    ↓
+Frontend checks for active ride (API call)
+    ↓
+If active ride exists → resume location tracking (status still IN_RIDE)
+If no active ride → can emit 'driver-go-online' to become available again
+```
+
+**Key Benefit:** Drivers only need to handle explicit online/offline buttons. All error cases (crashes, network loss, app kills) are automatically handled by the backend.
 
 ---
 
@@ -634,34 +773,40 @@ Status changes are handled automatically by the backend. Drivers don't need to m
 
 ### Client → Server (Emit)
 
-| Event                    | When            | Data Example                                                                  | Required Fields              |
-| ------------------------ | --------------- | ----------------------------------------------------------------------------- | ---------------------------- |
-| `identify`               | On connect      | `{ userId: "user-123", role: "user" }`                                        | userId, role                 |
-| `driver-location`        | Every 5-10s     | `{ driverId: "d-456", rideId: "r-123", lat: 23.81, lng: 90.41 }`              | All, lat/lng must be numbers |
-| `watch-ride`             | Start tracking  | `{ rideId: "ride-123" }`                                                      | rideId                       |
-| `unwatch-ride`           | Stop tracking   | `{ rideId: "ride-123" }`                                                      | rideId                       |
-| `mark-notification-read` | Mark one read   | `{ notificationId: "notif-123" }`                                             | notificationId               |
-| `mark-all-read`          | Mark all read   | `{}`                                                                          | Requires prior identify      |
-| `driver-preparing-offer` | Before offer    | `{ rideId: "r-123", driverId: "d-456" }`                                      | Both                         |
-| `offer-made`             | After offer API | `{ rideId: "r-123", userId: "u-123", offeredPrice: 400, driverName: "John" }` | rideId, userId, offeredPrice |
-| `stop-reached`           | At each stop    | `{ rideId: "r-123", stopNumber: 1, stopAddress: "Banani" }`                   | rideId, stopNumber           |
-| `ride-status-changed`    | Status change   | `{ rideId: "r-123", status: "ACCEPTED", userId: "u-123", driverId: "d-456" }` | rideId, status, userId       |
+| Event                    | When                   | Data Example                                                                  | Required Fields              |
+| ------------------------ | ---------------------- | ----------------------------------------------------------------------------- | ---------------------------- |
+| `identify`               | On connect             | `{ userId: "user-123", role: "user" }`                                        | userId, role                 |
+| `driver-go-online`       | Driver starts shift    | `{ driverId: "d-456", lat: 23.81, lng: 90.41 }`                               | driverId, lat, lng           |
+| `driver-go-offline`      | Driver ends shift      | `{ driverId: "d-456" }`                                                       | driverId                     |
+| `driver-closing-app`     | App closing (optional) | `{ driverId: "d-456" }`                                                       | driverId                     |
+| `driver-location`        | Every 5-10s            | `{ driverId: "d-456", rideId: "r-123", lat: 23.81, lng: 90.41 }`              | All, lat/lng must be numbers |
+| `watch-ride`             | Start tracking         | `{ rideId: "ride-123" }`                                                      | rideId                       |
+| `unwatch-ride`           | Stop tracking          | `{ rideId: "ride-123" }`                                                      | rideId                       |
+| `mark-notification-read` | Mark one read          | `{ notificationId: "notif-123" }`                                             | notificationId               |
+| `mark-all-read`          | Mark all read          | `{}`                                                                          | Requires prior identify      |
+| `driver-preparing-offer` | Before offer           | `{ rideId: "r-123", driverId: "d-456" }`                                      | Both                         |
+| `offer-made`             | After offer API        | `{ rideId: "r-123", userId: "u-123", offeredPrice: 400, driverName: "John" }` | rideId, userId, offeredPrice |
+| `stop-reached`           | At each stop           | `{ rideId: "r-123", stopNumber: 1, stopAddress: "Banani" }`                   | rideId, stopNumber           |
+| `ride-status-changed`    | Status change          | `{ rideId: "r-123", status: "ACCEPTED", userId: "u-123", driverId: "d-456" }` | rideId, status, userId       |
 
 ### Server → Client (Listen)
 
-| Event                      | Target           | Data Example                                      | Purpose                 |
-| -------------------------- | ---------------- | ------------------------------------------------- | ----------------------- |
-| `notification`             | Room `user:{id}` | `{ type, title, message, metadata, ... }`         | All notifications       |
-| `location-update`          | Room `ride:{id}` | `{ driverId, lat, lng, timestamp }`               | Driver location         |
-| `location-acked`           | Sender           | `{ success: true }`                               | Confirm location saved  |
-| `watching-ride`            | Sender           | `{ rideId }`                                      | Confirm watching        |
-| `ride-status-update`       | Room `user:{id}` | `{ rideId, status }`                              | Status changed          |
-| `driver-interested`        | Room `ride:{id}` | `{ driverId }`                                    | Driver typing indicator |
-| `new-offer`                | Room `user:{id}` | `{ rideId, offeredPrice, driverName, timestamp }` | New offer alert         |
-| `stop-updated`             | Room `ride:{id}` | `{ stopNumber, stopAddress, status, timestamp }`  | Stop arrival            |
-| `notification-marked-read` | Sender           | `{ notificationId, success }`                     | Confirm marked          |
-| `all-marked-read`          | Sender           | `{ success: true }`                               | Confirm all marked      |
-| `error`                    | Sender           | `{ message }`                                     | Validation errors       |
+| Event                      | Target           | Data Example                                      | Purpose                  |
+| -------------------------- | ---------------- | ------------------------------------------------- | ------------------------ |
+| `notification`             | Room `user:{id}` | `{ type, title, message, metadata, ... }`         | All notifications        |
+| `driver-online-success`    | Sender (driver)  | `{ driverId, status, location, timestamp }`       | Confirm driver online    |
+| `driver-offline-success`   | Sender (driver)  | `{ driverId, status, timestamp }`                 | Confirm driver offline   |
+| `location-update`          | Room `ride:{id}` | `{ driverId, lat, lng, timestamp }`               | Driver location          |
+| `location-acked`           | Sender           | `{ success: true }`                               | Confirm location saved   |
+| `watching-ride`            | Sender           | `{ rideId }`                                      | Confirm watching         |
+| `ride-status-update`       | Room `user:{id}` | `{ rideId, status }`                              | Status changed           |
+| `driver-interested`        | Room `ride:{id}` | `{ driverId }`                                    | Driver typing indicator  |
+| `new-offer`                | Room `user:{id}` | `{ rideId, offeredPrice, driverName, timestamp }` | New offer alert          |
+| `stop-updated`             | Room `ride:{id}` | `{ stopNumber, stopAddress, status, timestamp }`  | Stop arrival             |
+| `notification-marked-read` | Sender           | `{ notificationId, success }`                     | Confirm marked           |
+| `all-marked-read`          | Sender           | `{ success: true }`                               | Confirm all marked       |
+| `error`                    | Sender           | `{ message: "Error description" }`                | Validation/system errors |
+| `error`                    | Sender           | `{ message }`                                     | Validation errors        |
 
 ### Notification Types
 
