@@ -39,7 +39,11 @@ router.post(
 router.post("/:id/accept", auth(UserRole.DRIVER), RideController.acceptRide)
 
 // Update ride status
-router.patch("/:id/status", RideController.updateRideStatus)
+router.patch(
+  "/:id/status",
+  auth(UserRole.DRIVER),
+  RideController.updateRideStatus
+)
 
 // Get ride by ID
 router.get("/:id", RideController.getRideById)
