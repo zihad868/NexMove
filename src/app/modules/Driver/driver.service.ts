@@ -2,6 +2,8 @@ import { Driver, User, UserRole } from "@prisma/client"
 import prisma from "../../../shared/prisma"
 import ApiError from "../../../errors/ApiErrors"
 import redis from "../../../redis"
+import { AuthServices } from "../Auth/auth.service"
+import { userService } from "../User/user.services"
 
 const createDriver = async (payload: {
   UserData: User
@@ -23,7 +25,7 @@ const createDriver = async (payload: {
       throw new ApiError(400, "User already exists!")
     }
 
-    const user = await prisma.user.create({ data: UserData })
+    const user = await userService.createUserIntoDb(UserData, UserRole.DRIVER)
 
     const driverData = {
       userId: user.id,

@@ -9,10 +9,11 @@ const router = Router()
 router.post("/", auth(UserRole.USER), RideController.createRide)
 
 // Get available rides for driver
-router.get("/available", auth(UserRole.DRIVER), RideController.getAvailableRides)
-
-// Get ride by ID
-router.get("/:id", RideController.getRideById)
+router.get(
+  "/available",
+  auth(UserRole.DRIVER),
+  RideController.getAvailableRides
+)
 
 // Get user's rides
 router.get("/user", auth(UserRole.USER), RideController.getUserRides)
@@ -21,15 +22,26 @@ router.get("/user", auth(UserRole.USER), RideController.getUserRides)
 router.get("/driver", auth(UserRole.DRIVER), RideController.getDriverRides)
 
 // Driver makes counter-offer
-router.post("/:id/counter-offer", auth(UserRole.DRIVER), RideController.makeCounterOffer)
+router.post(
+  "/:id/counter-offer",
+  auth(UserRole.DRIVER),
+  RideController.makeCounterOffer
+)
 
 // User accepts counter-offer
-router.post("/:id/accept-offer", auth(UserRole.USER),  RideController.acceptCounterOffer)
+router.post(
+  "/:id/accept-offer",
+  auth(UserRole.USER),
+  RideController.acceptCounterOffer
+)
 
 // Driver accepts ride at original price
 router.post("/:id/accept", auth(UserRole.DRIVER), RideController.acceptRide)
 
 // Update ride status
 router.patch("/:id/status", RideController.updateRideStatus)
+
+// Get ride by ID
+router.get("/:id", RideController.getRideById)
 
 export const RideRoutes = router

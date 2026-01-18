@@ -26,7 +26,7 @@ const updateDriverLocation = async (
   console.log(driverId, lat, lng)
 
   // Update location in Redis
-  await Promise.all([
+  const results = await Promise.all([
     // Store in hash for location details (set each field individually)
     redis.hset(driverKey, "lat", lat.toString()),
     redis.hset(driverKey, "lng", lng.toString()),
@@ -39,6 +39,12 @@ const updateDriverLocation = async (
     // Set expiration
     redis.expire(driverKey, DRIVER_LOCATION_TTL),
   ])
+
+  console.log("driver location updated", results)
+
+  // Verify the data was stored
+  const verify = await redis.hgetall(driverKey)
+  console.log("Verified driver data in Redis:", verify)
 
   // If driver is on an active ride, notify the user
   if (rideId) {
@@ -83,7 +89,12 @@ const getDriverLocation = async (driverId: string) => {
   const driverKey = `driver:${driverId}`
   const location = await redis.hgetall(driverKey)
 
-  if (!location || !location.lat || !location.lng) {
+  if (
+    !location ||
+    Object.keys(location).length === 0 ||
+    !location.lat ||
+    !location.lng
+  ) {
     return null
   }
 

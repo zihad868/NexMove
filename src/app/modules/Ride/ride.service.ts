@@ -124,7 +124,12 @@ const getAvailableRidesForDriver = async (driverId: string) => {
   const location = await redis.hgetall(driverKey)
   console.log(location)
 
-  if (!location || !location.lat || !location.lng) {
+  if (
+    !location ||
+    Object.keys(location).length === 0 ||
+    !location.lat ||
+    !location.lng
+  ) {
     throw new ApiError(
       400,
       "Driver location not found. Please update location first."

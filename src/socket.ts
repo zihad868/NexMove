@@ -192,15 +192,12 @@ class RideSocket {
             const numLat = Number(lat)
             const numLng = Number(lng)
             const missing =
-              !driverId ||
-              !rideId ||
-              Number.isNaN(numLat) ||
-              Number.isNaN(numLng)
+              !driverId || Number.isNaN(numLat) || Number.isNaN(numLng)
 
             if (missing) {
               socket.emit("error", {
                 message:
-                  "driver-location requires driverId, rideId, lat, lng (numbers)",
+                  "driver-location requires driverId, lat, lng (numbers). rideId is optional.",
               })
               return
             }
