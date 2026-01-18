@@ -120,7 +120,9 @@ const createRide = async (payload: ICreateRideRequest) => {
 const getAvailableRidesForDriver = async (driverId: string) => {
   // Get driver's current location from Redis
   const driverKey = `driver:${driverId}`
+  console.log(driverKey)
   const location = await redis.hgetall(driverKey)
+  console.log(location)
 
   if (!location || !location.lat || !location.lng) {
     throw new ApiError(

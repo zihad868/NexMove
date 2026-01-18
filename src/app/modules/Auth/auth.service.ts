@@ -163,6 +163,8 @@ const getMyProfile = async (userId: string) => {
       name: true,
       email: true,
       profileImage: true,
+      role: true,
+      status: true,
       phoneNumber: true,
       createdAt: true,
       updatedAt: true,

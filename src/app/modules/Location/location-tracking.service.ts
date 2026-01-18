@@ -27,13 +27,11 @@ const updateDriverLocation = async (
 
   // Update location in Redis
   await Promise.all([
-    // Store in hash for location details
-    redis.hset(driverKey, {
-      lat: lat.toString(),
-      lng: lng.toString(),
-      lastUpdated: timestamp,
-      isOnline: "true",
-    }),
+    // Store in hash for location details (set each field individually)
+    redis.hset(driverKey, "lat", lat.toString()),
+    redis.hset(driverKey, "lng", lng.toString()),
+    redis.hset(driverKey, "lastUpdated", timestamp),
+    redis.hset(driverKey, "isOnline", "true"),
 
     // Add to sorted set for geo-spatial queries
     redis.geoadd(liveKey, lng, lat, driverKey),

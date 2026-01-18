@@ -10,7 +10,12 @@ import prisma from "../../../shared/prisma"
  * POST /rides
  */
 const createRide = catchAsync(async (req: Request, res: Response) => {
-  const result = await RideServices.createRide(req.body)
+  const userId = req.user?.id
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
+  const result = await RideServices.createRide({ ...req.body, userId })
 
   sendResponse(res, {
     statusCode: 201,
@@ -24,11 +29,24 @@ const createRide = catchAsync(async (req: Request, res: Response) => {
  * GET /rides/available
  */
 const getAvailableRides = catchAsync(async (req: Request, res: Response) => {
-  const { driverId } = req.query
+  const userId = req.user?.id
+  console.log("get available rides")
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
+
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+  })
+
+  const driverId = driver?.id
 
   if (!driverId || typeof driverId !== "string") {
     throw new ApiError(400, "Driver ID is required")
   }
+
+  console.log(driverId)
 
   const rides = await RideServices.getAvailableRidesForDriver(driverId)
 

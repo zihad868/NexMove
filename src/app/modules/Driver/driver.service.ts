@@ -28,6 +28,8 @@ const createDriver = async (payload: {
     const driverData = {
       userId: user.id,
       ...DriverData,
+      name: user.name,
+      email: user.email,
     }
 
     const driver = await prisma.driver.create({

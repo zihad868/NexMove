@@ -7,10 +7,14 @@ import { UserRole } from "@prisma/client"
 const router = Router()
 
 // Public or admin only
-router.post("/create", auth(UserRole.DRIVER), DriverController.createDriver)
+router.post("/create", DriverController.createDriver)
 
 // Admin or debug only
-router.get("/", auth(UserRole.ADMIN), DriverController.getAllDrivers)
+router.get(
+  "/",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  DriverController.getAllDrivers
+)
 
 // Driver only - update own location
 router.post(
