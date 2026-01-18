@@ -87,6 +87,8 @@ model Ride {
   completedAt        DateTime?    // When ride was completed
   cancelledAt        DateTime?    // When ride was cancelled
   cancelReason       String?      // Reason for cancellation
+  autoAcceptEnabled Boolean    @default(false)
+  autoAcceptPrice   Float?
   
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
