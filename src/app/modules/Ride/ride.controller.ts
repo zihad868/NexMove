@@ -101,7 +101,21 @@ const acceptCounterOffer = catchAsync(async (req: Request, res: Response) => {
  */
 const acceptRide = catchAsync(async (req: Request, res: Response) => {
   const { id: rideId } = req.params
-  const { driverId } = req.body
+  const userId = req.user?.id
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
+
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+  })
+
+  const driverId = driver?.id
+
+  if (!driverId || typeof driverId !== "string") {
+    throw new ApiError(400, "Driver ID is required")
+  }
 
   const ride = await RideServices.acceptRideDirectly({ driverId, rideId })
 
@@ -144,7 +158,7 @@ const getUserRides = catchAsync(async (req: Request, res: Response) => {
     throw new ApiError(401, "Unauthorized")
   }
 
-  const rides = await RideServices.getUserRides(userId)
+  const rides = await RideServices.getUserRides(userId, req.query)
 
   sendResponse(res, {
     statusCode: 200,
@@ -187,8 +201,20 @@ const getDriverRides = catchAsync(async (req: Request, res: Response) => {
  */
 const updateRideStatus = catchAsync(async (req: Request, res: Response) => {
   const { id: rideId } = req.params
-  const { status, requesterId } = req.body
+  const { status } = req.body
+  const userId = req.user?.id
 
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+  })
+  const requesterId = driver?.id
+
+  if (!requesterId || typeof requesterId !== "string") {
+    throw new ApiError(400, "Driver ID is required")
+  }
   const ride = await RideServices.updateRideStatus(rideId, status, requesterId)
 
   sendResponse(res, {
