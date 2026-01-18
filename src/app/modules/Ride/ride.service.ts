@@ -542,9 +542,20 @@ const getRideById = async (rideId: string, requesterId: string) => {
 /**
  * Get user's rides
  */
-const getUserRides = async (userId: string) => {
+const getUserRides = async (userId: string, query: any) => {
+  const { page = 1, limit = 10 } = query
+  const skip = (Number(page) - 1) * Number(limit)
+
+  const whereConditions: any = { userId }
+
+  console.log(query)
+
+  if (query.status) {
+    whereConditions.status = query.status
+  }
+
   const rides = await prisma.ride.findMany({
-    where: { userId },
+    where: whereConditions,
     include: {
       driver: {
         include: {
@@ -578,6 +589,8 @@ const getUserRides = async (userId: string) => {
         orderBy: {
           createdAt: "desc",
         },
+        skip,
+        take: Number(limit),
       },
     },
     orderBy: {
@@ -624,6 +637,16 @@ const updateRideStatus = async (
   status: RideStatus,
   requesterId: string
 ) => {
+  //check if ride belongs to requester
+  const checkRide = await prisma.ride.findFirst({
+    where: {
+      id: rideId,
+      OR: [{ userId: requesterId }, { driverId: requesterId }],
+    },
+  })
+  if (!checkRide) {
+    throw new ApiError(403, "Not authorized to update this ride")
+  }
   const ride = await prisma.ride.findUnique({
     where: { id: rideId },
     include: {
