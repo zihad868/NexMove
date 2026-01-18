@@ -716,7 +716,7 @@ const updateRideStatus = async (
         rideId,
         ride.driverId!,
         ride.userId,
-        ride.finalPrice || ride.offeredPrice,
+        ride.finalPrice ?? ride.offeredPrice ?? 0,
         duration,
       )
     }
