@@ -15,7 +15,7 @@ export interface ICreateRideRequest {
     lng: number
     address?: string
   }>
-  offeredPrice: number
+  offeredPrice?: number // Optional - user can adjust base price
 }
 
 export interface ICounterOfferRequest {

@@ -77,8 +77,9 @@ model Ride {
   destinationLng     Float
   destinationAddress String?
   
-  offeredPrice       Float
-  finalPrice         Float?
+  basePriceGenerated Float       // Platform auto-generated base price
+  offeredPrice       Float?      // User's offered price (adjusted from base)
+  finalPrice         Float?      // Final accepted price
   
   status             RideStatus   @default(PENDING)
   
