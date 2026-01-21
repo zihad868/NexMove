@@ -18,7 +18,7 @@ const sendNotification = async (
   type: NotificationType,
   title: string,
   message: string,
-  data?: Record<string, any>
+  data?: Record<string, any>,
 ) => {
   try {
     // 1. Store notification in database
@@ -70,16 +70,23 @@ const sendNotification = async (
 const notifyNearbyDrivers = async (
   rideId: string,
   driverIds: string[],
-  rideData: any
+  rideData: any,
 ) => {
-  const promises = driverIds.map((driverId) =>
-    sendNotification(
-      rideId,
-      driverId,
-      "RIDE_REQUESTED",
-      "New Ride Available",
-      `A ride request is available near you. Offered price: ₹${rideData.offeredPrice}`,
-      {
+  // Find userIds for each driverId so we emit to the correct user room
+  const drivers = await prisma.driver.findMany({
+    where: { id: { in: driverIds } },
+    select: { id: true, userId: true },
+  })
+
+  const userIdByDriverId = new Map(drivers.map((d) => [d.id, d.userId]))
+
+  const promises = driverIds
+    .map((driverId) => {
+      const userId = userIdByDriverId.get(driverId)
+      if (!userId) return null
+
+      const payload = {
+        rideId,
         pickup: {
           lat: rideData.pickupLat,
           lng: rideData.pickupLng,
@@ -91,9 +98,25 @@ const notifyNearbyDrivers = async (
           address: rideData.destinationAddress,
         },
         offeredPrice: rideData.offeredPrice,
+        basePriceGenerated: rideData.basePriceGenerated,
+        paymentMethod: rideData.paymentMethod,
+        user: rideData.user,
       }
-    )
-  )
+
+      // Target driver via their owning userId room (user:{userId})
+      emitToUser(userId, "ride:request", payload)
+
+      // Persist + generic notification stream using userId
+      return sendNotification(
+        rideId,
+        userId,
+        "RIDE_REQUESTED",
+        "New Ride Available",
+        `A ride request is available near you. Offered price: ₹${rideData.offeredPrice}`,
+        payload,
+      )
+    })
+    .filter((p): p is Promise<any> => Boolean(p))
 
   return Promise.all(promises)
 }
@@ -105,7 +128,7 @@ const notifyOfferReceived = async (
   rideId: string,
   userId: string,
   driverName: string,
-  offeredPrice: number
+  offeredPrice: number,
 ) => {
   return sendNotification(
     rideId,
@@ -116,7 +139,7 @@ const notifyOfferReceived = async (
     {
       offeredPrice,
       driverName,
-    }
+    },
   )
 }
 
@@ -126,7 +149,7 @@ const notifyOfferReceived = async (
 const notifyOfferAccepted = async (
   rideId: string,
   driverId: string,
-  userName: string
+  userName: string,
 ) => {
   return sendNotification(
     rideId,
@@ -137,7 +160,7 @@ const notifyOfferAccepted = async (
     {
       userName,
       rideId,
-    }
+    },
   )
 }
 
@@ -148,7 +171,7 @@ const notifyCounterOfferAccepted = async (
   rideId: string,
   userId: string,
   driverName: string,
-  counterPrice: number
+  counterPrice: number,
 ) => {
   return sendNotification(
     rideId,
@@ -159,7 +182,7 @@ const notifyCounterOfferAccepted = async (
     {
       driverName,
       finalPrice: counterPrice,
-    }
+    },
   )
 }
 
@@ -170,7 +193,7 @@ const notifyOfferRejected = async (
   rideId: string,
   userId: string,
   driverName: string,
-  reason?: string
+  reason?: string,
 ) => {
   return sendNotification(
     rideId,
@@ -183,7 +206,7 @@ const notifyOfferRejected = async (
     {
       driverName,
       reason,
-    }
+    },
   )
 }
 
@@ -194,7 +217,7 @@ const notifyDriverOnTheWay = async (
   rideId: string,
   userId: string,
   driverName: string,
-  eta: number // ETA in minutes
+  eta: number, // ETA in minutes
 ) => {
   return sendNotification(
     rideId,
@@ -205,7 +228,7 @@ const notifyDriverOnTheWay = async (
     {
       driverName,
       eta,
-    }
+    },
   )
 }
 
@@ -216,7 +239,7 @@ const notifyDriverArrived = async (
   rideId: string,
   userId: string,
   driverName: string,
-  vehicleDetails: string
+  vehicleDetails: string,
 ) => {
   return sendNotification(
     rideId,
@@ -227,7 +250,7 @@ const notifyDriverArrived = async (
     {
       driverName,
       vehicleDetails,
-    }
+    },
   )
 }
 
@@ -238,7 +261,7 @@ const notifyRideStarted = async (
   rideId: string,
   userId: string,
   driverName: string,
-  estimatedDuration: number // in minutes
+  estimatedDuration: number, // in minutes
 ) => {
   return sendNotification(
     rideId,
@@ -249,7 +272,7 @@ const notifyRideStarted = async (
     {
       driverName,
       estimatedDuration,
-    }
+    },
   )
 }
 
@@ -261,14 +284,14 @@ const notifyStopReached = async (
   driverId: string,
   userId: string,
   stopAddress: string,
-  stopNumber: number
+  stopNumber: number,
 ) => {
   const driverPromise = sendNotification(
     rideId,
     driverId,
     "STOP_REACHED",
     "Stop Reached",
-    `Reached stop ${stopNumber}: ${stopAddress}`
+    `Reached stop ${stopNumber}: ${stopAddress}`,
   )
 
   const userPromise = sendNotification(
@@ -276,7 +299,7 @@ const notifyStopReached = async (
     userId,
     "STOP_REACHED",
     "Stop Reached",
-    `Driver reached stop ${stopNumber}: ${stopAddress}`
+    `Driver reached stop ${stopNumber}: ${stopAddress}`,
   )
 
   return Promise.all([driverPromise, userPromise])
@@ -290,7 +313,7 @@ const notifyRideCompleted = async (
   driverId: string,
   userId: string,
   finalPrice: number,
-  duration: number // in minutes
+  duration: number, // in minutes
 ) => {
   const driverPromise = sendNotification(
     rideId,
@@ -301,7 +324,7 @@ const notifyRideCompleted = async (
     {
       finalPrice,
       duration,
-    }
+    },
   )
 
   const userPromise = sendNotification(
@@ -313,7 +336,7 @@ const notifyRideCompleted = async (
     {
       finalPrice,
       duration,
-    }
+    },
   )
 
   return Promise.all([driverPromise, userPromise])
@@ -327,7 +350,7 @@ const notifyRideCancelled = async (
   driverId: string | null,
   userId: string,
   cancelledBy: "user" | "driver" | "system",
-  reason: string
+  reason: string,
 ) => {
   const notificationPromises = []
 
@@ -338,8 +361,8 @@ const notifyRideCancelled = async (
         driverId,
         "RIDE_CANCELLED",
         "Ride Cancelled",
-        `Ride cancelled by ${cancelledBy}. Reason: ${reason}`
-      )
+        `Ride cancelled by ${cancelledBy}. Reason: ${reason}`,
+      ),
     )
   }
 
@@ -349,8 +372,8 @@ const notifyRideCancelled = async (
       userId,
       "RIDE_CANCELLED",
       "Ride Cancelled",
-      `Your ride has been cancelled. Reason: ${reason}`
-    )
+      `Your ride has been cancelled. Reason: ${reason}`,
+    ),
   )
 
   return Promise.all(notificationPromises)
@@ -362,7 +385,7 @@ const notifyRideCancelled = async (
 const getUserNotifications = async (
   userId: string,
   limit: number = 20,
-  offset: number = 0
+  offset: number = 0,
 ) => {
   const notifications = await prisma.notification.findMany({
     where: { userId },

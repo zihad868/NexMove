@@ -130,6 +130,9 @@ const createRide = async (payload: ICreateRideRequest) => {
       destinationLng: ride.destinationLng,
       destinationAddress: ride.destinationAddress,
       offeredPrice: ride.offeredPrice,
+      basePriceGenerated: ride.basePriceGenerated,
+      paymentMethod: ride.paymentMethod,
+      user: ride.user,
     })
   }
 

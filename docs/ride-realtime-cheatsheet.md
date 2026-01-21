@@ -4,6 +4,8 @@ Quick map of what happens when a ride is created, and what drivers/users should 
 
 ## Socket Events
 
+Scoping: after `identify` the socket joins `user:{id}` (private) and `{role}s` (broadcast). `ride:request` is emitted to `user:{driverId}` only, so each driver receives only their targeted requests.
+
 ### Driver – listen
 
 - `ride:request` → { rideId, pickup, destination, offeredPrice, basePriceGenerated, paymentMethod, user: { id, name, phoneNumber? } }
