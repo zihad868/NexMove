@@ -10,6 +10,7 @@ import {
 } from "./ride.interface"
 import { locationTrackingService } from "../Location/location-tracking.service"
 import { notificationService } from "../Notification/notification.service"
+import { pricingHelper } from "../../utils/pricingHelper"
 
 /**
  * User creates a ride request
@@ -24,7 +25,19 @@ const createRide = async (payload: ICreateRideRequest) => {
     throw new ApiError(404, "User not found")
   }
 
-  if (offeredPrice <= 0) {
+  // Generate base price automatically
+  const basePriceGenerated = pricingHelper.calculateBasePrice(
+    pickup.lat,
+    pickup.lng,
+    destination.lat,
+    destination.lng,
+    stops,
+  )
+
+  // Use offered price if provided, otherwise use base price
+  const finalOfferedPrice = offeredPrice || basePriceGenerated
+
+  if (finalOfferedPrice <= 0) {
     throw new ApiError(400, "Offered price must be greater than 0")
   }
 
@@ -38,7 +51,8 @@ const createRide = async (payload: ICreateRideRequest) => {
       destinationLat: destination.lat,
       destinationLng: destination.lng,
       destinationAddress: destination.address,
-      offeredPrice,
+      basePriceGenerated,
+      offeredPrice: finalOfferedPrice,
       status: RideStatus.PENDING,
       stops: stops
         ? {
@@ -79,7 +93,7 @@ const createRide = async (payload: ICreateRideRequest) => {
     "WITHDIST",
     "ASC",
     "COUNT",
-    20
+    20,
   )
 
   const driverIds = nearbyDrivers.map((item: any) => item[0].split(":")[1])
@@ -87,11 +101,10 @@ const createRide = async (payload: ICreateRideRequest) => {
   // Filter to only include drivers who are ONLINE_AVAILABLE (not IN_RIDE or OFFLINE)
   const availableDriverIds = await Promise.all(
     driverIds.map(async (driverId) => {
-      const isAvailable = await locationTrackingService.isDriverAvailable(
-        driverId
-      )
+      const isAvailable =
+        await locationTrackingService.isDriverAvailable(driverId)
       return isAvailable ? driverId : null
-    })
+    }),
   ).then((results) => results.filter((id): id is string => id !== null))
 
   // Send notifications to available nearby drivers in real-time
@@ -132,7 +145,7 @@ const getAvailableRidesForDriver = async (driverId: string) => {
   ) {
     throw new ApiError(
       400,
-      "Driver location not found. Please update location first."
+      "Driver location not found. Please update location first.",
     )
   }
 
@@ -184,7 +197,7 @@ const getAvailableRidesForDriver = async (driverId: string) => {
     "allPendingRides found:",
     allPendingRides.length,
     "unassigned:",
-    unassignedRides.length
+    unassignedRides.length,
   )
 
   // Filter by distance (simple calculation - for production use proper geospatial query)
@@ -193,7 +206,7 @@ const getAvailableRidesForDriver = async (driverId: string) => {
       driverLat,
       driverLng,
       ride.pickupLat,
-      ride.pickupLng
+      ride.pickupLng,
     )
     console.log("distance ===>", distance)
     return distance <= 10 // 10km
@@ -205,7 +218,7 @@ const getAvailableRidesForDriver = async (driverId: string) => {
       driverLat,
       driverLng,
       ride.pickupLat,
-      ride.pickupLng
+      ride.pickupLng,
     ).toFixed(2),
     // myLastOffer: ride.offers[0] || null,
   }))
@@ -283,7 +296,7 @@ const makeCounterOffer = async (payload: ICounterOfferRequest) => {
     rideId,
     ride.userId,
     driver.user.name,
-    offeredPrice
+    offeredPrice,
   )
 
   return offer
@@ -369,12 +382,12 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
     await notificationService.notifyOfferAccepted(
       rideId,
       offer.driverId,
-      updatedRide.user.name
+      updatedRide.user.name,
     )
 
     // Get driver location and send to user
     const driverLocation = await locationTrackingService.getDriverLocation(
-      offer.driverId
+      offer.driverId,
     )
     if (driverLocation) {
       // Notify user with driver's location
@@ -384,7 +397,7 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
         "DRIVER_LOCATION_UPDATE",
         "Driver Accepted Your Offer",
         `${updatedRide.driver.user.name} has accepted and is heading to your pickup location`,
-        driverLocation
+        driverLocation,
       )
     }
   }
@@ -465,7 +478,7 @@ const acceptRideDirectly = async (payload: IAcceptRideRequest) => {
     await notificationService.notifyOfferAccepted(
       rideId,
       driverId,
-      updatedRide.user.name
+      updatedRide.user.name,
     )
   }
 
@@ -635,7 +648,7 @@ const getDriverRides = async (driverId: string) => {
 const updateRideStatus = async (
   rideId: string,
   status: RideStatus,
-  requesterId: string
+  requesterId: string,
 ) => {
   //check if ride belongs to requester
   const checkRide = await prisma.ride.findFirst({
@@ -681,7 +694,7 @@ const updateRideStatus = async (
         rideId,
         ride.userId,
         ride.driver.user.name,
-        15 // Estimated 15 minutes
+        15, // Estimated 15 minutes
       )
     }
   } else if (status === RideStatus.COMPLETED) {
@@ -696,7 +709,7 @@ const updateRideStatus = async (
       // Set driver status back to ONLINE_AVAILABLE
       await locationTrackingService.setDriverStatus(
         ride.driverId!,
-        "ONLINE_AVAILABLE"
+        "ONLINE_AVAILABLE",
       )
 
       await notificationService.notifyRideCompleted(
@@ -704,7 +717,7 @@ const updateRideStatus = async (
         ride.driverId!,
         ride.userId,
         ride.finalPrice || ride.offeredPrice,
-        duration
+        duration,
       )
     }
   } else if (status === RideStatus.CANCELLED) {
@@ -716,7 +729,7 @@ const updateRideStatus = async (
       // Set driver status back to ONLINE_AVAILABLE if ride is cancelled
       await locationTrackingService.setDriverStatus(
         ride.driverId!,
-        "ONLINE_AVAILABLE"
+        "ONLINE_AVAILABLE",
       )
 
       await notificationService.notifyRideCancelled(
@@ -724,7 +737,7 @@ const updateRideStatus = async (
         ride.driverId,
         ride.userId,
         requesterId === ride.userId ? "user" : "driver",
-        "Ride cancelled by user"
+        "Ride cancelled by user",
       )
     }
   }
@@ -755,7 +768,7 @@ function calculateDistance(
   lat1: number,
   lon1: number,
   lat2: number,
-  lon2: number
+  lon2: number,
 ): number {
   console.log("calculateDistance")
   const R = 6371 // Radius of Earth in km
