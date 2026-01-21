@@ -247,8 +247,6 @@ class RideSocket {
         )
       })
 
-      // ==================== NOTIFICATIONS ====================
-
       // ==================== RIDE EVENTS ====================
       /**
        * Broadcast ride status changes to all interested parties
@@ -273,55 +271,6 @@ class RideSocket {
               status: data.status,
             })
           }
-        },
-      )
-
-      /**
-       * Driver typing or preparing to make offer
-       */
-      socket.on(
-        "driver-preparing-offer",
-        (data: { rideId: string; driverId: string }) => {
-          // Notify user that a driver is interested
-          this.io.to(`ride:${data.rideId}`).emit("driver-interested", {
-            driverId: data.driverId,
-          })
-        },
-      )
-
-      /**
-       * Offer received - real-time notification
-       */
-      socket.on(
-        "offer-made",
-        (data: {
-          rideId: string
-          userId: string
-          offeredPrice: number
-          driverName: string
-        }) => {
-          this.io.to(`user:${data.userId}`).emit("new-offer", {
-            rideId: data.rideId,
-            offeredPrice: data.offeredPrice,
-            driverName: data.driverName,
-            timestamp: new Date().toISOString(),
-          })
-        },
-      )
-
-      // ==================== RIDE STOP EVENTS ====================
-      /**
-       * Stop reached notification
-       */
-      socket.on(
-        "stop-reached",
-        (data: { rideId: string; stopNumber: number; stopAddress: string }) => {
-          this.io.to(`ride:${data.rideId}`).emit("stop-updated", {
-            stopNumber: data.stopNumber,
-            stopAddress: data.stopAddress,
-            status: "ARRIVED",
-            timestamp: new Date().toISOString(),
-          })
         },
       )
 

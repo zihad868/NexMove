@@ -415,7 +415,7 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
     // Notify driver that their offer was accepted
     await NotificationService.sendSingleNotification(
       ride.userId,
-      offer.driverId,
+      offer.driver.userId,
       {
         title: "Offer Accepted",
         body: `${updatedRide.user.name} has accepted your offer`,
@@ -516,7 +516,7 @@ const acceptRideDirectly = async (payload: IAcceptRideRequest) => {
     await locationTrackingService.setDriverStatus(driverId, "IN_RIDE")
     await NotificationService.sendSingleNotification(
       updatedRide.userId,
-      driverId,
+      driver.userId,
       {
         title: "Offer Accepted",
         body: `${updatedRide.user.name} has accepted your offer`,
@@ -760,7 +760,7 @@ const updateRideStatus = async (
 
       await NotificationService.sendNotificationToMultipleUsers(
         ride.userId,
-        [ride.driverId!, ride.userId],
+        [ride.driver.userId, ride.userId],
         {
           title: "Ride Completed",
           body: `Ride completed. Total amount: ₹${ride.finalPrice ?? ride.offeredPrice ?? 0}`,
@@ -785,7 +785,7 @@ const updateRideStatus = async (
       const cancelledBy = requesterId === ride.userId ? "user" : "driver"
       await NotificationService.sendNotificationToMultipleUsers(
         ride.userId,
-        [ride.driverId!, ride.userId],
+        [ride.driver.userId, ride.userId],
         {
           title: "Ride Cancelled",
           body: `Ride cancelled by ${cancelledBy}`,
