@@ -213,3 +213,16 @@ enum NotificationType {
   RIDE_CANCELLED
   DRIVER_LOCATION_UPDATE
 }
+
+model PricingConfig {
+  id                  String   @id @default(auto()) @map("_id") @db.ObjectId
+  baseFare            Float    @default(50)      // Base fare in naira
+  perKmRate           Float    @default(10)      // Naira per km
+  perMinuteRate       Float    @default(2)       // Naira per minute
+  averageSpeedKmh     Float    @default(30)      // Average speed for time estimation
+  
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  
+  @@map("PricingConfigs")
+}
