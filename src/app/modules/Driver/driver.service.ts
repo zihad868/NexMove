@@ -14,8 +14,10 @@ const createDriver = async (payload: {
 }) => {
   const { UserData, DriverData } = payload
   UserData.role = UserRole.DRIVER
-  const driver = await prisma.$transaction(async (prisma) => {
-    const existingUser = await prisma.user.findUnique({
+
+  // Create user and driver in transaction (without sending OTP inside)
+  const driver = await prisma.$transaction(async (tx) => {
+    const existingUser = await tx.user.findUnique({
       where: {
         email: UserData.email,
       },
@@ -25,7 +27,12 @@ const createDriver = async (payload: {
       throw new ApiError(400, "User already exists!")
     }
 
-    const user = await userService.createUserIntoDb(UserData, UserRole.DRIVER)
+    const user = await userService.createUserIntoDb(
+      UserData,
+      UserRole.DRIVER,
+      tx,
+      true, // skipOtp flag to prevent OTP send inside transaction
+    )
 
     const driverData = {
       userId: user.id,
@@ -34,12 +41,15 @@ const createDriver = async (payload: {
       email: user.email,
     }
 
-    const driver = await prisma.driver.create({
+    const driver = await tx.driver.create({
       data: driverData,
     })
 
     return driver
   })
+
+  // Send OTP after transaction completes successfully
+  await AuthServices.sendOtp(UserData.email)
 
   return driver
 }
@@ -145,7 +155,7 @@ const findNearbyDrivers = async (params: {
       "WITHDIST",
       "ASC",
       "COUNT",
-      Math.min(limit, 20)
+      Math.min(limit, 20),
     )
 
     if (nearby.length === 0) {
@@ -182,11 +192,11 @@ const findNearbyDrivers = async (params: {
           vehicleDetails: driver.vehicleDetails,
           licenseNumber: driver.licenseNumber,
         }
-      })
+      }),
     )
 
     const validDrivers = driversList.filter(
-      (d): d is NonNullable<typeof d> => d !== null
+      (d): d is NonNullable<typeof d> => d !== null,
     )
 
     return {

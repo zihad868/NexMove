@@ -14,9 +14,12 @@ import { Secret } from "jsonwebtoken"
 // Create a new user in the database.
 const createUserIntoDb = async (
   payload: User,
-  role: UserRole = UserRole.USER
+  role: UserRole = UserRole.USER,
+  tx?: Prisma.TransactionClient,
+  skipOtp: boolean = false,
 ) => {
-  const existingUser = await prisma.user.findFirst({
+  const prismaClient = tx ?? prisma
+  const existingUser = await prismaClient.user.findFirst({
     where: {
       email: payload.email,
     },
@@ -26,35 +29,35 @@ const createUserIntoDb = async (
     if (existingUser.email === payload.email) {
       throw new ApiError(
         400,
-        `User with this email ${payload.email} already exists`
+        `User with this email ${payload.email} already exists`,
       )
     }
   }
   const hashedPassword: string = await bcrypt.hash(
     payload.password,
-    Number(config.bcrypt_salt_rounds)
+    Number(config.bcrypt_salt_rounds),
   )
 
   payload.role = role
 
-  const result = await prisma.$transaction(async (prisma) => {
-    const result = await prisma.user.create({
-      data: { ...payload, password: hashedPassword },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phoneNumber: true,
-        profileImage: true,
-        role: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    })
-    return result
+  const result = await prismaClient.user.create({
+    data: { ...payload, password: hashedPassword },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      phoneNumber: true,
+      profileImage: true,
+      role: true,
+      createdAt: true,
+      updatedAt: true,
+    },
   })
 
-  await AuthServices.sendOtp(payload.email)
+  // Only send OTP if not in a transaction and not skipped
+  if (!tx && !skipOtp) {
+    await AuthServices.sendOtp(payload.email)
+  }
 
   return result
 }
@@ -83,7 +86,7 @@ const verifyOtpAndRegister = async (email: string, otp: string) => {
       isVerified: user.isVerified,
     },
     config.jwt.jwt_secret as Secret,
-    config.jwt.expires_in as string
+    config.jwt.expires_in as string,
   )
 
   return { token: accessToken }
@@ -165,7 +168,7 @@ const updateProfile = async (user: User, payload: User) => {
   if (!result)
     throw new ApiError(
       httpStatus.INTERNAL_SERVER_ERROR,
-      "Failed to update user profile"
+      "Failed to update user profile",
     )
 
   return result
@@ -200,7 +203,7 @@ const updateUserIntoDb = async (payload: User, id: string) => {
   if (!result)
     throw new ApiError(
       httpStatus.INTERNAL_SERVER_ERROR,
-      "Failed to update user profile"
+      "Failed to update user profile",
     )
 
   return result
