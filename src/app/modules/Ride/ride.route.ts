@@ -72,12 +72,6 @@ router.patch(
   auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
   RideController.updateRideStatus,
 )
-// Update ride status
-router.patch(
-  "/:id/status",
-  auth(UserRole.DRIVER),
-  RideController.updateRideStatus,
-)
 
 // Get ride by ID
 router.get("/:id", RideController.getRideById)
