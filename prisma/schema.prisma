@@ -80,6 +80,7 @@ model Ride {
   basePriceGenerated Float       // Platform auto-generated base price
   offeredPrice       Float?      // User's offered price (adjusted from base)
   finalPrice         Float?      // Final accepted price
+  paymentMethod      PaymentMethod @default(CASH)
   
   status             RideStatus   @default(PENDING)
   
@@ -212,6 +213,12 @@ enum NotificationType {
   RIDE_COMPLETED
   RIDE_CANCELLED
   DRIVER_LOCATION_UPDATE
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  BANK_TRANSFER
 }
 
 model PricingConfig {

@@ -1,3 +1,5 @@
+import { PaymentMethod } from "@prisma/client"
+
 export interface ICreateRideRequest {
   userId: string
   pickup: {
@@ -16,6 +18,7 @@ export interface ICreateRideRequest {
     address?: string
   }>
   offeredPrice?: number // Optional - user can adjust base price
+  paymentMethod?: PaymentMethod // Defaults to CASH if not provided
 }
 
 export interface ICounterOfferRequest {

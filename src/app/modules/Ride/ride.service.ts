@@ -1,7 +1,7 @@
 import prisma from "../../../shared/prisma"
 import ApiError from "../../../errors/ApiErrors"
 import redis from "../../../redis"
-import { RideStatus, OfferStatus } from "@prisma/client"
+import { RideStatus, OfferStatus, PaymentMethod } from "@prisma/client"
 import {
   ICreateRideRequest,
   ICounterOfferRequest,
@@ -17,12 +17,21 @@ import { pricingHelper } from "../../utils/pricingHelper"
  * Automatically finds nearby drivers within radius
  */
 const createRide = async (payload: ICreateRideRequest) => {
-  const { userId, pickup, destination, stops, offeredPrice } = payload
+  const { userId, pickup, destination, stops, offeredPrice, paymentMethod } =
+    payload
 
   // Validate user exists
   const user = await prisma.user.findUnique({ where: { id: userId } })
   if (!user) {
     throw new ApiError(404, "User not found")
+  }
+
+  // Validate payment method if provided
+  if (
+    paymentMethod &&
+    !Object.values(PaymentMethod).includes(paymentMethod as PaymentMethod)
+  ) {
+    throw new ApiError(400, "Invalid payment method")
   }
 
   // Generate base price automatically
@@ -36,6 +45,9 @@ const createRide = async (payload: ICreateRideRequest) => {
 
   // Use offered price if provided, otherwise use base price
   const finalOfferedPrice = offeredPrice || basePriceGenerated
+
+  // Normalize payment method (default to CASH)
+  const finalPaymentMethod = paymentMethod || PaymentMethod.CASH
 
   if (finalOfferedPrice <= 0) {
     throw new ApiError(400, "Offered price must be greater than 0")
@@ -53,6 +65,7 @@ const createRide = async (payload: ICreateRideRequest) => {
       destinationAddress: destination.address,
       basePriceGenerated,
       offeredPrice: finalOfferedPrice,
+      paymentMethod: finalPaymentMethod,
       status: RideStatus.PENDING,
       stops: stops
         ? {

@@ -39,7 +39,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"pickup\": {\n    \"lat\": 6.5244,\n    \"lng\": 3.3792,\n    \"address\": \"Victoria Island, Lagos\"\n  },\n  \"destination\": {\n    \"lat\": 6.4541,\n    \"lng\": 3.3947,\n    \"address\": \"Lekki Phase 1, Lagos\"\n  },\n  \"stops\": [\n    {\n      \"lat\": 6.4698,\n      \"lng\": 3.5852,\n      \"address\": \"Ajah, Lagos\"\n    }\n  ],\n  \"offeredPrice\": 1500\n}"
+          "raw": "{\n  \"pickup\": {\n    \"lat\": 6.5244,\n    \"lng\": 3.3792,\n    \"address\": \"Victoria Island, Lagos\"\n  },\n  \"destination\": {\n    \"lat\": 6.4541,\n    \"lng\": 3.3947,\n    \"address\": \"Lekki Phase 1, Lagos\"\n  },\n  \"stops\": [\n    {\n      \"lat\": 6.4698,\n      \"lng\": 3.5852,\n      \"address\": \"Ajah, Lagos\"\n    }\n  ],\n  \"offeredPrice\": 1500,\n  \"paymentMethod\": \"CASH\"\n}"
         },
         "url": {
           "raw": "{{baseUrl}}/rides",
