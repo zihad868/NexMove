@@ -55,15 +55,11 @@ const sendOtp = async (email: string) => {
 
   const users = await prisma.user.findMany()
 
-  console.log(users)
-
   if (!user) {
     throw new ApiError(httpStatus.NOT_FOUND, "User not found")
   }
 
   const otp = Math.floor(100000 + Math.random() * 900000).toString()
-
-  console.log(otp)
 
   const existingOtp = await prisma.otp.findFirst({
     where: { userId: user.id },
@@ -102,7 +98,8 @@ const sendOtp = async (email: string) => {
     </div>
   `
 
-  await sendEmail(user.email, "Verify Your Email", messageTemplate)
+  // await sendEmail(user.email, "Verify Your Email", messageTemplate)
+  console.log(otp)
 
   return otp
 }
