@@ -26,7 +26,7 @@ const createRide = async (payload: ICreateRideRequest) => {
   }
 
   // Generate base price automatically
-  const basePriceGenerated = pricingHelper.calculateBasePrice(
+  const basePriceGenerated = await pricingHelper.calculateBasePrice(
     pickup.lat,
     pickup.lng,
     destination.lat,
@@ -716,7 +716,7 @@ const updateRideStatus = async (
         rideId,
         ride.driverId!,
         ride.userId,
-        ride.finalPrice || ride.offeredPrice,
+        ride.finalPrice ?? ride.offeredPrice ?? 0,
         duration,
       )
     }

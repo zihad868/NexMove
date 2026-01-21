@@ -6,6 +6,7 @@ import { RideRoutes } from "../modules/Ride/ride.route"
 import { SSERoutes } from "../middlewares/sse"
 import { notificationRoutes } from "../modules/Notification/notification.route"
 import { locationRoutes } from "../modules/Location/location.route"
+import { PricingRoutes } from "../modules/Pricing/pricing.route"
 
 const router = express.Router()
 
@@ -37,6 +38,10 @@ const moduleRoutes = [
   {
     path: "/notifications",
     route: SSERoutes,
+  },
+  {
+    path: "/admin/pricing",
+    route: PricingRoutes,
   },
 ]
 
