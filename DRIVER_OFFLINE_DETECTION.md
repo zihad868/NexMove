@@ -17,17 +17,12 @@ You're right to ask! There are multiple scenarios where a driver goes offline:
 
 The backend **automatically** handles:
 
-- Socket disconnect → marks `OFFLINE` (if `ONLINE_AVAILABLE`)
-- Socket disconnect → preserves `IN_RIDE` status (5-min grace period)
 - Location timeout → marks `OFFLINE` after 5 minutes of no updates
 
 **You don't need to emit anything for these cases!**
 
 ### Frontend Handles (Explicit) ✅
 
-The frontend **only needs to emit** for:
-
-- Driver clicks "End Shift" / "Go Offline" button
 - App close detection (optional, for better UX)
 
 ---
@@ -96,7 +91,7 @@ window.addEventListener("beforeunload", (event) => {
             action: "going-offline",
           }),
         ],
-        { type: "application/json" }
+        { type: "application/json" },
       )
       navigator.sendBeacon("/api/v1/drivers/offline-beacon", blob)
     }
@@ -444,7 +439,7 @@ class DriverLocationService {
   async checkActiveRide() {
     try {
       const response = await fetch(
-        `/api/v1/drivers/${this.driverId}/active-ride`
+        `/api/v1/drivers/${this.driverId}/active-ride`,
       )
       if (response.ok) {
         return response.json()

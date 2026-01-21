@@ -1,5 +1,7 @@
 # Testing Criteria for Uber-Practice Ride-Sharing System
 
+> ⚠️ Socket.IO real-time tests are deprecated. Notifications now use FCM push + persisted inbox. Update any socket-specific steps to the new delivery model.
+
 ## Table of Contents
 
 1. [Unit Testing](#unit-testing)
@@ -179,19 +181,16 @@
 #### Test Flow
 
 1. **User creates ride**
-
    - [ ] Ride created with status PENDING
    - [ ] Driver receives notification
    - [ ] Ride appears in driver's available rides list
 
 2. **Driver makes counter offer**
-
    - [ ] Offer created with status PENDING
    - [ ] Ride status changes to NEGOTIATING
    - [ ] User receives notification
 
 3. **User accepts offer**
-
    - [ ] Ride status changes to ACCEPTED
    - [ ] Driver assigned to ride
    - [ ] Final price set
@@ -200,7 +199,6 @@
    - [ ] Both parties notified
 
 4. **Driver starts ride**
-
    - [ ] Status changes to IN_PROGRESS
    - [ ] startedAt timestamp set
    - [ ] User notified
@@ -217,11 +215,9 @@
 #### Test Flow
 
 1. **User creates ride with price**
-
    - [ ] Driver receives notification
 
 2. **Driver accepts without negotiation**
-
    - [ ] Ride status changes to ACCEPTED
    - [ ] **Driver status changes to IN_RIDE**
    - [ ] Final price equals offered price
@@ -232,12 +228,10 @@
 ### Multi-Stop Ride Flow
 
 1. **User creates ride with 3 stops**
-
    - [ ] All stops created in correct sequence
    - [ ] Stops have PENDING status
 
 2. **Driver reaches each stop**
-
    - [ ] Stop status updates to REACHED
    - [ ] Both parties notified
    - [ ] Next stop remains PENDING
@@ -270,16 +264,13 @@
 ### Driver Availability During Active Ride
 
 1. **Driver accepts ride**
-
    - [ ] Driver status set to IN_RIDE
 
 2. **Another user creates ride nearby**
-
    - [ ] **Driver with IN_RIDE status NOT notified**
    - [ ] **Driver does NOT appear in available rides**
 
 3. **Driver completes first ride**
-
    - [ ] Driver status returns to ONLINE_AVAILABLE
 
 4. **New ride created**
@@ -292,20 +283,17 @@
 ### User Journey - Successful Ride
 
 1. **Setup Phase**
-
    - [ ] User registers and logs in
    - [ ] Driver registers and logs in
    - [ ] Driver updates location (status set to ONLINE_AVAILABLE)
    - [ ] Both connect to Socket.IO and identify
 
 2. **Request Phase**
-
    - [ ] User creates ride via API
    - [ ] Driver receives real-time notification via socket
    - [ ] Driver fetches available rides via API
 
 3. **Negotiation Phase**
-
    - [ ] Driver makes counter offer via API
    - [ ] User receives notification via socket
    - [ ] User accepts offer via API
@@ -313,14 +301,12 @@
    - [ ] **Verify driver status is IN_RIDE**
 
 4. **Tracking Phase**
-
    - [ ] User subscribes to ride location updates
    - [ ] Driver emits location updates via socket
    - [ ] User receives real-time location updates
    - [ ] ETA calculated and updated
 
 5. **Ride Execution Phase**
-
    - [ ] Driver updates status to IN_PROGRESS
    - [ ] Driver emits location updates during ride
    - [ ] If stops exist, driver marks each stop as reached
@@ -335,7 +321,6 @@
 ### Multiple Concurrent Rides
 
 1. **Setup**
-
    - [ ] 3 users, 2 drivers online
    - [ ] All connected via Socket.IO
 

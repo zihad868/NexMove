@@ -1,3 +1,100 @@
+# Driver Notifications (FCM)
+
+Socket.IO has been removed. Drivers now receive ride events through Firebase Cloud Messaging (FCM) and we persist every notification in MongoDB (`Notifications` collection). This guide shows how to register the FCM token and what payloads to expect.
+
+## Token Registration
+
+1. Obtain the driver device token from Firebase on the client.
+2. Send the token to the backend (e.g., update the Driver's User record `fcmToken`).
+3. Token is stored on `User.fcmToken`; notifications are sent only when a token exists.
+
+> Tip: refresh tokens on app launch and when Firebase rotates them.
+
+## Notification Types
+
+| Event                | Sent to        | Trigger                                                 |
+| -------------------- | -------------- | ------------------------------------------------------- |
+| `New Ride Available` | Nearby drivers | User creates a ride; backend fan-outs to nearby drivers |
+| `Offer Accepted`     | Driver         | User accepts the driver's offer or direct acceptance    |
+| `Ride Started`       | User           | Driver starts trip (status → `IN_PROGRESS`)             |
+| `Ride Completed`     | User & Driver  | Ride finishes (status → `COMPLETED`)                    |
+| `Ride Cancelled`     | User & Driver  | Ride is cancelled (by user/driver/system)               |
+
+## Sample Payloads
+
+### New Ride (driver devices)
+
+```json
+{
+  "notification": {
+    "title": "New Ride Available",
+    "body": "Offered price: ₹350"
+  },
+  "data": {
+    "rideId": "ride_123",
+    "pickupLat": "23.81",
+    "pickupLng": "90.41",
+    "destinationLat": "23.74",
+    "destinationLng": "90.37",
+    "offeredPrice": "350",
+    "paymentMethod": "CASH"
+  }
+}
+```
+
+### Offer Accepted (driver device)
+
+```json
+{
+  "notification": {
+    "title": "Offer Accepted!",
+    "body": "User accepted your offer. Start driving to pickup"
+  },
+  "data": {
+    "rideId": "ride_123"
+  }
+}
+```
+
+### Ride Started (user device)
+
+```json
+{
+  "notification": {
+    "title": "Ride Started",
+    "body": "John Doe has started your ride"
+  },
+  "data": {
+    "rideId": "ride_123"
+  }
+}
+```
+
+## Client Handling (Example)
+
+```javascript
+import messaging from "@react-native-firebase/messaging"
+
+// 1) Get token and send to backend
+const token = await messaging().getToken()
+await api.updateFcmToken({ userId: driverId, fcmToken: token })
+
+// 2) Listen for messages
+messaging().onMessage(async (remoteMessage) => {
+  const { notification, data } = remoteMessage
+  showInAppBanner(notification.title, notification.body, data)
+})
+
+// 3) Background/quit handled by FCM SDK notifications
+```
+
+## Backend Notes
+
+- Uses Firebase Admin SDK (`firebase-admin`) via `fcmHelper`.
+- `Notifications` are persisted before sending so history is available even if push fails.
+- Sender ID we store is the initiating user (`userId`), receivers are driver `userId`s.
+- No Socket.IO rooms are used; real-time comes from FCM + Redis geo for driver availability.
+
 # Driver Socket.IO Events Guide
 
 Complete reference for driver real-time events using Socket.IO.
@@ -118,7 +215,7 @@ function startLocationUpdates() {
         enableHighAccuracy: true,
         timeout: 5000,
         maximumAge: 0,
-      }
+      },
     )
   }, 5000) // Every 5 seconds
 }
@@ -313,7 +410,7 @@ class DriverService {
               lng: position.coords.longitude,
             })
           },
-          (error) => reject(error)
+          (error) => reject(error),
         )
       })
 
@@ -436,7 +533,7 @@ class DriverService {
       `/api/v1/drivers/${this.driverId}/active-ride`,
       {
         headers: { Authorization: `Bearer ${this.token}` },
-      }
+      },
     )
     return response.json()
   }

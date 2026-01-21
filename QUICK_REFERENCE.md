@@ -64,24 +64,23 @@ Set Offline
 └─ Body: { driverId }
 ```
 
-### Notifications
+### Notifications (FCM + Inbox)
 
 ```
-Get Notifications
+Register Token
+├─ Client obtains FCM token from Firebase SDK
+└─ Store on user record (fcmToken) so pushes can be delivered
+
+Send (server-side)
+├─ sendSingleNotification(senderId, receiverId, { title, body, ...data })
+├─ sendNotificationToMultipleUsers(senderId, receiverIds[], { title, body, ...data })
+└─ Every notification is stored in MongoDB (Notifications)
+
+Fetch Inbox
 ├─ GET /api/v1/notifications/user/{userId}?limit=20&offset=0
-└─ Returns: List of notifications with isRead status
-
-Get Unread Count
 ├─ GET /api/v1/notifications/user/{userId}/unread
-└─ Returns: { unreadCount: 5 }
-
-Mark as Read
 ├─ PATCH /api/v1/notifications/{notificationId}/read
-└─ Returns: Notification with readAt timestamp
-
-Mark All as Read
-├─ PATCH /api/v1/notifications/user/{userId}/read-all
-└─ Returns: { success: true }
+└─ PATCH /api/v1/notifications/user/{userId}/read-all
 ```
 
 ---
@@ -142,35 +141,6 @@ CANCELLED (Can happen from PENDING, NEGOTIATING, ACCEPTED, IN_PROGRESS)
 | `RIDE_COMPLETED`         | Both    | Trip finished           |
 | `RIDE_CANCELLED`         | Both    | Ride cancelled          |
 | `DRIVER_LOCATION_UPDATE` | User    | Driver location changes |
-
----
-
-## WebSocket Channels
-
-### Subscribe
-
-```javascript
-socket.emit("subscribe", {
-  channel: "user:user123:notifications",
-})
-socket.emit("subscribe", {
-  channel: "ride:ride_123:location",
-})
-```
-
-### Listen
-
-```javascript
-// Notifications arrive instantly
-socket.on("user:user123:notifications", (notification) => {
-  // { type, title, message, data, timestamp }
-})
-
-// Location updates every 5 seconds
-socket.on("ride:ride_123:location", (location) => {
-  // { driverId, lat, lng, timestamp }
-})
-```
 
 ---
 

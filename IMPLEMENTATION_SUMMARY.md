@@ -1,3 +1,79 @@
+# Implementation Summary (FCM)
+
+## What Was Built
+
+A ride-sharing backend with FCM-based push notifications, persisted notification history, ride lifecycle management, and geo-backed driver availability.
+
+---
+
+## Core Components
+
+### 1) Notification Service (`notification.service.ts`)
+
+- Uses Firebase Admin SDK to send push notifications.
+- Persists every notification in MongoDB `Notifications` (Prisma model).
+- Supports sending to a single user (`sendSingleNotification`) or many (`sendNotificationToMultipleUsers`).
+- Sender recorded as the initiating user; receivers are target `userId`s.
+
+### 2) Location Tracking (`location-tracking.service.ts`)
+
+- Stores driver locations in Redis (hash + GEO index) for proximity queries.
+- Provides availability checks and status transitions (`ONLINE_AVAILABLE`, `IN_RIDE`, etc.).
+
+### 3) Ride Service (`ride.service.ts`)
+
+- Complete ride lifecycle: create → negotiate → accept → start → complete/cancel.
+- Integrates notifications at key points (ride requested, offer accepted, started, completed, cancelled).
+- Keeps driver status in sync with ride state.
+
+### 4) Database (`prisma/schema.prisma`)
+
+- `Notifications` model: `senderId`, `receiverId`, `title`, `body`, `read`, timestamps.
+- Ride timestamps: `startedAt`, `completedAt`, `cancelledAt`, `cancelReason`.
+- `User.fcmToken` stores the device token for push delivery.
+
+---
+
+## Notification Triggers (current flow)
+
+- **New Ride Available** → sent to nearby drivers (FCM multicast) with pickup/destination + pricing data.
+- **Offer Accepted** → sent to driver.
+- **Ride Started** → sent to user.
+- **Ride Completed** → sent to user + driver.
+- **Ride Cancelled** → sent to user + driver with `cancelledBy`.
+
+All notifications are saved before send; if a device lacks `fcmToken`, the record is still stored for inbox retrieval.
+
+---
+
+## How to Deliver Push
+
+1. Client obtains FCM token from Firebase SDK.
+2. Client sends token to backend to store on `User.fcmToken`.
+3. Backend calls `sendSingleNotification` or `sendNotificationToMultipleUsers` with `{ title, body, ...data }`.
+4. Firebase sends to the provided tokens; failures for invalid tokens are not retried automatically.
+
+---
+
+## Testing Checklist
+
+- FCM credentials configured via env (JSON or path) and Firebase Admin initialized.
+- User records contain valid `fcmToken` values.
+- Creating a ride sends "New Ride Available" push to nearby drivers.
+- Accepting an offer sends "Offer Accepted" push to the driver.
+- Status change to `IN_PROGRESS` sends "Ride Started" to the user.
+- Status change to `COMPLETED` sends "Ride Completed" to both parties.
+- Status change to `CANCELLED` sends "Ride Cancelled" to both parties with `cancelledBy`.
+- Notifications appear in the `Notifications` collection for audit/history.
+
+---
+
+## Notes / Limitations
+
+- Socket.IO has been removed; real-time delivery relies on FCM push.
+- If a device is offline or lacks a token, only the stored notification is available via the API.
+- Location streaming to clients now requires polling or a separate channel; Redis still keeps authoritative driver location/state.
+
 # Implementation Summary
 
 ## What Was Built

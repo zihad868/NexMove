@@ -1,5 +1,13 @@
 # Test Scenarios - Uber-Practice Ride-Sharing System
 
+> ⚠️ Socket.IO paths are deprecated. Real-time delivery now uses FCM push + REST/Redis. Scenarios below that reference sockets should be adapted accordingly.
+
+## Table of Contents
+
+1. [Setup Instructions](#setup-instructions)
+
+# Test Scenarios - Uber-Practice Ride-Sharing System
+
 ## Table of Contents
 
 1. [Setup Instructions](#setup-instructions)
@@ -1454,7 +1462,7 @@ socket.on("connect", () => {
     JSON.stringify({
       userId: "driver-1-id",
       role: "driver",
-    })
+    }),
   )
 })
 

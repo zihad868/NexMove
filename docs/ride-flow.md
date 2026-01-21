@@ -1,5 +1,7 @@
 # Ride-Sharing System: Complete Flow with Socket.IO
 
+> ⚠️ Socket.IO has been removed in the current codebase. Real-time delivery now relies on FCM push + REST/Redis. The Socket.IO flows below are deprecated and kept for history only.
+
 This document provides **complete flow sequences** for every scenario with REST APIs, Socket.IO events (emit/listen), and data examples.
 
 ---
@@ -197,7 +199,7 @@ const nearbyDrivers = await redis.georadius(
   7000, // 7km radius in meters
   "m",
   "WITHCOORD",
-  "WITHDIST"
+  "WITHDIST",
 )
 // Returns: [['driver:driver-456', '1234.5', ['90.4100', '23.8090']], ...]
 ```
@@ -229,7 +231,7 @@ await prisma.notification.create({ data: notification })
 // Publish to Redis channel
 await redis.publish(
   `user:driver-456:notifications`,
-  JSON.stringify(notification)
+  JSON.stringify(notification),
 )
 
 // Emit via Socket.IO
@@ -245,7 +247,7 @@ socket.on("notification", (notification) => {
   if (notification.type === "RIDE_REQUESTED") {
     // Show UI notification
     showToast(
-      `New ride: ${notification.metadata.pickup} → ${notification.metadata.destination}`
+      `New ride: ${notification.metadata.pickup} → ${notification.metadata.destination}`,
     )
 
     // Update rides list
@@ -264,7 +266,7 @@ const response = await fetch(
   `http://localhost:3000/api/v1/rides/available?driverId=driver-456`,
   {
     headers: { Authorization: `Bearer ${driverToken}` },
-  }
+  },
 )
 
 const { rides } = await response.json()
@@ -325,7 +327,7 @@ const response = await fetch(
       offeredPrice: 400,
       message: "With stops, I need 400 BDT",
     }),
-  }
+  },
 )
 
 const { offer } = await response.json()
@@ -444,7 +446,7 @@ const response = await fetch(
     body: JSON.stringify({
       userId: "user-123",
     }),
-  }
+  },
 )
 
 const { ride, acceptedOffer } = await response.json()
@@ -599,7 +601,7 @@ const response = await fetch(
     body: JSON.stringify({
       driverId: "driver-456",
     }),
-  }
+  },
 )
 
 const { ride } = await response.json()
@@ -757,7 +759,7 @@ socket.on("location-update", (loc) => console.log("LOC", loc))
 ```js
 const es = new EventSource(
   "http://localhost:5000/api/v1/notifications/stream",
-  { withCredentials: true }
+  { withCredentials: true },
 )
 es.onmessage = (e) => console.log("SSE", JSON.parse(e.data))
 ```

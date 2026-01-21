@@ -1,3 +1,11 @@
+# Ride Flow (Clean Version)
+
+> ⚠️ Socket.IO has been removed. Use FCM push + REST/Redis for real-time needs. This document may contain outdated socket references.
+
+Flow documentation showing REST APIs, Socket events (emit/listen), and data examples for every scenario.
+
+---
+
 # Ride-Sharing System: Complete Flow with Socket.IO
 
 Flow documentation showing REST APIs, Socket events (emit/listen), and data examples for every scenario.

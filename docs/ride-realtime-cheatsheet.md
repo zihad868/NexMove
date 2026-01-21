@@ -2,6 +2,8 @@
 
 Quick map of what happens when a ride is created, and what drivers/users should listen to or emit.
 
+> ⚠️ Socket.IO has been removed. Use FCM push + REST/polling for real-time delivery. The content below is deprecated and kept only for historical reference.
+
 ## Socket Events
 
 Scoping: after `identify` the socket joins `user:{id}` (private) and `{role}s` (broadcast). `ride:request` is emitted to `user:{driverId}` only, so each driver receives only their targeted requests.

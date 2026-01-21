@@ -120,11 +120,19 @@ const createRide = async (payload: ICreateRideRequest) => {
     }),
   ).then((results) => results.filter((id): id is string => id !== null))
 
+  // Map driver IDs to user IDs (FCM token is on User model, not Driver)
+  const availableDrivers = await prisma.driver.findMany({
+    where: { id: { in: availableDriverIds } },
+    select: { id: true, userId: true },
+  })
+
+  const availableUserIds = availableDrivers.map((driver) => driver.userId)
+
   // Send notifications to available nearby drivers in real-time
-  if (availableDriverIds.length > 0) {
+  if (availableUserIds.length > 0) {
     await NotificationService.sendNotificationToMultipleUsers(
       userId,
-      availableDriverIds,
+      availableUserIds,
       {
         title: "New Ride Available",
         body: `A ride request is available near you. Offered price: ₹${ride.offeredPrice}`,

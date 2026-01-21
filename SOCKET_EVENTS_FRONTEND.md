@@ -1,3 +1,107 @@
+# Frontend Notifications (FCM)
+
+Socket.IO has been removed. Clients (user + driver apps) now receive push notifications through Firebase Cloud Messaging (FCM). All notifications are also stored in MongoDB so the inbox can be rendered from the API even if push delivery fails.
+
+## What to Implement on the Client
+
+1. **Get FCM token** from Firebase SDK at startup (and whenever it refreshes).
+2. **Send token to backend** (associate with the authenticated user record `fcmToken`).
+3. **Handle foreground messages** with an in-app banner/toast and deep link using the `data` payload.
+4. **Let the OS handle background/quit** notifications (standard FCM behavior).
+
+## Payload Shapes You Will Receive
+
+### New Ride (to nearby drivers)
+
+```json
+{
+  "notification": {
+    "title": "New Ride Available",
+    "body": "Offered price: ₹350"
+  },
+  "data": {
+    "rideId": "ride_123",
+    "pickupLat": "23.81",
+    "pickupLng": "90.41",
+    "destinationLat": "23.74",
+    "destinationLng": "90.37",
+    "offeredPrice": "350",
+    "paymentMethod": "CASH"
+  }
+}
+```
+
+### Offer Accepted (to driver)
+
+```json
+{
+  "notification": {
+    "title": "Offer Accepted!",
+    "body": "User accepted your offer"
+  },
+  "data": { "rideId": "ride_123" }
+}
+```
+
+### Ride Started (to user)
+
+```json
+{
+  "notification": {
+    "title": "Ride Started",
+    "body": "Driver started your ride"
+  },
+  "data": { "rideId": "ride_123" }
+}
+```
+
+### Ride Completed (to user & driver)
+
+```json
+{
+  "notification": { "title": "Ride Completed", "body": "Total: ₹420" },
+  "data": { "rideId": "ride_123", "finalPrice": "420" }
+}
+```
+
+### Ride Cancelled (to user & driver)
+
+```json
+{
+  "notification": {
+    "title": "Ride Cancelled",
+    "body": "Ride cancelled by user"
+  },
+  "data": { "rideId": "ride_123", "cancelledBy": "user" }
+}
+```
+
+## Client Snippet (React Native example)
+
+```javascript
+import messaging from "@react-native-firebase/messaging"
+
+// Register token
+const token = await messaging().getToken()
+await api.updateFcmToken({ userId, fcmToken: token })
+
+// Listen in foreground
+messaging().onMessage(async (remoteMessage) => {
+  const { notification, data } = remoteMessage
+  showToast(notification.title, notification.body)
+  navigateToRide(data.rideId)
+})
+
+// Background & quit are handled by the OS notification tray
+```
+
+## Backend Behavior (for reference)
+
+- Uses Firebase Admin SDK (`firebase-admin`) to send FCM.
+- Stores each notification in `Notifications` collection with `senderId`, `receiverId`, `title`, and `body`.
+- Sender recorded is the initiating user; receivers are the intended user/driver IDs.
+- No WebSocket rooms or Socket.IO events are present in this setup.
+
 # Frontend Socket Events Reference
 
 ## Socket Events to Emit from Frontend
