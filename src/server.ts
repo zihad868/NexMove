@@ -3,19 +3,13 @@ import config from "./config"
 
 import prisma from "./shared/prisma"
 import app from "./app"
-import RideSocket from "./socket"
 
 let server: Server
-let rideSocket: RideSocket
 
 async function startServer() {
   server = app.listen(config.port, () => {
     console.log("Server is listening on port ", config.port)
   })
-
-  // Initialize Socket.IO for real-time features
-  rideSocket = new RideSocket(server)
-  console.log("Socket.IO initialized for real-time communication")
 }
 
 async function main() {

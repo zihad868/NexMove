@@ -1,5 +1,4 @@
 import redis from "../../../redis"
-import { emitToRide } from "../../helpers/socketHelper"
 
 /**
  * Real-time Location Tracking Service
@@ -16,7 +15,7 @@ const updateDriverLocation = async (
   driverId: string,
   lat: number,
   lng: number,
-  rideId?: string
+  rideId?: string,
 ) => {
   const driverKey = `driver:${driverId}`
   const liveKey = "drivers:live"
@@ -66,7 +65,7 @@ const broadcastLocationToUser = async (
   rideId: string,
   driverId: string,
   lat: number,
-  lng: number
+  lng: number,
 ) => {
   const channel = `ride:${rideId}:location`
   const payload = {
@@ -77,9 +76,6 @@ const broadcastLocationToUser = async (
   }
 
   await redis.publish(channel, JSON.stringify(payload))
-
-  // Also emit via Socket.IO for WebSocket clients
-  emitToRide(rideId, "location-update", payload)
 }
 
 /**
@@ -114,7 +110,7 @@ const getNearbyDrivers = async (
   lat: number,
   lng: number,
   radiusMeters: number = 7000,
-  limit: number = 20
+  limit: number = 20,
 ) => {
   const nearbyDrivers = await redis.georadius(
     "drivers:live",
@@ -126,7 +122,7 @@ const getNearbyDrivers = async (
     "WITHDIST",
     "ASC",
     "COUNT",
-    limit
+    limit,
   )
 
   return nearbyDrivers.map((item: any) => ({
@@ -149,7 +145,7 @@ const calculateETA = (
   driverLng: number,
   destLat: number,
   destLng: number,
-  avgSpeedKmh: number = 40 // Average city speed
+  avgSpeedKmh: number = 40, // Average city speed
 ) => {
   const distance = haversineDistance(driverLat, driverLng, destLat, destLng)
   const etaMinutes = Math.ceil((distance / avgSpeedKmh) * 60)
@@ -163,7 +159,7 @@ const haversineDistance = (
   lat1: number,
   lon1: number,
   lat2: number,
-  lon2: number
+  lon2: number,
 ): number => {
   const R = 6371 // Earth's radius in km
   const dLat = toRad(lat2 - lat1)
@@ -211,7 +207,7 @@ const isDriverOnline = async (driverId: string) => {
  */
 const setDriverStatus = async (
   driverId: string,
-  status: "ONLINE_AVAILABLE" | "IN_RIDE" | "OFFLINE"
+  status: "ONLINE_AVAILABLE" | "IN_RIDE" | "OFFLINE",
 ) => {
   const driverKey = `driver:${driverId}`
   await redis.hset(driverKey, "status", status)
@@ -260,7 +256,7 @@ const publishLocationUpdate = async (
     lat: number
     lng: number
     timestamp: string
-  }
+  },
 ) => {
   const channel = `ride:${rideId}:location`
   await redis.publish(channel, JSON.stringify(location))

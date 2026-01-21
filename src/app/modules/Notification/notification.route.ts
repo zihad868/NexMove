@@ -1,40 +1,31 @@
 import express from "express"
-import { notificationController } from "./notification.controller"
+import { NotificationController } from "./notification.controller"
 import auth from "../../middlewares/auth"
 import { UserRole } from "@prisma/client"
-
 const router = express.Router()
-
-/**
- * Notification Routes
- */
-
 // Get user's notifications
 router.get(
-  "/user",
-  auth(UserRole.USER),
-  notificationController.getUserNotifications
+  "/",
+  auth(UserRole.USER, UserRole.DRIVER),
+  NotificationController.getUserNotifications,
 )
 
-// Get unread count
-router.get(
-  "/user/unread",
-  auth(UserRole.USER),
-  notificationController.getUnreadCount
+router.post(
+  "/send",
+  auth(UserRole.USER, UserRole.DRIVER),
+  NotificationController.sendSingleNotification,
 )
 
-// Mark notification as read
-router.patch(
-  "/:notificationId/read",
-  auth(UserRole.USER),
-  notificationController.markAsRead
+router.post(
+  "/send-multiple",
+  auth(UserRole.USER, UserRole.DRIVER),
+  NotificationController.sendNotificationToMultipleUsers,
 )
 
-// Mark all as read for user
-router.patch(
-  "/user/read-all",
-  auth(UserRole.USER),
-  notificationController.markAllAsRead
+router.post(
+  "/send-broadcast",
+  auth(UserRole.USER, UserRole.DRIVER),
+  NotificationController.sendNotifications,
 )
 
 export const notificationRoutes = router

@@ -17,6 +17,7 @@ model User {
   isVerified   Boolean    @default(false)
   needsPasswordChange Boolean @default(false)
   customerId   String?    // Stripe Customer ID
+  fcmToken     String?
 
   role         UserRole   @default(USER)
   status       UserStatus @default(ACTIVE)
@@ -24,8 +25,9 @@ model User {
   updatedAt    DateTime   @updatedAt
 
   Driver Driver?
+  senderDetails Notifications[] @relation("senderDetails")
+  receiverDetails Notifications[] @relation("receiverDetails")
   rides Ride[] @relation("UserRides")
-  notifications Notification[]
 
   @@map("Users")
   Otp Otp[]
@@ -99,7 +101,6 @@ model Ride {
   driver             Driver?      @relation("DriverRides", fields: [driverId], references: [id])
   offers             RideOffer[]
   stops              RideStop[]
-  notifications      Notification[]
   
   @@map("Rides")
 }
@@ -177,42 +178,17 @@ enum UserStatus {
   BLOCKED
 }
 
-model Notification {
-  id          String   @id @default(auto()) @map("_id") @db.ObjectId
-  rideId      String   @map("ride_id") @db.ObjectId
-  userId      String   @map("user_id") @db.ObjectId // Could be driver or rider
-  
-  type        NotificationType
-  title       String
-  message     String
-  
-  // Payload for real-time data
-  data        String?  // JSON stringified data
-  
-  isRead      Boolean  @default(false)
-  readAt      DateTime?
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
-  ride        Ride     @relation(fields: [rideId], references: [id], onDelete: Cascade)
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  @@map("Notifications")
-}
-
-enum NotificationType {
-  RIDE_REQUESTED
-  OFFER_RECEIVED
-  OFFER_ACCEPTED
-  OFFER_REJECTED
-  OFFER_COUNTER
-  DRIVER_ARRIVED
-  RIDE_STARTED
-  STOP_REACHED
-  RIDE_COMPLETED
-  RIDE_CANCELLED
-  DRIVER_LOCATION_UPDATE
+model Notifications {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  receiverId String   @db.ObjectId
+  senderId   String?  @db.ObjectId
+  title      String
+  body       String
+  read       Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  receiver   User     @relation("receiverDetails", fields: [receiverId], references: [id])
+  sender     User?    @relation("senderDetails", fields: [senderId], references: [id])
 }
 
 enum PaymentMethod {

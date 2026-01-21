@@ -9,8 +9,8 @@ import {
   IAcceptRideRequest,
 } from "./ride.interface"
 import { locationTrackingService } from "../Location/location-tracking.service"
-import { notificationService } from "../Notification/notification.service"
 import { pricingHelper } from "../../utils/pricingHelper"
+import { NotificationService } from "../Notification/notification.service"
 
 /**
  * User creates a ride request
@@ -122,18 +122,25 @@ const createRide = async (payload: ICreateRideRequest) => {
 
   // Send notifications to available nearby drivers in real-time
   if (availableDriverIds.length > 0) {
-    await notificationService.notifyNearbyDrivers(ride.id, availableDriverIds, {
-      pickupLat: ride.pickupLat,
-      pickupLng: ride.pickupLng,
-      pickupAddress: ride.pickupAddress,
-      destinationLat: ride.destinationLat,
-      destinationLng: ride.destinationLng,
-      destinationAddress: ride.destinationAddress,
-      offeredPrice: ride.offeredPrice,
-      basePriceGenerated: ride.basePriceGenerated,
-      paymentMethod: ride.paymentMethod,
-      user: ride.user,
-    })
+    await NotificationService.sendNotificationToMultipleUsers(
+      userId,
+      availableDriverIds,
+      {
+        title: "New Ride Available",
+        body: `A ride request is available near you. Offered price: ₹${ride.offeredPrice}`,
+        rideId: ride.id,
+        pickupLat: ride.pickupLat,
+        pickupLng: ride.pickupLng,
+        pickupAddress: ride.pickupAddress,
+        destinationLat: ride.destinationLat,
+        destinationLng: ride.destinationLng,
+        destinationAddress: ride.destinationAddress,
+        offeredPrice: ride.offeredPrice,
+        basePriceGenerated: ride.basePriceGenerated,
+        paymentMethod: ride.paymentMethod,
+        userName: ride.user.name,
+      },
+    )
   }
 
   return {
@@ -308,11 +315,14 @@ const makeCounterOffer = async (payload: ICounterOfferRequest) => {
   })
 
   // Notify user about the offer
-  await notificationService.notifyOfferReceived(
-    rideId,
+  await NotificationService.sendSingleNotification(
+    driver.user.id,
     ride.userId,
-    driver.user.name,
-    offeredPrice,
+    {
+      title: "New Offer Received",
+      body: `${driver.user.name} offered ₹${offeredPrice} for your ride`,
+      rideId,
+    },
   )
 
   return offer
@@ -395,10 +405,14 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
     await locationTrackingService.setDriverStatus(offer.driverId, "IN_RIDE")
 
     // Notify driver that their offer was accepted
-    await notificationService.notifyOfferAccepted(
-      rideId,
+    await NotificationService.sendSingleNotification(
+      ride.userId,
       offer.driverId,
-      updatedRide.user.name,
+      {
+        title: "Offer Accepted",
+        body: `${updatedRide.user.name} has accepted your offer`,
+        rideId,
+      },
     )
 
     // Get driver location and send to user
@@ -407,13 +421,14 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
     )
     if (driverLocation) {
       // Notify user with driver's location
-      await notificationService.sendNotification(
-        rideId,
+      await NotificationService.sendSingleNotification(
         ride.userId,
-        "DRIVER_LOCATION_UPDATE",
-        "Driver Accepted Your Offer",
-        `${updatedRide.driver.user.name} has accepted and is heading to your pickup location`,
-        driverLocation,
+        ride.userId,
+        {
+          title: "Driver Accepted Your Offer",
+          body: `${updatedRide.driver.user.name} has accepted and is heading to your pickup location`,
+          rideId,
+        },
       )
     }
   }
@@ -491,10 +506,14 @@ const acceptRideDirectly = async (payload: IAcceptRideRequest) => {
   if (driver) {
     // Set driver status to IN_RIDE
     await locationTrackingService.setDriverStatus(driverId, "IN_RIDE")
-    await notificationService.notifyOfferAccepted(
-      rideId,
+    await NotificationService.sendSingleNotification(
+      updatedRide.userId,
       driverId,
-      updatedRide.user.name,
+      {
+        title: "Offer Accepted",
+        body: `${updatedRide.user.name} has accepted your offer`,
+        rideId,
+      },
     )
   }
 
@@ -706,11 +725,14 @@ const updateRideStatus = async (
     updateData.startedAt = new Date()
 
     if (ride.driver) {
-      await notificationService.notifyRideStarted(
-        rideId,
+      await NotificationService.sendSingleNotification(
         ride.userId,
-        ride.driver.user.name,
-        15, // Estimated 15 minutes
+        ride.userId,
+        {
+          title: "Ride Started",
+          body: `${ride.driver.user.name} has started your ride. ETA: 15 minutes`,
+          rideId,
+        },
       )
     }
   } else if (status === RideStatus.COMPLETED) {
@@ -728,12 +750,16 @@ const updateRideStatus = async (
         "ONLINE_AVAILABLE",
       )
 
-      await notificationService.notifyRideCompleted(
-        rideId,
-        ride.driverId!,
+      await NotificationService.sendNotificationToMultipleUsers(
         ride.userId,
-        ride.finalPrice ?? ride.offeredPrice ?? 0,
-        duration,
+        [ride.driverId!, ride.userId],
+        {
+          title: "Ride Completed",
+          body: `Ride completed. Total amount: ₹${ride.finalPrice ?? ride.offeredPrice ?? 0}`,
+          rideId,
+          finalPrice: ride.finalPrice ?? ride.offeredPrice ?? 0,
+          duration,
+        },
       )
     }
   } else if (status === RideStatus.CANCELLED) {
@@ -748,12 +774,16 @@ const updateRideStatus = async (
         "ONLINE_AVAILABLE",
       )
 
-      await notificationService.notifyRideCancelled(
-        rideId,
-        ride.driverId,
+      const cancelledBy = requesterId === ride.userId ? "user" : "driver"
+      await NotificationService.sendNotificationToMultipleUsers(
         ride.userId,
-        requesterId === ride.userId ? "user" : "driver",
-        "Ride cancelled by user",
+        [ride.driverId!, ride.userId],
+        {
+          title: "Ride Cancelled",
+          body: `Ride cancelled by ${cancelledBy}`,
+          rideId,
+          cancelledBy,
+        },
       )
     }
   }

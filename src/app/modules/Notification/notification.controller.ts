@@ -1,89 +1,62 @@
-import { Request, Response } from "express"
 import catchAsync from "../../../shared/catchAsync"
-import sendResponse from "../../../shared/sendResponse"
-import ApiError from "../../../errors/ApiErrors"
-import { notificationService } from "./notification.service"
+import { NotificationService } from "./notification.service"
 
-/**
- * Get user's notifications (paginated)
- */
-const getUserNotifications = catchAsync(async (req: Request, res: Response) => {
-  const userId = req.user?.id
-
-  if (!userId) {
-    throw new ApiError(401, "Unauthorized")
-  }
-  const limit = parseInt(req.query.limit as string) || 20
-  const offset = parseInt(req.query.offset as string) || 0
-
-  const result = await notificationService.getUserNotifications(
-    userId,
-    limit,
-    offset
+const sendSingleNotification = catchAsync(async (req: any, res: any) => {
+  const { senderId, receiverId, payload } = req.body
+  const response = await NotificationService.sendSingleNotification(
+    senderId,
+    receiverId,
+    payload,
   )
-
-  sendResponse(res, {
-    statusCode: 200,
-    message: "Notifications retrieved successfully",
-    data: result,
+  res.status(200).json({
+    status: "success",
+    message: "Notification sent successfully",
+    data: response,
   })
 })
 
-/**
- * Get unread notification count
- */
-const getUnreadCount = catchAsync(async (req: Request, res: Response) => {
-  const userId = req.user?.id
-
-  if (!userId) {
-    throw new ApiError(401, "Unauthorized")
-  }
-
-  const count = await notificationService.getUnreadCount(userId)
-
-  sendResponse(res, {
-    statusCode: 200,
-    message: "Unread count retrieved",
-    data: { unreadCount: count },
+const sendNotifications = catchAsync(async (req: any, res: any) => {
+  const { senderId, payload } = req.body
+  const response = await NotificationService.sendNotifications(
+    senderId,
+    payload,
+  )
+  res.status(200).json({
+    status: "success",
+    message: "Notifications sent successfully",
+    data: response,
   })
 })
 
-/**
- * Mark single notification as read
- */
-const markAsRead = catchAsync(async (req: Request, res: Response) => {
-  const { notificationId } = req.params
-
-  const notification = await notificationService.markAsRead(notificationId)
-
-  sendResponse(res, {
-    statusCode: 200,
-    message: "Notification marked as read",
-    data: notification,
+const getUserNotifications = catchAsync(async (req: any, res: any) => {
+  const userId = req.params.userId
+  const notifications = await NotificationService.getUserNotifications(userId)
+  res.status(200).json({
+    status: "success",
+    message: "User notifications fetched successfully",
+    data: notifications,
   })
 })
 
-/**
- * Mark all notifications as read for user
- */
-const markAllAsRead = catchAsync(async (req: Request, res: Response) => {
-  const userId = req.user?.id
+const sendNotificationToMultipleUsers = catchAsync(
+  async (req: any, res: any) => {
+    const { senderId, receiverIds, payload } = req.body
+    const response = await NotificationService.sendNotificationToMultipleUsers(
+      senderId,
+      receiverIds,
+      payload,
+    )
+    res.status(200).json({
+      status: "success",
+      message: "Notifications sent to multiple users successfully",
+      data: response,
+    })
+  },
+)
 
-  if (!userId) {
-    throw new ApiError(401, "Unauthorized")
-  }
-  await notificationService.markAllAsRead(userId)
-
-  sendResponse(res, {
-    statusCode: 200,
-    message: "All notifications marked as read",
-    data: null,
-  })
-})
-
-export const notificationController = {
+export const NotificationController = {
+  sendSingleNotification,
+  sendNotifications,
   getUserNotifications,
-  getUnreadCount,
-  markAsRead,
-  markAllAsRead,
+  sendNotificationToMultipleUsers,
 }
