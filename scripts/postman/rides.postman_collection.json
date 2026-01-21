@@ -1,0 +1,394 @@
+{
+  "info": {
+    "name": "Uber Practice - Rides",
+    "_postman_id": "rides-collection-001",
+    "description": "Ride booking and management endpoints for Uber Practice API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "rideId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Create Ride (User)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pickup\": {\n    \"lat\": 6.5244,\n    \"lng\": 3.3792,\n    \"address\": \"Victoria Island, Lagos\"\n  },\n  \"destination\": {\n    \"lat\": 6.4541,\n    \"lng\": 3.3947,\n    \"address\": \"Lekki Phase 1, Lagos\"\n  },\n  \"stops\": [\n    {\n      \"lat\": 6.4698,\n      \"lng\": 3.5852,\n      \"address\": \"Ajah, Lagos\"\n    }\n  ],\n  \"offeredPrice\": 1500\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/rides",
+          "host": ["{{baseUrl}}"],
+          "path": ["rides"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get Available Rides (Driver)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/rides/available",
+          "host": ["{{baseUrl}}"],
+          "path": ["rides", "available"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get User Rides",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/rides/user?page=1&limit=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["rides", "user"],
+          "query": [
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "10"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get Driver Rides",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/rides/driver?page=1&limit=10",
+          "host": ["{{baseUrl}}"],
+          "path": ["rides", "driver"],
+          "query": [
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "10"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get Ride by ID",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/rides/:rideId",
+          "host": ["{{baseUrl}}"],
+          "path": ["rides", ":rideId"],
+          "variable": [
+            {
+              "key": "rideId",
+              "value": "{{rideId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Driver Makes Counter Offer",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"offeredPrice\": 2000,\n  \"message\": \"I can do this ride for 2000 naira\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/rides/:rideId/counter-offer",
+          "host": ["{{baseUrl}}"],
+          "path": ["rides", ":rideId", "counter-offer"],
+          "variable": [
+            {
+              "key": "rideId",
+              "value": "{{rideId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "User Accepts Counter Offer",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"offerId\": \"offer-id-here\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/rides/:rideId/accept-offer",
+          "host": ["{{baseUrl}}"],
+          "path": ["rides", ":rideId", "accept-offer"],
+          "variable": [
+            {
+              "key": "rideId",
+              "value": "{{rideId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Driver Accepts Ride (Original Price)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/rides/:rideId/accept",
+          "host": ["{{baseUrl}}"],
+          "path": ["rides", ":rideId", "accept"],
+          "variable": [
+            {
+              "key": "rideId",
+              "value": "{{rideId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Driver Starts Ride",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/rides/:rideId/start",
+          "host": ["{{baseUrl}}"],
+          "path": ["rides", ":rideId", "start"],
+          "variable": [
+            {
+              "key": "rideId",
+              "value": "{{rideId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Driver Completes Ride",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"COMPLETED\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/rides/:rideId/complete",
+          "host": ["{{baseUrl}}"],
+          "path": ["rides", ":rideId", "complete"],
+          "variable": [
+            {
+              "key": "rideId",
+              "value": "{{rideId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Driver Rejects Ride",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"CANCELLED\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/rides/:rideId/reject",
+          "host": ["{{baseUrl}}"],
+          "path": ["rides", ":rideId", "reject"],
+          "variable": [
+            {
+              "key": "rideId",
+              "value": "{{rideId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "User Cancels Ride",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"CANCELLED\",\n  \"cancelReason\": \"Changed my mind\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/rides/:rideId/cancel",
+          "host": ["{{baseUrl}}"],
+          "path": ["rides", ":rideId", "cancel"],
+          "variable": [
+            {
+              "key": "rideId",
+              "value": "{{rideId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Admin Update Ride Status",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"CANCELLED\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/rides/:rideId/status",
+          "host": ["{{baseUrl}}"],
+          "path": ["rides", ":rideId", "status"],
+          "variable": [
+            {
+              "key": "rideId",
+              "value": "{{rideId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}

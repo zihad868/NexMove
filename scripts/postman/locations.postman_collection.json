@@ -1,0 +1,167 @@
+{
+  "info": {
+    "name": "Uber Practice - Locations",
+    "_postman_id": "locations-collection-001",
+    "description": "Location tracking and driver status endpoints for Uber Practice API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api/v1",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "driverId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Update Driver Location",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"lat\": 6.5244,\n  \"lng\": 3.3792\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/locations/update",
+          "host": ["{{baseUrl}}"],
+          "path": ["locations", "update"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get Driver Location",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/locations/driver/:driverId",
+          "host": ["{{baseUrl}}"],
+          "path": ["locations", "driver", ":driverId"],
+          "variable": [
+            {
+              "key": "driverId",
+              "value": "{{driverId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Get Driver Online Status",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/locations/driver/:driverId/status",
+          "host": ["{{baseUrl}}"],
+          "path": ["locations", "driver", ":driverId", "status"],
+          "variable": [
+            {
+              "key": "driverId",
+              "value": "{{driverId}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Find Nearby Drivers",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/locations/nearby?lat=6.5244&lng=3.3792&radius=5000",
+          "host": ["{{baseUrl}}"],
+          "path": ["locations", "nearby"],
+          "query": [
+            {
+              "key": "lat",
+              "value": "6.5244"
+            },
+            {
+              "key": "lng",
+              "value": "3.3792"
+            },
+            {
+              "key": "radius",
+              "value": "5000"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Set Driver Online",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"lat\": 6.5244,\n  \"lng\": 3.3792\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/locations/online",
+          "host": ["{{baseUrl}}"],
+          "path": ["locations", "online"]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Set Driver Offline",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/locations/offline",
+          "host": ["{{baseUrl}}"],
+          "path": ["locations", "offline"]
+        }
+      },
+      "response": []
+    }
+  ]
+}
