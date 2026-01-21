@@ -3,7 +3,7 @@ import { Server as SocketIOServer, Socket } from "socket.io"
 import { initializeSocketIO } from "./app/helpers/socketHelper"
 import redis from "./redis"
 import { locationTrackingService } from "./app/modules/Location/location-tracking.service"
-import { notificationService } from "./app/modules/Notification/notification.service"
+import { NotificationService } from "./app/modules/Notification/notification.service"
 
 class RideSocket {
   private io: SocketIOServer
@@ -61,7 +61,7 @@ class RideSocket {
 
           // Join role-specific room
           socket.join(`${data.role}s`)
-        }
+        },
       )
 
       // ==================== DRIVER ONLINE/OFFLINE ====================
@@ -98,11 +98,11 @@ class RideSocket {
             await locationTrackingService.updateDriverLocation(
               driverId,
               numLat,
-              numLng
+              numLng,
             )
             await locationTrackingService.setDriverStatus(
               driverId,
-              "ONLINE_AVAILABLE"
+              "ONLINE_AVAILABLE",
             )
 
             // Confirm to driver
@@ -120,7 +120,7 @@ class RideSocket {
               message: "Failed to set driver online",
             })
           }
-        }
+        },
       )
 
       /**
@@ -139,9 +139,8 @@ class RideSocket {
           }
 
           // Check if driver is in active ride
-          const driverStatus = await locationTrackingService.getDriverStatus(
-            driverId
-          )
+          const driverStatus =
+            await locationTrackingService.getDriverStatus(driverId)
 
           if (driverStatus === "IN_RIDE") {
             socket.emit("error", {
@@ -207,7 +206,7 @@ class RideSocket {
               driverId,
               numLat,
               numLng,
-              rideId
+              rideId,
             )
 
             // Broadcast to all users watching this ride
@@ -224,7 +223,7 @@ class RideSocket {
             console.error("Error updating driver location:", error)
             socket.emit("error", { message: "Failed to update location" })
           }
-        }
+        },
       )
 
       /**
@@ -244,52 +243,11 @@ class RideSocket {
       socket.on("unwatch-ride", (data: { rideId: string }) => {
         socket.leave(`ride:${data.rideId}`)
         console.log(
-          `User ${socket.data.userId} stopped watching ride ${data.rideId}`
+          `User ${socket.data.userId} stopped watching ride ${data.rideId}`,
         )
       })
 
       // ==================== NOTIFICATIONS ====================
-      /**
-       * Mark notification as read via socket
-       */
-      socket.on(
-        "mark-notification-read",
-        async (data: { notificationId: string }) => {
-          try {
-            await notificationService.markAsRead(data.notificationId)
-            socket.emit("notification-marked-read", {
-              notificationId: data.notificationId,
-              success: true,
-            })
-          } catch (error) {
-            console.error("Error marking notification as read:", error)
-            socket.emit("error", {
-              message: "Failed to mark notification as read",
-            })
-          }
-        }
-      )
-
-      /**
-       * Mark all notifications as read
-       */
-      socket.on("mark-all-read", async () => {
-        try {
-          const userId = socket.data.userId
-          if (!userId) {
-            socket.emit("error", { message: "User not identified" })
-            return
-          }
-
-          await notificationService.markAllAsRead(userId)
-          socket.emit("all-marked-read", { success: true })
-        } catch (error) {
-          console.error("Error marking all notifications as read:", error)
-          socket.emit("error", {
-            message: "Failed to mark notifications as read",
-          })
-        }
-      })
 
       // ==================== RIDE EVENTS ====================
       /**
@@ -315,7 +273,7 @@ class RideSocket {
               status: data.status,
             })
           }
-        }
+        },
       )
 
       /**
@@ -328,7 +286,7 @@ class RideSocket {
           this.io.to(`ride:${data.rideId}`).emit("driver-interested", {
             driverId: data.driverId,
           })
-        }
+        },
       )
 
       /**
@@ -348,7 +306,7 @@ class RideSocket {
             driverName: data.driverName,
             timestamp: new Date().toISOString(),
           })
-        }
+        },
       )
 
       // ==================== RIDE STOP EVENTS ====================
@@ -364,7 +322,7 @@ class RideSocket {
             status: "ARRIVED",
             timestamp: new Date().toISOString(),
           })
-        }
+        },
       )
 
       // ==================== CONNECTION MANAGEMENT ====================
@@ -375,9 +333,8 @@ class RideSocket {
         if (socket.data.role === "driver" && socket.data.userId) {
           try {
             const driverId = socket.data.userId
-            const driverStatus = await locationTrackingService.getDriverStatus(
-              driverId
-            )
+            const driverStatus =
+              await locationTrackingService.getDriverStatus(driverId)
 
             // Only mark as OFFLINE if they're not in an active ride
             // If they're IN_RIDE and disconnect, keep them IN_RIDE
@@ -386,44 +343,47 @@ class RideSocket {
               await locationTrackingService.setDriverStatus(driverId, "OFFLINE")
               await locationTrackingService.setDriverOffline(driverId)
               console.log(
-                `Driver ${driverId} auto-marked OFFLINE due to disconnect`
+                `Driver ${driverId} auto-marked OFFLINE due to disconnect`,
               )
             } else if (driverStatus === "IN_RIDE") {
               console.log(
-                `Driver ${driverId} disconnected but IN_RIDE - status preserved for reconnection`
+                `Driver ${driverId} disconnected but IN_RIDE - status preserved for reconnection`,
               )
               // Set a timer to auto-offline if they don't reconnect within 5 minutes
-              setTimeout(async () => {
-                try {
-                  // Check if still IN_RIDE and hasn't reconnected
-                  const currentStatus =
-                    await locationTrackingService.getDriverStatus(driverId)
-                  const location =
-                    await locationTrackingService.getDriverLocation(driverId)
+              setTimeout(
+                async () => {
+                  try {
+                    // Check if still IN_RIDE and hasn't reconnected
+                    const currentStatus =
+                      await locationTrackingService.getDriverStatus(driverId)
+                    const location =
+                      await locationTrackingService.getDriverLocation(driverId)
 
-                  // If still IN_RIDE and no location update in 5 mins, something is wrong
-                  if (currentStatus === "IN_RIDE" && location) {
-                    const lastUpdate = new Date(location.lastUpdated)
-                    const timeSinceUpdate = Date.now() - lastUpdate.getTime()
+                    // If still IN_RIDE and no location update in 5 mins, something is wrong
+                    if (currentStatus === "IN_RIDE" && location) {
+                      const lastUpdate = new Date(location.lastUpdated)
+                      const timeSinceUpdate = Date.now() - lastUpdate.getTime()
 
-                    if (timeSinceUpdate > 5 * 60 * 1000) {
-                      // 5 minutes
-                      console.log(
-                        `Driver ${driverId} hasn't reconnected in 5 mins - marking OFFLINE`
-                      )
-                      await locationTrackingService.setDriverStatus(
-                        driverId,
-                        "OFFLINE"
-                      )
+                      if (timeSinceUpdate > 5 * 60 * 1000) {
+                        // 5 minutes
+                        console.log(
+                          `Driver ${driverId} hasn't reconnected in 5 mins - marking OFFLINE`,
+                        )
+                        await locationTrackingService.setDriverStatus(
+                          driverId,
+                          "OFFLINE",
+                        )
+                      }
                     }
+                  } catch (error) {
+                    console.error(
+                      `Error checking driver ${driverId} timeout:`,
+                      error,
+                    )
                   }
-                } catch (error) {
-                  console.error(
-                    `Error checking driver ${driverId} timeout:`,
-                    error
-                  )
-                }
-              }, 5 * 60 * 1000) // 5 minutes grace period
+                },
+                5 * 60 * 1000,
+              ) // 5 minutes grace period
             }
           } catch (error) {
             console.error("Error handling driver disconnect:", error)
@@ -442,9 +402,8 @@ class RideSocket {
           console.log(`Driver ${driverId} is closing app`)
 
           // Try to gracefully go offline if possible
-          const driverStatus = await locationTrackingService.getDriverStatus(
-            driverId
-          )
+          const driverStatus =
+            await locationTrackingService.getDriverStatus(driverId)
 
           if (driverStatus === "ONLINE_AVAILABLE") {
             await locationTrackingService.setDriverStatus(driverId, "OFFLINE")
