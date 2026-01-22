@@ -10,14 +10,12 @@ async function testAvailableRides() {
 
     // 2. Update driver location to match ride pickup location
     console.log("1️⃣ Setting driver location to match ride pickup...")
-    await redis.hset(`driver:${driverId}`, "lat", "23")
-    await redis.hset(`driver:${driverId}`, "lng", "90.14")
-    await redis.hset(`driver:${driverId}`, "isOnline", "true")
-    await redis.hset(
-      `driver:${driverId}`,
-      "lastUpdated",
-      new Date().toISOString()
-    )
+    await redis.hset(`driver:${driverId}`, {
+      lat: "23",
+      lng: "90.14",
+      isOnline: "true",
+      lastUpdated: new Date().toISOString(),
+    })
     const location = await redis.hgetall(`driver:${driverId}`)
     console.log(`   Driver location: lat=${location.lat}, lng=${location.lng}`)
 
@@ -40,7 +38,7 @@ async function testAvailableRides() {
           ride.pickupLng
         }), status=${ride.status}, driverId=${ride.driverId}, price=${
           ride.offeredPrice
-        }`
+        }`,
       )
     })
 
@@ -68,7 +66,7 @@ async function testAvailableRides() {
       lat1: number,
       lon1: number,
       lat2: number,
-      lon2: number
+      lon2: number,
     ): number {
       const R = 6371
       const dLat = ((lat2 - lat1) * Math.PI) / 180
@@ -88,7 +86,7 @@ async function testAvailableRides() {
         driverLat,
         driverLng,
         ride.pickupLat,
-        ride.pickupLng
+        ride.pickupLng,
       )
       return distance <= 10 // 10km radius
     })
@@ -102,12 +100,12 @@ async function testAvailableRides() {
           driverLat,
           driverLng,
           ride.pickupLat,
-          ride.pickupLng
+          ride.pickupLng,
         )
         console.log(
           `   - ${ride.id.substring(0, 8)}: Price ₹${
             ride.offeredPrice
-          }, Distance: ${distance.toFixed(2)}km`
+          }, Distance: ${distance.toFixed(2)}km`,
         )
       })
     } else {

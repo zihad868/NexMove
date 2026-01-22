@@ -26,11 +26,13 @@ const updateDriverLocation = async (
 
   // Update location in Redis
   const results = await Promise.all([
-    // Store in hash for location details (set each field individually)
-    redis.hset(driverKey, "lat", lat.toString()),
-    redis.hset(driverKey, "lng", lng.toString()),
-    redis.hset(driverKey, "lastUpdated", timestamp),
-    redis.hset(driverKey, "isOnline", "true"),
+    // Store in hash for location details (set all fields at once)
+    redis.hset(driverKey, {
+      lat: lat.toString(),
+      lng: lng.toString(),
+      lastUpdated: timestamp,
+      isOnline: "true",
+    }),
 
     // Add to sorted set for geo-spatial queries
     redis.geoadd(liveKey, lng, lat, driverKey),
@@ -190,7 +192,7 @@ const setDriverOnline = async (driverId: string, lat: number, lng: number) => {
  */
 const setDriverOffline = async (driverId: string) => {
   const driverKey = `driver:${driverId}`
-  await redis.hset(driverKey, "isOnline", "false")
+  await redis.hset(driverKey, { isOnline: "false" })
 }
 
 /**
@@ -210,7 +212,7 @@ const setDriverStatus = async (
   status: "ONLINE_AVAILABLE" | "IN_RIDE" | "OFFLINE",
 ) => {
   const driverKey = `driver:${driverId}`
-  await redis.hset(driverKey, "status", status)
+  await redis.hset(driverKey, { status })
 }
 
 /**

@@ -89,11 +89,13 @@ export const updateDriverLocation = async (data: {
 
     await redis.del(memberName)
 
-    // Store driver data in hash
-    await redis.hset(memberName, "lat", String(lat))
-    await redis.hset(memberName, "lng", String(lng))
-    await redis.hset(memberName, "lastUpdated", new Date().toISOString())
-    await redis.hset(memberName, "isOnline", "true")
+    // Store driver data in hash (set all fields at once)
+    await redis.hset(memberName, {
+      lat: String(lat),
+      lng: String(lng),
+      lastUpdated: new Date().toISOString(),
+      isOnline: "true",
+    })
 
     // Restore or set status to ONLINE_AVAILABLE
     if (existingStatus && existingStatus !== "OFFLINE") {

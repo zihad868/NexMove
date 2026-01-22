@@ -1,15 +1,23 @@
 import { Server } from "http"
+import RideSocket from "./socket"
 import config from "./config"
 
 import prisma from "./shared/prisma"
 import app from "./app"
+import rideTimeoutWorker from "./workers/rideTimeoutWorker"
 
 let server: Server
 
+let rideSocket: RideSocket | undefined
 async function startServer() {
   server = app.listen(config.port, () => {
     console.log("Server is listening on port ", config.port)
   })
+  // Attach Socket.IO to the HTTP server
+  rideSocket = new RideSocket(server)
+
+  // Start BullMQ worker for ride timeouts
+  console.log("BullMQ ride timeout worker started")
 }
 
 async function main() {

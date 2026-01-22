@@ -108,6 +108,8 @@ const sendNotificationToMultipleUsers = async (
   receiverIds: string[],
   payload: any,
 ) => {
+  console.log(senderId)
+  console.log(receiverIds)
   const users = await prisma.user.findMany({
     where: {
       id: { in: receiverIds },
@@ -121,7 +123,8 @@ const sendNotificationToMultipleUsers = async (
   const notificationData = users.map((user) => ({
     senderId: senderId,
     receiverId: user.id,
-    ...payload,
+    title: payload.title,
+    body: payload.body,
   }))
   await prisma.notifications.createMany({
     data: notificationData,

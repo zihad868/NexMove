@@ -11,6 +11,7 @@ import {
 import { locationTrackingService } from "../Location/location-tracking.service"
 import { pricingHelper } from "../../utils/pricingHelper"
 import { NotificationService } from "../Notification/notification.service"
+import rideTimeoutQueue from "../../../queues/rideQueue"
 
 /**
  * User creates a ride request
@@ -135,7 +136,7 @@ const createRide = async (payload: ICreateRideRequest) => {
       availableUserIds,
       {
         title: "New Ride Available",
-        body: `A ride request is available near you. Offered price: ₹${ride.offeredPrice}`,
+        body: `A ride request is available near you. Offered price: ${ride.offeredPrice}`,
         rideId: ride.id,
         pickupLat: ride.pickupLat,
         pickupLng: ride.pickupLng,
@@ -150,6 +151,18 @@ const createRide = async (payload: ICreateRideRequest) => {
       },
     )
   }
+
+  // Schedule timeout job to auto-cancel ride if no driver accepts (10 minutes)
+  await rideTimeoutQueue.add(
+    `ride-timeout-${ride.id}`,
+    { rideId: ride.id },
+    {
+      delay: 10 * 60 * 1000, // 10 minutes
+      jobId: `ride-timeout-${ride.id}`, // Use consistent jobId for easy removal
+    },
+  )
+
+  console.log(`Scheduled timeout for ride ${ride.id} in 10 minutes`)
 
   return {
     ride,
@@ -395,6 +408,10 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
     }),
   ])
 
+  // Remove timeout job since ride is now accepted
+  await rideTimeoutQueue.remove(`ride-timeout-${rideId}`)
+  console.log(`Removed timeout job for accepted ride ${rideId}`)
+
   const updatedRide = await prisma.ride.findUnique({
     where: { id: rideId },
     include: {
@@ -429,15 +446,11 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
     )
     if (driverLocation) {
       // Notify user with driver's location
-      await NotificationService.sendSingleNotification(
-        ride.userId,
-        ride.userId,
-        {
-          title: "Driver Accepted Your Offer",
-          body: `${updatedRide.driver.user.name} has accepted and is heading to your pickup location`,
-          rideId,
-        },
-      )
+      await NotificationService.sendSingleNotification("system", ride.userId, {
+        title: "Driver Accepted Your Offer",
+        body: `${updatedRide.driver.user.name} has accepted and is heading to your pickup location`,
+        rideId,
+      })
     }
   }
 
@@ -486,6 +499,10 @@ const acceptRideDirectly = async (payload: IAcceptRideRequest) => {
       },
     },
   })
+
+  // Remove timeout job since ride is now accepted
+  await rideTimeoutQueue.remove(`ride-timeout-${rideId}`)
+  console.log(`Removed timeout job for accepted ride ${rideId}`)
 
   // Reject all pending offers
   const pendingOffers = await prisma.rideOffer.findMany({
@@ -733,15 +750,11 @@ const updateRideStatus = async (
     updateData.startedAt = new Date()
 
     if (ride.driver) {
-      await NotificationService.sendSingleNotification(
-        ride.userId,
-        ride.userId,
-        {
-          title: "Ride Started",
-          body: `${ride.driver.user.name} has started your ride. ETA: 15 minutes`,
-          rideId,
-        },
-      )
+      await NotificationService.sendSingleNotification("system", ride.userId, {
+        title: "Ride Started",
+        body: `${ride.driver.user.name} has started your ride. ETA: 15 minutes`,
+        rideId,
+      })
     }
   } else if (status === RideStatus.COMPLETED) {
     // Ride completed
@@ -759,7 +772,7 @@ const updateRideStatus = async (
       )
 
       await NotificationService.sendNotificationToMultipleUsers(
-        ride.userId,
+        "system",
         [ride.driver.userId, ride.userId],
         {
           title: "Ride Completed",
@@ -784,7 +797,7 @@ const updateRideStatus = async (
 
       const cancelledBy = requesterId === ride.userId ? "user" : "driver"
       await NotificationService.sendNotificationToMultipleUsers(
-        ride.userId,
+        "system",
         [ride.driver.userId, ride.userId],
         {
           title: "Ride Cancelled",
