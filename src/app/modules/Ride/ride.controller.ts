@@ -62,8 +62,23 @@ const getAvailableRides = catchAsync(async (req: Request, res: Response) => {
  * POST /rides/:id/counter-offer
  */
 const makeCounterOffer = catchAsync(async (req: Request, res: Response) => {
+  const userId = req.user?.id
   const { id: rideId } = req.params
-  const payload = { ...req.body, rideId }
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
+
+  // Get driver from authenticated user
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+  })
+
+  if (!driver) {
+    throw new ApiError(404, "Driver profile not found")
+  }
+
+  const payload = { ...req.body, rideId, driverId: driver.id }
 
   const offer = await RideServices.makeCounterOffer(payload)
 
@@ -132,7 +147,7 @@ const acceptRide = catchAsync(async (req: Request, res: Response) => {
  */
 const getRideById = catchAsync(async (req: Request, res: Response) => {
   const { id: rideId } = req.params
-  const { requesterId } = req.query
+  const requesterId = req.user.id
 
   if (!requesterId || typeof requesterId !== "string") {
     throw new ApiError(400, "Requester ID is required")
@@ -207,19 +222,50 @@ const updateRideStatus = catchAsync(async (req: Request, res: Response) => {
   if (!userId) {
     throw new ApiError(401, "Unauthorized")
   }
-  const driver = await prisma.driver.findUnique({
-    where: { userId },
-  })
-  const requesterId = driver?.id
 
-  if (!requesterId || typeof requesterId !== "string") {
-    throw new ApiError(400, "Driver ID is required")
-  }
-  const ride = await RideServices.updateRideStatus(rideId, status, requesterId)
+  const ride = await RideServices.updateRideStatus(rideId, status, userId)
 
   sendResponse(res, {
     statusCode: 200,
     message: "Ride status updated successfully",
+    data: ride,
+  })
+})
+
+/**
+ * Toggle auto-accept for a ride
+ * PATCH /rides/:id/auto-accept
+ */
+const toggleAutoAccept = catchAsync(async (req: Request, res: Response) => {
+  const userId = req.user?.id
+  const { id: rideId } = req.params
+  const { autoAcceptEnabled, autoAcceptPrice } = req.body
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
+
+  if (typeof autoAcceptEnabled !== "boolean") {
+    throw new ApiError(400, "autoAcceptEnabled must be a boolean")
+  }
+
+  if (autoAcceptEnabled && !autoAcceptPrice) {
+    throw new ApiError(
+      400,
+      "autoAcceptPrice is required when enabling auto-accept",
+    )
+  }
+
+  const ride = await RideServices.toggleAutoAccept(
+    rideId,
+    userId,
+    autoAcceptEnabled,
+    autoAcceptPrice,
+  )
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: `Auto-accept ${autoAcceptEnabled ? "enabled" : "disabled"} successfully`,
     data: ride,
   })
 })
@@ -234,4 +280,5 @@ export const RideController = {
   getUserRides,
   getDriverRides,
   updateRideStatus,
+  toggleAutoAccept,
 }

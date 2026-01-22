@@ -66,6 +66,13 @@ router.patch(
   RideController.updateRideStatus,
 )
 
+// User toggles auto-accept for ride
+router.patch(
+  "/:id/auto-accept",
+  auth(UserRole.USER),
+  RideController.toggleAutoAccept,
+)
+
 // Admin override - update ride status
 router.patch(
   "/:id/status",
@@ -74,6 +81,10 @@ router.patch(
 )
 
 // Get ride by ID
-router.get("/:id", RideController.getRideById)
+router.get(
+  "/:id",
+  auth(UserRole.USER, UserRole.DRIVER, UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  RideController.getRideById,
+)
 
 export const RideRoutes = router

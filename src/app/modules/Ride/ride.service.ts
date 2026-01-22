@@ -1,7 +1,12 @@
 import prisma from "../../../shared/prisma"
 import ApiError from "../../../errors/ApiErrors"
 import redis from "../../../redis"
-import { RideStatus, OfferStatus, PaymentMethod } from "@prisma/client"
+import {
+  RideStatus,
+  OfferStatus,
+  PaymentMethod,
+  UserRole,
+} from "@prisma/client"
 import {
   ICreateRideRequest,
   ICounterOfferRequest,
@@ -599,13 +604,25 @@ const getRideById = async (rideId: string, requesterId: string) => {
     throw new ApiError(404, "Ride not found")
   }
 
+  console.log(ride.userId, requesterId)
+
   // Authorization check (user or driver can view)
   const isAuthorized =
     ride.userId === requesterId ||
     ride.driverId === requesterId ||
     ride.offers.some((offer) => offer.driverId === requesterId)
 
-  if (!isAuthorized) {
+  const isAdmin = await prisma.user.findUnique({
+    where: { id: requesterId },
+  })
+
+  const userRole = isAdmin?.role
+
+  if (
+    !isAuthorized &&
+    userRole !== UserRole.ADMIN &&
+    userRole !== UserRole.SUPER_ADMIN
+  ) {
     throw new ApiError(403, "Not authorized to view this ride")
   }
 
@@ -708,18 +725,8 @@ const getDriverRides = async (driverId: string) => {
 const updateRideStatus = async (
   rideId: string,
   status: RideStatus,
-  requesterId: string,
+  userId: string,
 ) => {
-  //check if ride belongs to requester
-  const checkRide = await prisma.ride.findFirst({
-    where: {
-      id: rideId,
-      OR: [{ userId: requesterId }, { driverId: requesterId }],
-    },
-  })
-  if (!checkRide) {
-    throw new ApiError(403, "Not authorized to update this ride")
-  }
   const ride = await prisma.ride.findUnique({
     where: { id: rideId },
     include: {
@@ -737,9 +744,22 @@ const updateRideStatus = async (
     throw new ApiError(404, "Ride not found")
   }
 
-  // Only driver or user can update
-  if (ride.userId !== requesterId && ride.driverId !== requesterId) {
-    throw new ApiError(403, "Not authorized")
+  // Check if user is the ride owner
+  const isRideUser = ride.userId === userId
+
+  // Check if user is the assigned driver
+  let isRideDriver = false
+  if (ride.driverId) {
+    const driver = await prisma.driver.findUnique({
+      where: { id: ride.driverId },
+      select: { userId: true },
+    })
+    isRideDriver = driver?.userId === userId
+  }
+
+  // Must be either the ride owner or assigned driver
+  if (!isRideUser && !isRideDriver) {
+    throw new ApiError(403, "Not authorized to update this ride")
   }
 
   // Handle status transitions with notifications
@@ -786,16 +806,16 @@ const updateRideStatus = async (
   } else if (status === RideStatus.CANCELLED) {
     // Ride cancelled
     updateData.cancelledAt = new Date()
-    updateData.cancelReason = "User cancelled"
+    const cancelledBy = isRideUser ? "user" : "driver"
+    updateData.cancelReason = `Cancelled by ${cancelledBy}`
 
     if (ride.driver) {
-      // Set driver status back to ONLINE_AVAILABLE if ride is cancelled
+      // Set driver status back to ONLINE_AVAILABLE
       await locationTrackingService.setDriverStatus(
         ride.driverId!,
         "ONLINE_AVAILABLE",
       )
 
-      const cancelledBy = requesterId === ride.userId ? "user" : "driver"
       await NotificationService.sendNotificationToMultipleUsers(
         "system",
         [ride.driver.userId, ride.userId],
@@ -856,6 +876,75 @@ function toRad(deg: number): number {
   return deg * (Math.PI / 180)
 }
 
+/**
+ * Toggle auto-accept for a ride
+ */
+const toggleAutoAccept = async (
+  rideId: string,
+  userId: string,
+  autoAcceptEnabled: boolean,
+  autoAcceptPrice?: number,
+) => {
+  // Verify ride ownership
+  const ride = await prisma.ride.findFirst({
+    where: {
+      id: rideId,
+      userId,
+    },
+  })
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found or unauthorized")
+  }
+
+  // Only allow toggling for PENDING or NEGOTIATING rides
+  if (
+    ride.status !== RideStatus.PENDING &&
+    ride.status !== RideStatus.NEGOTIATING
+  ) {
+    throw new ApiError(
+      400,
+      "Can only enable auto-accept for pending or negotiating rides",
+    )
+  }
+
+  // Update auto-accept settings
+  const updatedRide = await prisma.ride.update({
+    where: { id: rideId },
+    data: {
+      autoAcceptEnabled,
+      autoAcceptPrice: autoAcceptEnabled ? autoAcceptPrice : null,
+    },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          phoneNumber: true,
+        },
+      },
+      driver: {
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              phoneNumber: true,
+            },
+          },
+        },
+      },
+      stops: {
+        orderBy: {
+          sequence: "asc",
+        },
+      },
+    },
+  })
+
+  return updatedRide
+}
+
 export const RideServices = {
   createRide,
   getAvailableRidesForDriver,
@@ -866,4 +955,5 @@ export const RideServices = {
   getUserRides,
   getDriverRides,
   updateRideStatus,
+  toggleAutoAccept,
 }
