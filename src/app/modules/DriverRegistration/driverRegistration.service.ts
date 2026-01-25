@@ -1,0 +1,475 @@
+import prisma from "../../../shared/prisma"
+import ApiError from "../../../errors/ApiErrors"
+import {
+  IPersonalInfoRequest,
+  IDocumentVerificationRequest,
+  IDriverLicenseRequest,
+  IVehicleInformationRequest,
+  IVehicleDocumentsRequest,
+} from "./driverRegistration.interface"
+import {
+  RegistrationStep,
+  DriverRegistrationRole,
+  RegistrationStatus,
+} from "@prisma/client"
+
+/**
+ * Initialize driver registration
+ */
+const initializeRegistration = async (
+  driverId: string,
+  registrationRole: DriverRegistrationRole,
+) => {
+  // Check if driver exists
+  const driver = await prisma.driver.findUnique({
+    where: { id: driverId },
+  })
+
+  if (!driver) {
+    throw new ApiError(404, "Driver not found")
+  }
+
+  // Check if registration already exists
+  const existingRegistration = await prisma.driverRegistration.findUnique({
+    where: { driverId },
+  })
+
+  if (existingRegistration) {
+    throw new ApiError(
+      400,
+      "Registration already exists for this driver. Use update endpoints instead.",
+    )
+  }
+
+  // Create new registration
+  const registration = await prisma.driverRegistration.create({
+    data: {
+      driverId,
+      registrationRole,
+      status: RegistrationStatus.PENDING,
+      currentStep: RegistrationStep.PERSONAL_INFO,
+    },
+  })
+
+  return registration
+}
+
+/**
+ * Save personal information
+ */
+const savePersonalInfo = async (
+  registrationId: string,
+  payload: IPersonalInfoRequest,
+) => {
+  // Validate registration exists
+  const registration = await prisma.driverRegistration.findUnique({
+    where: { id: registrationId },
+  })
+
+  if (!registration) {
+    throw new ApiError(404, "Registration not found")
+  }
+
+  // Validate date of birth
+  const dob = new Date(payload.dateOfBirth)
+  const age = new Date().getFullYear() - dob.getFullYear()
+  if (age < 18) {
+    throw new ApiError(400, "Driver must be at least 18 years old")
+  }
+
+  // Create or update personal info
+  const personalInfo = await prisma.driverPersonalInfo.upsert({
+    where: { registrationId },
+    create: {
+      registrationId,
+      firstName: payload.firstName,
+      middleName: payload.middleName,
+      lastName: payload.lastName,
+      dateOfBirth: dob,
+      nationality: payload.nationality || "Nigeria",
+      fullAddress: payload.fullAddress,
+      city: payload.city,
+      postalCode: payload.postalCode,
+      country: payload.country || "Nigeria",
+    },
+    update: {
+      firstName: payload.firstName,
+      middleName: payload.middleName,
+      lastName: payload.lastName,
+      dateOfBirth: dob,
+      nationality: payload.nationality || "Nigeria",
+      fullAddress: payload.fullAddress,
+      city: payload.city,
+      postalCode: payload.postalCode,
+      country: payload.country || "Nigeria",
+    },
+  })
+
+  // Update registration step if it's still on this step
+  if (registration.currentStep === RegistrationStep.PERSONAL_INFO) {
+    await prisma.driverRegistration.update({
+      where: { id: registrationId },
+      data: { currentStep: RegistrationStep.DOCUMENT_VERIFICATION },
+    })
+  }
+
+  return personalInfo
+}
+
+/**
+ * Save document verification
+ */
+const saveDocumentVerification = async (
+  registrationId: string,
+  payload: IDocumentVerificationRequest,
+) => {
+  const registration = await prisma.driverRegistration.findUnique({
+    where: { id: registrationId },
+  })
+
+  if (!registration) {
+    throw new ApiError(404, "Registration not found")
+  }
+
+  // Validate document type specific fields
+  if (payload.documentType === "NIN" && !payload.nin) {
+    throw new ApiError(400, "NIN is required for NIN document type")
+  }
+
+  if (payload.documentType === "PASSPORT" && !payload.passportPhotoUrl) {
+    throw new ApiError(400, "Passport photo URL is required")
+  }
+
+  if (
+    payload.documentType === "ID_CARD" &&
+    (!payload.idCardFrontUrl || !payload.idCardBackUrl)
+  ) {
+    throw new ApiError(400, "Both front and back ID card photos are required")
+  }
+
+  if (!payload.privacyPolicyAccepted) {
+    throw new ApiError(400, "Privacy policy must be accepted")
+  }
+
+  const documentVerification = await prisma.driverDocumentVerification.upsert({
+    where: { registrationId },
+    create: {
+      registrationId,
+      issuingCountry: payload.issuingCountry || "Nigeria",
+      documentType: payload.documentType,
+      nin: payload.nin,
+      passportPhotoUrl: payload.passportPhotoUrl,
+      idCardFrontUrl: payload.idCardFrontUrl,
+      idCardBackUrl: payload.idCardBackUrl,
+      privacyPolicyAccepted: payload.privacyPolicyAccepted,
+    },
+    update: {
+      issuingCountry: payload.issuingCountry || "Nigeria",
+      documentType: payload.documentType,
+      nin: payload.nin,
+      passportPhotoUrl: payload.passportPhotoUrl,
+      idCardFrontUrl: payload.idCardFrontUrl,
+      idCardBackUrl: payload.idCardBackUrl,
+      privacyPolicyAccepted: payload.privacyPolicyAccepted,
+    },
+  })
+
+  // Update registration step
+  if (registration.currentStep === RegistrationStep.DOCUMENT_VERIFICATION) {
+    await prisma.driverRegistration.update({
+      where: { id: registrationId },
+      data: { currentStep: RegistrationStep.DRIVER_LICENSE },
+    })
+  }
+
+  return documentVerification
+}
+
+/**
+ * Save driver's license information
+ */
+const saveDriverLicense = async (
+  registrationId: string,
+  payload: IDriverLicenseRequest,
+) => {
+  const registration = await prisma.driverRegistration.findUnique({
+    where: { id: registrationId },
+  })
+
+  if (!registration) {
+    throw new ApiError(404, "Registration not found")
+  }
+
+  const expiryDate = new Date(payload.expiryDate)
+  if (expiryDate < new Date()) {
+    throw new ApiError(400, "License has expired")
+  }
+
+  const driverLicense = await prisma.driverLicense.upsert({
+    where: { registrationId },
+    create: {
+      registrationId,
+      licenseNumber: payload.licenseNumber,
+      expiryDate,
+      licensePhotoUrl: payload.licensePhotoUrl,
+      selfiePhotoUrl: payload.selfiePhotoUrl,
+    },
+    update: {
+      licenseNumber: payload.licenseNumber,
+      expiryDate,
+      licensePhotoUrl: payload.licensePhotoUrl,
+      selfiePhotoUrl: payload.selfiePhotoUrl,
+    },
+  })
+
+  // Update registration step
+  if (registration.currentStep === RegistrationStep.DRIVER_LICENSE) {
+    await prisma.driverRegistration.update({
+      where: { id: registrationId },
+      data: { currentStep: RegistrationStep.VEHICLE_INFORMATION },
+    })
+  }
+
+  return driverLicense
+}
+
+/**
+ * Save vehicle information
+ */
+const saveVehicleInformation = async (
+  registrationId: string,
+  payload: IVehicleInformationRequest,
+) => {
+  const registration = await prisma.driverRegistration.findUnique({
+    where: { id: registrationId },
+  })
+
+  if (!registration) {
+    throw new ApiError(404, "Registration not found")
+  }
+
+  const vehicleInformation = await prisma.vehicleInformation.upsert({
+    where: { registrationId },
+    create: {
+      registrationId,
+      carBrand: payload.carBrand,
+      carModel: payload.carModel,
+      licensePlateNumber: payload.licensePlateNumber,
+      carColor: payload.carColor,
+    },
+    update: {
+      carBrand: payload.carBrand,
+      carModel: payload.carModel,
+      licensePlateNumber: payload.licensePlateNumber,
+      carColor: payload.carColor,
+    },
+  })
+
+  // Update registration step
+  if (registration.currentStep === RegistrationStep.VEHICLE_INFORMATION) {
+    await prisma.driverRegistration.update({
+      where: { id: registrationId },
+      data: { currentStep: RegistrationStep.VEHICLE_DOCUMENTS },
+    })
+  }
+
+  return vehicleInformation
+}
+
+/**
+ * Save vehicle documents
+ */
+const saveVehicleDocuments = async (
+  registrationId: string,
+  payload: IVehicleDocumentsRequest,
+) => {
+  const registration = await prisma.driverRegistration.findUnique({
+    where: { id: registrationId },
+  })
+
+  if (!registration) {
+    throw new ApiError(404, "Registration not found")
+  }
+
+  const vehicleDocuments = await prisma.vehicleDocuments.upsert({
+    where: { registrationId },
+    create: {
+      registrationId,
+      vehicleRegistrationUrl: payload.vehicleRegistrationUrl,
+      roadworthinessCertUrl: payload.roadworthinessCertUrl,
+    },
+    update: {
+      vehicleRegistrationUrl: payload.vehicleRegistrationUrl,
+      roadworthinessCertUrl: payload.roadworthinessCertUrl,
+    },
+  })
+
+  // Update registration to completed
+  await prisma.driverRegistration.update({
+    where: { id: registrationId },
+    data: { currentStep: RegistrationStep.COMPLETED },
+  })
+
+  return vehicleDocuments
+}
+
+/**
+ * Get registration details
+ */
+const getRegistrationDetails = async (registrationId: string) => {
+  const registration = await prisma.driverRegistration.findUnique({
+    where: { id: registrationId },
+    include: {
+      personalInfo: true,
+      documentVerification: true,
+      driverLicense: true,
+      vehicleInformation: true,
+      vehicleDocuments: true,
+    },
+  })
+
+  if (!registration) {
+    throw new ApiError(404, "Registration not found")
+  }
+
+  return registration
+}
+
+/**
+ * Get registration by driver ID
+ */
+const getRegistrationByDriverId = async (driverId: string) => {
+  const registration = await prisma.driverRegistration.findUnique({
+    where: { driverId },
+    include: {
+      personalInfo: true,
+      documentVerification: true,
+      driverLicense: true,
+      vehicleInformation: true,
+      vehicleDocuments: true,
+    },
+  })
+
+  return registration
+}
+
+/**
+ * Submit registration for approval (admin action)
+ */
+const submitRegistration = async (registrationId: string) => {
+  const registration = await prisma.driverRegistration.findUnique({
+    where: { id: registrationId },
+    include: {
+      personalInfo: true,
+      documentVerification: true,
+      driverLicense: true,
+      vehicleInformation: true,
+      vehicleDocuments: true,
+    },
+  })
+
+  if (!registration) {
+    throw new ApiError(404, "Registration not found")
+  }
+
+  // Validate all steps are completed
+  if (!registration.personalInfo) {
+    throw new ApiError(400, "Personal information is missing")
+  }
+
+  if (!registration.documentVerification) {
+    throw new ApiError(400, "Document verification is missing")
+  }
+
+  if (!registration.driverLicense) {
+    throw new ApiError(400, "Driver license information is missing")
+  }
+
+  if (!registration.vehicleInformation) {
+    throw new ApiError(400, "Vehicle information is missing")
+  }
+
+  if (!registration.vehicleDocuments) {
+    throw new ApiError(400, "Vehicle documents are missing")
+  }
+
+  // Update registration status
+  const updatedRegistration = await prisma.driverRegistration.update({
+    where: { id: registrationId },
+    data: {
+      status: RegistrationStatus.PENDING,
+    },
+  })
+
+  return updatedRegistration
+}
+
+/**
+ * Approve registration (admin action)
+ */
+const approveRegistration = async (registrationId: string) => {
+  const registration = await prisma.driverRegistration.findUnique({
+    where: { id: registrationId },
+    include: { driver: true },
+  })
+
+  if (!registration) {
+    throw new ApiError(404, "Registration not found")
+  }
+
+  // Update registration status
+  const updatedRegistration = await prisma.driverRegistration.update({
+    where: { id: registrationId },
+    data: {
+      status: RegistrationStatus.APPROVED,
+    },
+  })
+
+  // Update driver verification status
+  await prisma.driver.update({
+    where: { id: registration.driverId },
+    data: { isVerified: true },
+  })
+
+  return updatedRegistration
+}
+
+/**
+ * Reject registration (admin action)
+ */
+const rejectRegistration = async (
+  registrationId: string,
+  rejectionReason: string,
+) => {
+  const registration = await prisma.driverRegistration.findUnique({
+    where: { id: registrationId },
+  })
+
+  if (!registration) {
+    throw new ApiError(404, "Registration not found")
+  }
+
+  const updatedRegistration = await prisma.driverRegistration.update({
+    where: { id: registrationId },
+    data: {
+      status: RegistrationStatus.REJECTED,
+      rejectionReason,
+    },
+  })
+
+  return updatedRegistration
+}
+
+export const DriverRegistrationService = {
+  initializeRegistration,
+  savePersonalInfo,
+  saveDocumentVerification,
+  saveDriverLicense,
+  saveVehicleInformation,
+  saveVehicleDocuments,
+  getRegistrationDetails,
+  getRegistrationByDriverId,
+  submitRegistration,
+  approveRegistration,
+  rejectRegistration,
+}

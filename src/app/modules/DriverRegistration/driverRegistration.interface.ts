@@ -1,0 +1,86 @@
+import {
+  DocumentType,
+  DriverRegistrationRole,
+  RegistrationStatus,
+  RegistrationStep,
+} from "@prisma/client"
+
+// Personal Information
+export interface IPersonalInfoRequest {
+  firstName: string
+  middleName?: string
+  lastName: string
+  dateOfBirth: string | Date
+  nationality?: string
+  fullAddress: string
+  city: string
+  postalCode: string
+  country?: string
+}
+
+// Document Verification
+export interface IDocumentVerificationRequest {
+  issuingCountry?: string
+  documentType: DocumentType
+  nin?: string
+  passportPhotoUrl?: string
+  idCardFrontUrl?: string
+  idCardBackUrl?: string
+  privacyPolicyAccepted: boolean
+}
+
+// Driver's License
+export interface IDriverLicenseRequest {
+  licenseNumber: string
+  expiryDate: string | Date
+  licensePhotoUrl: string
+  selfiePhotoUrl: string
+}
+
+// Vehicle Information
+export interface IVehicleInformationRequest {
+  carBrand: string
+  carModel: string
+  licensePlateNumber: string
+  carColor: string
+}
+
+// Vehicle Documents
+export interface IVehicleDocumentsRequest {
+  vehicleRegistrationUrl: string
+  roadworthinessCertUrl?: string
+}
+
+// Complete Registration Request (all steps combined)
+export interface ICompleteRegistrationRequest {
+  registrationRole: DriverRegistrationRole
+  personalInfo: IPersonalInfoRequest
+  documentVerification: IDocumentVerificationRequest
+  driverLicense: IDriverLicenseRequest
+  vehicleInformation: IVehicleInformationRequest
+  vehicleDocuments: IVehicleDocumentsRequest
+}
+
+// Registration Step Request
+export interface IRegistrationStepRequest {
+  registrationId: string
+  step: RegistrationStep
+  data: any
+}
+
+// Registration Response
+export interface IRegistrationResponse {
+  id: string
+  driverId: string
+  registrationRole: DriverRegistrationRole
+  status: RegistrationStatus
+  currentStep: RegistrationStep
+  personalInfo?: any
+  documentVerification?: any
+  driverLicense?: any
+  vehicleInformation?: any
+  vehicleDocuments?: any
+  rejectionReason?: string
+  createdAt: Date
+  updatedAt: Date
+}

@@ -6,6 +6,8 @@ import { RideRoutes } from "../modules/Ride/ride.route"
 import { notificationRoutes } from "../modules/Notification/notification.route"
 import { locationRoutes } from "../modules/Location/location.route"
 import { PricingRoutes } from "../modules/Pricing/pricing.route"
+import { DriverRegistrationRoutes } from "../modules/DriverRegistration/driverRegistration.route"
+import { courierRoutes } from "../modules/CourierService/courier.route"
 
 const router = express.Router()
 
@@ -23,8 +25,16 @@ const moduleRoutes = [
     route: DriverRoutes,
   },
   {
+    path: "/driver-registration",
+    route: DriverRegistrationRoutes,
+  },
+  {
     path: "/rides",
     route: RideRoutes,
+  },
+  {
+    path: "/courier",
+    route: courierRoutes,
   },
   {
     path: "/notifications",
@@ -33,10 +43,6 @@ const moduleRoutes = [
   {
     path: "/locations",
     route: locationRoutes,
-  },
-  {
-    path: "/notifications",
-    route: notificationRoutes,
   },
   {
     path: "/admin/pricing",
