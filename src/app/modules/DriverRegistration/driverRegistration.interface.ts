@@ -1,6 +1,7 @@
 import {
   DocumentType,
   DriverRegistrationRole,
+  FreightVehicleSize,
   RegistrationStatus,
   RegistrationStep,
 } from "@prisma/client"
@@ -43,6 +44,8 @@ export interface IVehicleInformationRequest {
   carModel: string
   licensePlateNumber: string
   carColor: string
+  vehicleSize?: FreightVehicleSize
+  vehiclePhotos?: string[]
 }
 
 // Vehicle Documents

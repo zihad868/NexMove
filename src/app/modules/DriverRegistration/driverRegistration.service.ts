@@ -248,6 +248,18 @@ const saveVehicleInformation = async (
     throw new ApiError(404, "Registration not found")
   }
 
+  if (
+    registration.registrationRole === DriverRegistrationRole.FREIGHT_SERVICE
+  ) {
+    if (!payload.vehicleSize) {
+      throw new ApiError(400, "vehicleSize is required for freight service")
+    }
+
+    if (!payload.vehiclePhotos || payload.vehiclePhotos.length === 0) {
+      throw new ApiError(400, "At least one vehicle photo is required")
+    }
+  }
+
   const vehicleInformation = await prisma.vehicleInformation.upsert({
     where: { registrationId },
     create: {
@@ -256,12 +268,16 @@ const saveVehicleInformation = async (
       carModel: payload.carModel,
       licensePlateNumber: payload.licensePlateNumber,
       carColor: payload.carColor,
+      vehicleSize: payload.vehicleSize,
+      vehiclePhotos: payload.vehiclePhotos || [],
     },
     update: {
       carBrand: payload.carBrand,
       carModel: payload.carModel,
       licensePlateNumber: payload.licensePlateNumber,
       carColor: payload.carColor,
+      vehicleSize: payload.vehicleSize,
+      vehiclePhotos: payload.vehiclePhotos || [],
     },
   })
 

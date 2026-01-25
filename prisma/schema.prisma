@@ -29,6 +29,8 @@ model User {
   rides Ride[] @relation("UserRides")
   deliveries CourierDelivery[] @relation("UserDeliveries")
   deliveryRatings DeliveryRating[] @relation("UserDeliveryRatings")
+  freightDeliveries FreightDelivery[] @relation("UserFreightDeliveries")
+  freightRatings FreightRating[] @relation("UserFreightRatings")
   driverHirings DriverHiring[] @relation("UserHirings")
   hiringRatings HiringRating[] @relation("UserHiringRatings")
 
@@ -57,6 +59,11 @@ model Driver{
   deliveries CourierDelivery[] @relation("CourierDeliveries")
   courierOffers CourierOffer[] @relation("CourierOffers")
   deliveryRatings DeliveryRating[] @relation("CourierRatings")
+  
+  // Freight Service Relations
+  freightDeliveries FreightDelivery[] @relation("DriverFreightDeliveries")
+  freightOffers FreightOffer[] @relation("FreightOffers")
+  freightRatings FreightRating[] @relation("DriverFreightRatings")
   
   // Driver Hiring Service Relations
   driverHirings DriverHiring[] @relation("DriverHirings")
@@ -175,6 +182,8 @@ model VehicleInformation {
   carModel          String
   licensePlateNumber String
   carColor          String
+  vehicleSize       FreightVehicleSize?
+  vehiclePhotos     String[] @default([])
   
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
@@ -345,6 +354,7 @@ model Notifications {
   rideId     String?  @db.ObjectId
   deliveryId String?  @map("delivery_id") @db.ObjectId
   hiringId   String?  @map("hiring_id") @db.ObjectId
+  freightId  String?  @map("freight_id") @db.ObjectId
   read       Boolean  @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -353,6 +363,7 @@ model Notifications {
   ride       Ride?              @relation(fields: [rideId], references: [id])
   delivery   CourierDelivery?   @relation(fields: [deliveryId], references: [id])
   hiring     DriverHiring?      @relation(fields: [hiringId], references: [id])
+  freight    FreightDelivery?   @relation(fields: [freightId], references: [id])
   @@map("Notifications")
 }
 
@@ -541,6 +552,133 @@ enum VehicleType {
   MOTORCYCLE
   CAR
   VAN
+}
+
+enum FreightVehicleSize {
+  SMALL_TRUCK
+  VAN
+  BOX_TRUCK
+}
+
+enum FreightStatus {
+  PENDING
+  NEGOTIATING
+  ACCEPTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+// ============ FREIGHT SERVICE MODELS ============
+
+model FreightDelivery {
+  id                 String             @id @default(auto()) @map("_id") @db.ObjectId
+  userId             String             @map("user_id") @db.ObjectId
+  driverId           String?            @map("driver_id") @db.ObjectId
+
+  vehicleSize        FreightVehicleSize
+  paymentMethod      PaymentMethod      @default(CASH)
+  status             FreightStatus      @default(PENDING)
+
+  pickupLat          Float
+  pickupLng          Float
+  pickupAddress      String?
+
+  destinationLat     Float
+  destinationLng     Float
+  destinationAddress String?
+
+  basePriceGenerated Float
+  offeredPrice       Float?
+  finalPrice         Float?
+  autoAcceptEnabled  Boolean            @default(false)
+  autoAcceptPrice    Float?
+
+  cargoDescription   String?
+  cargoPhotos        String[]           @default([])
+  loadersRequired    Int?
+  specialInstructions String?
+  deliveryPin        String?
+
+  scheduledAt        DateTime?
+  acceptedAt         DateTime?
+  startedAt          DateTime?
+  completedAt        DateTime?
+  cancelledAt        DateTime?
+  cancelReason       String?
+
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user               User               @relation("UserFreightDeliveries", fields: [userId], references: [id], onDelete: Cascade)
+  driver             Driver?            @relation("DriverFreightDeliveries", fields: [driverId], references: [id])
+
+  offers             FreightOffer[]
+  stops              FreightStop[]
+  rating             FreightRating?
+  notifications      Notifications[]
+
+  @@map("FreightDeliveries")
+}
+
+model FreightOffer {
+  id                 String        @id @default(auto()) @map("_id") @db.ObjectId
+  freightId          String        @map("freight_id") @db.ObjectId
+  driverId           String        @map("driver_id") @db.ObjectId
+
+  offeredPrice       Float
+  estimatedTimeMin   Int?
+  message            String?
+  status             OfferStatus   @default(PENDING)
+
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  freight            FreightDelivery @relation(fields: [freightId], references: [id], onDelete: Cascade)
+  driver             Driver          @relation("FreightOffers", fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@map("FreightOffers")
+}
+
+model FreightStop {
+  id                 String        @id @default(auto()) @map("_id") @db.ObjectId
+  freightId          String        @map("freight_id") @db.ObjectId
+
+  sequence           Int
+  lat                Float
+  lng                Float
+  address            String?
+
+  arrivedAt          DateTime?
+  completedAt        DateTime?
+  status             StopStatus    @default(PENDING)
+
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  freight            FreightDelivery @relation(fields: [freightId], references: [id], onDelete: Cascade)
+
+  @@map("FreightStops")
+}
+
+model FreightRating {
+  id                 String        @id @default(auto()) @map("_id") @db.ObjectId
+  freightId          String        @map("freight_id") @db.ObjectId @unique
+  userId             String        @map("user_id") @db.ObjectId
+  driverId           String        @map("driver_id") @db.ObjectId
+
+  rating             Int
+  feedback           String?
+  tags               String[]      @default([])
+
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  freight            FreightDelivery @relation(fields: [freightId], references: [id], onDelete: Cascade)
+  user               User            @relation("UserFreightRatings", fields: [userId], references: [id], onDelete: Cascade)
+  driver             Driver          @relation("DriverFreightRatings", fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@map("FreightRatings")
 }
 
 // ============ DRIVER HIRING SERVICE MODELS ============
