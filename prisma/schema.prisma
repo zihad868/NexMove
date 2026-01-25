@@ -29,6 +29,8 @@ model User {
   rides Ride[] @relation("UserRides")
   deliveries CourierDelivery[] @relation("UserDeliveries")
   deliveryRatings DeliveryRating[] @relation("UserDeliveryRatings")
+  driverHirings DriverHiring[] @relation("UserHirings")
+  hiringRatings HiringRating[] @relation("UserHiringRatings")
 
   @@map("Users")
   Otp Otp[]
@@ -55,6 +57,11 @@ model Driver{
   deliveries CourierDelivery[] @relation("CourierDeliveries")
   courierOffers CourierOffer[] @relation("CourierOffers")
   deliveryRatings DeliveryRating[] @relation("CourierRatings")
+  
+  // Driver Hiring Service Relations
+  driverHirings DriverHiring[] @relation("DriverHirings")
+  driverHiringOffers DriverHiringOffer[] @relation("DriverHiringOffers")
+  hiringRatings HiringRating[] @relation("DriverHiringRatings")
 
   @@map("Drivers")
 }
@@ -337,6 +344,7 @@ model Notifications {
   body       String
   rideId     String?  @db.ObjectId
   deliveryId String?  @map("delivery_id") @db.ObjectId
+  hiringId   String?  @map("hiring_id") @db.ObjectId
   read       Boolean  @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -344,6 +352,7 @@ model Notifications {
 
   ride       Ride?              @relation(fields: [rideId], references: [id])
   delivery   CourierDelivery?   @relation(fields: [deliveryId], references: [id])
+  hiring     DriverHiring?      @relation(fields: [hiringId], references: [id])
   @@map("Notifications")
 }
 
@@ -532,4 +541,175 @@ enum VehicleType {
   MOTORCYCLE
   CAR
   VAN
+}
+
+// ============ DRIVER HIRING SERVICE MODELS ============
+
+model DriverHiring {
+  id                 String             @id @default(auto()) @map("_id") @db.ObjectId
+  userId             String             @map("user_id") @db.ObjectId
+  hiredDriverId      String?            @map("hired_driver_id") @db.ObjectId
+  
+  // Hiring Duration
+  startDateTime      DateTime           // When hiring starts
+  endDateTime        DateTime           // When hiring ends
+  durationDays       Int                // Total days
+  durationHours      Int                // Additional hours
+  
+  // Route & Stops
+  pickupLat          Float
+  pickupLng          Float
+  pickupAddress      String?
+  
+  stops              DriverHiringStop[]
+  
+  // Vehicle Details (User's car OR Driver provides)
+  vehicleOwnership   VehicleOwnership   @default(USER_PROVIDES)
+  
+  // If user provides vehicle
+  userVehicle        HiringVehicleInfo?
+  
+  // If driver provides vehicle (selected by user)
+  requestedVehicleType String?          // SUV, Sedan, etc.
+  requestedCarBrand    String?          // Lexus, Toyota, etc.
+  requestedCarModel    String?          // RX-350, Camry, etc.
+  requestedTransmission String?         // Automatic, Manual
+  
+  // Pricing
+  dailyRate          Float              // Rate per day
+  totalEstimatedCost Float              // dailyRate × duration
+  offeredPrice       Float?             // User's custom offer
+  finalPrice         Float?             // Final agreed price
+  autoAcceptEnabled  Boolean            @default(false)
+  autoAcceptPrice    Float?
+  
+  // Payment
+  paymentMethod      PaymentMethod      @default(CASH)
+  
+  // Special Requests
+  specialRequests    String?            // Luggage assistance, etc.
+  
+  // Status & Metadata
+  status             HiringStatus       @default(PENDING)
+  
+  // Timestamps
+  acceptedAt         DateTime?
+  startedAt          DateTime?          // When service actually started
+  completedAt        DateTime?
+  cancelledAt        DateTime?
+  cancelReason       String?
+  
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  
+  // Relations
+  user               User               @relation("UserHirings", fields: [userId], references: [id], onDelete: Cascade)
+  hiredDriver        Driver?            @relation("DriverHirings", fields: [hiredDriverId], references: [id])
+  
+  offers             DriverHiringOffer[]
+  rating             HiringRating?
+  notifications      Notifications[]
+  
+  @@map("DriverHirings")
+}
+
+model HiringVehicleInfo {
+  id                 String        @id @default(auto()) @map("_id") @db.ObjectId
+  hiringId           String        @map("hiring_id") @db.ObjectId @unique
+  
+  vehicleType        String        // SUV, Sedan, Hatchback, etc.
+  carBrand           String        // Lexus, Toyota, Honda, etc.
+  carModel           String        // RX-350, Camry, Accord, etc.
+  transmission       String        // Automatic, Manual
+  licensePlate       String?       // Optional license plate
+  carColor           String?       // Optional color
+  
+  // Car images (user uploads)
+  carImages          String[]      // Array of image URLs
+  
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  
+  hiring             DriverHiring  @relation(fields: [hiringId], references: [id], onDelete: Cascade)
+  
+  @@map("HiringVehicleInfo")
+}
+
+model DriverHiringOffer {
+  id                 String        @id @default(auto()) @map("_id") @db.ObjectId
+  hiringId           String        @map("hiring_id") @db.ObjectId
+  driverId           String        @map("driver_id") @db.ObjectId
+  
+  dailyRate          Float         // Driver's proposed daily rate
+  totalPrice         Float         // Total for entire duration
+  message            String?       // Optional message from driver
+  
+  // Driver's vehicle (if driver provides)
+  driverProvidesVehicle Boolean    @default(false)
+  vehicleDetails     String?       // Vehicle description if driver provides
+  
+  status             OfferStatus   @default(PENDING)
+  
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  
+  hiring             DriverHiring  @relation(fields: [hiringId], references: [id], onDelete: Cascade)
+  driver             Driver        @relation("DriverHiringOffers", fields: [driverId], references: [id], onDelete: Cascade)
+  
+  @@map("DriverHiringOffers")
+}
+
+model DriverHiringStop {
+  id                 String        @id @default(auto()) @map("_id") @db.ObjectId
+  hiringId           String        @map("hiring_id") @db.ObjectId
+  
+  sequence           Int           // Order of stops: 1, 2, 3, etc.
+  lat                Float
+  lng                Float
+  address            String?
+  
+  arrivedAt          DateTime?     // When arrived at this stop
+  completedAt        DateTime?     // When left this stop
+  status             StopStatus    @default(PENDING)
+  
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  
+  hiring             DriverHiring  @relation(fields: [hiringId], references: [id], onDelete: Cascade)
+  
+  @@map("DriverHiringStops")
+}
+
+model HiringRating {
+  id                 String        @id @default(auto()) @map("_id") @db.ObjectId
+  hiringId           String        @map("hiring_id") @db.ObjectId @unique
+  userId             String        @map("user_id") @db.ObjectId
+  driverId           String        @map("driver_id") @db.ObjectId
+  
+  rating             Int           // 1-5 stars
+  feedback           String?       // Optional feedback text
+  tags               String[]      // Feedback tags: ["Friendly Driver", "Smooth Ride", "On Time", "Clean Car"]
+  
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+  
+  hiring             DriverHiring  @relation(fields: [hiringId], references: [id], onDelete: Cascade)
+  user               User          @relation("UserHiringRatings", fields: [userId], references: [id], onDelete: Cascade)
+  driver             Driver        @relation("DriverHiringRatings", fields: [driverId], references: [id], onDelete: Cascade)
+  
+  @@map("HiringRatings")
+}
+
+enum HiringStatus {
+  PENDING
+  NEGOTIATING
+  ACCEPTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum VehicleOwnership {
+  USER_PROVIDES
+  DRIVER_PROVIDES
 }

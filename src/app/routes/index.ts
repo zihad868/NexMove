@@ -8,6 +8,7 @@ import { locationRoutes } from "../modules/Location/location.route"
 import { PricingRoutes } from "../modules/Pricing/pricing.route"
 import { DriverRegistrationRoutes } from "../modules/DriverRegistration/driverRegistration.route"
 import { courierRoutes } from "../modules/CourierService/courier.route"
+import { DriverHiringRoutes } from "../modules/DriverHiring/driverHiring.route"
 
 const router = express.Router()
 
@@ -35,6 +36,10 @@ const moduleRoutes = [
   {
     path: "/courier",
     route: courierRoutes,
+  },
+  {
+    path: "/driver-hiring",
+    route: DriverHiringRoutes,
   },
   {
     path: "/notifications",
