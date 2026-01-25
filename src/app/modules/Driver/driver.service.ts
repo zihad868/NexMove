@@ -184,15 +184,15 @@ const findNearbyDrivers = async (params: {
         if (!driver) return null
 
         return {
-          driverId,
+          driverId: String(driverId),
           distanceKm: item[1]
             ? (parseFloat(item[1]) / 1000).toFixed(1)
             : "unknown",
           latitude: item[2] ? parseFloat(item[2][1]) : 0,
           longitude: item[2] ? parseFloat(item[2][0]) : 0,
           name: driver.user?.name || "Unknown",
-          vehicleDetails: driver.vehicleDetails,
-          licenseNumber: driver.licenseNumber,
+          vehicleDetails: driver.vehicleDetails ?? undefined,
+          licenseNumber: driver.licenseNumber ?? undefined,
         }
       }),
     )

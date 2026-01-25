@@ -1,6 +1,6 @@
 import express from "express"
 import { CourierController } from "./courier.controller"
-import { authMiddleware } from "../../middlewares/auth"
+import authMiddleware from "../../middlewares/auth"
 import validateRequest from "../../middlewares/validateRequest"
 import { z } from "zod"
 

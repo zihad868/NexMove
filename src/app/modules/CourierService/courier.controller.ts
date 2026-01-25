@@ -3,7 +3,6 @@ import catchAsync from "../../../shared/catchAsync"
 import sendResponse from "../../../shared/sendResponse"
 import ApiError from "../../../errors/ApiErrors"
 import { CourierService } from "./courier.service"
-import { IUserRequest } from "../../../interfaces/index.d"
 
 export class CourierController {
   /**
@@ -11,7 +10,7 @@ export class CourierController {
    * Create a new delivery request
    */
   static createDelivery = catchAsync(
-    async (req: IUserRequest, res: Response) => {
+    async (req, res: Response) => {
       const { body } = req
       const userId = req.user?.userId
 
@@ -26,7 +25,6 @@ export class CourierController {
 
       sendResponse(res, {
         statusCode: 201,
-        success: true,
         message: "Delivery request created successfully",
         data: delivery,
       })
@@ -38,7 +36,7 @@ export class CourierController {
    * Get available deliveries for courier
    */
   static getAvailableDeliveries = catchAsync(
-    async (req: IUserRequest, res: Response) => {
+    async (req: Request, res: Response) => {
       const courierId = req.user?.userId
       const { page = 1, limit = 10 } = req.query
 
@@ -54,7 +52,6 @@ export class CourierController {
 
       sendResponse(res, {
         statusCode: 200,
-        success: true,
         message: "Available deliveries fetched successfully",
         data: result,
       })
@@ -65,7 +62,7 @@ export class CourierController {
    * POST /courier/make-offer
    * Make an offer on a delivery
    */
-  static makeOffer = catchAsync(async (req: IUserRequest, res: Response) => {
+  static makeOffer = catchAsync(async (req: Request, res: Response) => {
     const { deliveryId, offeredPrice, estimatedTimeMin, message } = req.body
     const courierId = req.user?.userId
 
@@ -83,7 +80,6 @@ export class CourierController {
 
     sendResponse(res, {
       statusCode: 201,
-      success: true,
       message: "Offer made successfully",
       data: offer,
     })
@@ -93,7 +89,7 @@ export class CourierController {
    * POST /courier/accept-offer
    * Accept a courier's offer
    */
-  static acceptOffer = catchAsync(async (req: IUserRequest, res: Response) => {
+  static acceptOffer = catchAsync(async (req: Request, res: Response) => {
     const { offerId } = req.body
     const userId = req.user?.userId
 
@@ -108,7 +104,6 @@ export class CourierController {
 
     sendResponse(res, {
       statusCode: 200,
-      success: true,
       message: "Offer accepted successfully",
       data: delivery,
     })
@@ -119,7 +114,7 @@ export class CourierController {
    * Get delivery details
    */
   static getDeliveryDetails = catchAsync(
-    async (req: IUserRequest, res: Response) => {
+    async (req: Request, res: Response) => {
       const { deliveryId } = req.params
       const userId = req.user?.userId
 
@@ -134,7 +129,6 @@ export class CourierController {
 
       sendResponse(res, {
         statusCode: 200,
-        success: true,
         message: "Delivery details fetched successfully",
         data: delivery,
       })
@@ -146,7 +140,7 @@ export class CourierController {
    * Confirm delivery with PIN
    */
   static confirmDelivery = catchAsync(
-    async (req: IUserRequest, res: Response) => {
+    async (req: Request, res: Response) => {
       const { deliveryId } = req.params
       const { pin } = req.body
       const courierId = req.user?.userId
@@ -163,7 +157,6 @@ export class CourierController {
 
       sendResponse(res, {
         statusCode: 200,
-        success: true,
         message: "Delivery confirmed successfully",
         data: delivery,
       })
@@ -174,7 +167,7 @@ export class CourierController {
    * POST /courier/:deliveryId/rate
    * Rate a completed delivery
    */
-  static rateDelivery = catchAsync(async (req: IUserRequest, res: Response) => {
+  static rateDelivery = catchAsync(async (req: Request, res: Response) => {
     const { deliveryId } = req.params
     const { rating, feedback } = req.body
     const userId = req.user?.userId
@@ -194,7 +187,6 @@ export class CourierController {
 
     sendResponse(res, {
       statusCode: 201,
-      success: true,
       message: "Delivery rated successfully",
       data: ratingResponse,
     })
@@ -205,7 +197,7 @@ export class CourierController {
    * Get real-time delivery tracking
    */
   static getDeliveryTracking = catchAsync(
-    async (req: IUserRequest, res: Response) => {
+    async (req: Request, res: Response) => {
       const { deliveryId } = req.params
       const userId = req.user?.userId
 
@@ -220,7 +212,6 @@ export class CourierController {
 
       sendResponse(res, {
         statusCode: 200,
-        success: true,
         message: "Delivery tracking fetched successfully",
         data: tracking,
       })
@@ -232,7 +223,7 @@ export class CourierController {
    * Cancel a delivery
    */
   static cancelDelivery = catchAsync(
-    async (req: IUserRequest, res: Response) => {
+    async (req: Request, res: Response) => {
       const { deliveryId } = req.params
       const { reason } = req.body
       const userId = req.user?.userId
@@ -249,7 +240,6 @@ export class CourierController {
 
       sendResponse(res, {
         statusCode: 200,
-        success: true,
         message: "Delivery cancelled successfully",
         data: delivery,
       })
@@ -261,7 +251,7 @@ export class CourierController {
    * Start delivery (courier begins route)
    */
   static startDelivery = catchAsync(
-    async (req: IUserRequest, res: Response) => {
+    async (req: Request, res: Response) => {
       const { deliveryId } = req.params
       const courierId = req.user?.userId
 
@@ -273,7 +263,6 @@ export class CourierController {
 
       sendResponse(res, {
         statusCode: 200,
-        success: true,
         message: "Delivery started successfully",
         data: delivery,
       })
@@ -285,7 +274,7 @@ export class CourierController {
    * Get user's delivery history
    */
   static getUserDeliveryHistory = catchAsync(
-    async (req: IUserRequest, res: Response) => {
+    async (req: Request, res: Response) => {
       const userId = req.user?.userId
       const { page = 1, limit = 10 } = req.query
 
@@ -301,7 +290,6 @@ export class CourierController {
 
       sendResponse(res, {
         statusCode: 200,
-        success: true,
         message: "User delivery history fetched successfully",
         data: result,
       })
@@ -313,7 +301,7 @@ export class CourierController {
    * Get courier's active deliveries
    */
   static getCourierActiveDeliveries = catchAsync(
-    async (req: IUserRequest, res: Response) => {
+    async (req: Request, res: Response) => {
       const courierId = req.user?.userId
 
       if (!courierId) {
@@ -325,7 +313,6 @@ export class CourierController {
 
       sendResponse(res, {
         statusCode: 200,
-        success: true,
         message: "Active deliveries fetched successfully",
         data: deliveries,
       })

@@ -6,7 +6,7 @@ import {
 } from "@prisma/client"
 import prisma from "../../../shared/prisma"
 import ApiError from "../../../errors/ApiErrors"
-import { pricingHelper } from "../../../helpers/pricingHelper"
+import { pricingHelper } from "../../utils/pricingHelper"
 import {
   ICreateDeliveryRequest,
   IMakeOfferRequest,
@@ -25,7 +25,7 @@ export class CourierService {
   ): Promise<CourierDelivery> {
     try {
       // Calculate base price
-      const basePriceGenerated = pricingHelper.calculateRidePrice(
+      const basePriceGenerated = await pricingHelper.calculateBasePrice(
         payload.pickupLat,
         payload.pickupLng,
         payload.destinationLat,
@@ -189,12 +189,15 @@ export class CourierService {
       })
 
       if (courier) {
-        await NotificationService.sendNotification({
-          receiverId: delivery.userId,
-          title: "New Delivery Offer",
-          body: `A courier has made an offer of ₦${payload.offeredPrice.toFixed(2)}`,
-          deliveryId: payload.deliveryId,
-        })
+        await NotificationService.sendSingleNotification(
+          courier.userId,
+          delivery.userId,
+          {
+            title: "New Delivery Offer",
+            body: `A courier has made an offer of ₦${payload.offeredPrice.toFixed(2)}`,
+            deliveryId: payload.deliveryId,
+          },
+        )
       }
 
       return offer
@@ -263,12 +266,15 @@ export class CourierService {
       })
 
       // Send notification to accepted courier
-      await NotificationService.sendNotification({
-        receiverId: offer.courierId,
-        title: "Offer Accepted",
-        body: `Your offer for delivery has been accepted!`,
-        deliveryId: offer.deliveryId,
-      })
+      await NotificationService.sendSingleNotification(
+        delivery.userId,
+        offer.courierId,
+        {
+          title: "Offer Accepted",
+          body: `Your offer for delivery has been accepted!`,
+          deliveryId: offer.deliveryId,
+        },
+      )
 
       return updatedDelivery
     } catch (error) {
@@ -372,12 +378,15 @@ export class CourierService {
       })
 
       // Send notification to user
-      await NotificationService.sendNotification({
-        receiverId: delivery.userId,
-        title: "Delivery Completed",
-        body: `Your delivery has been completed successfully!`,
-        deliveryId: delivery.id,
-      })
+      await NotificationService.sendSingleNotification(
+        delivery.courierId!,
+        delivery.userId,
+        {
+          title: "Delivery Completed",
+          body: `Your delivery has been completed successfully!`,
+          deliveryId: delivery.id,
+        },
+      )
 
       return completedDelivery
     } catch (error) {
@@ -438,12 +447,14 @@ export class CourierService {
       })
 
       // Send notification to courier
-      await NotificationService.sendNotification({
-        receiverId: delivery.courierId!,
-        title: "Delivery Rated",
-        body: `You received a ${payload.rating}-star rating for a delivery`,
-        deliveryId: delivery.id,
-      })
+      await NotificationService.sendSingleNotification(
+        delivery.userId,
+        delivery.courierId!,
+        {
+          title: "Delivery Rated",
+          body: `You received a ${payload.rating}-star rating for a delivery`,
+        },
+      )
 
       return rating
     } catch (error) {
@@ -553,12 +564,15 @@ export class CourierService {
 
       // Notify courier if assigned
       if (delivery.courierId) {
-        await NotificationService.sendNotification({
-          receiverId: delivery.courierId,
-          title: "Delivery Cancelled",
-          body: `The user has cancelled the delivery. Reason: ${reason}`,
-          deliveryId: deliveryId,
-        })
+        await NotificationService.sendSingleNotification(
+          delivery.userId,
+          delivery.courierId,
+          {
+            title: "Delivery Cancelled",
+            body: `The user has cancelled the delivery. Reason: ${reason}`,
+            deliveryId: deliveryId,
+          },
+        )
       }
 
       return cancelledDelivery
@@ -604,12 +618,15 @@ export class CourierService {
       })
 
       // Send notification to user
-      await NotificationService.sendNotification({
-        receiverId: delivery.userId,
-        title: "Delivery Started",
-        body: "Your delivery is on its way!",
-        deliveryId: deliveryId,
-      })
+      await NotificationService.sendSingleNotification(
+        delivery.courierId!,
+        delivery.userId,
+        {
+          title: "Delivery Started",
+          body: "Your delivery is on its way!",
+          deliveryId: deliveryId,
+        },
+      )
 
       return startedDelivery
     } catch (error) {
