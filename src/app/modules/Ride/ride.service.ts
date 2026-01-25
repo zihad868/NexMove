@@ -16,15 +16,36 @@ import {
 import { locationTrackingService } from "../Location/location-tracking.service"
 import { pricingHelper } from "../../utils/pricingHelper"
 import { NotificationService } from "../Notification/notification.service"
-import rideTimeoutQueue from "../../../queues/rideQueue"
+import rideTimeoutQueue, { rideScheduleQueue } from "../../../queues/rideQueue"
 
 /**
  * User creates a ride request
  * Automatically finds nearby drivers within radius
  */
 const createRide = async (payload: ICreateRideRequest) => {
-  const { userId, pickup, destination, stops, offeredPrice, paymentMethod } =
-    payload
+  const {
+    userId,
+    pickup,
+    destination,
+    stops,
+    offeredPrice,
+    paymentMethod,
+    scheduledFor,
+  } = payload
+
+  // Validate scheduled time if provided
+  let scheduledDate: Date | undefined
+  if (scheduledFor) {
+    const parsed = new Date(scheduledFor)
+    if (Number.isNaN(parsed.getTime())) {
+      throw new ApiError(400, "Invalid scheduledFor datetime")
+    }
+    const now = Date.now()
+    if (parsed.getTime() - now < 2 * 60 * 1000) {
+      throw new ApiError(400, "Scheduled ride must be at least 2 minutes away")
+    }
+    scheduledDate = parsed
+  }
 
   // Validate user exists
   const user = await prisma.user.findUnique({ where: { id: userId } })
@@ -72,7 +93,8 @@ const createRide = async (payload: ICreateRideRequest) => {
       basePriceGenerated,
       offeredPrice: finalOfferedPrice,
       paymentMethod: finalPaymentMethod,
-      status: RideStatus.PENDING,
+      status: scheduledDate ? RideStatus.SCHEDULED : RideStatus.PENDING,
+      scheduledFor: scheduledDate,
       stops: stops
         ? {
             create: stops.map((stop, index) => ({
@@ -101,7 +123,28 @@ const createRide = async (payload: ICreateRideRequest) => {
     },
   })
 
-  // Find nearby drivers (within 7km)
+  // If scheduled, enqueue activation job and return early
+  if (scheduledDate) {
+    const delayMs = Math.max(0, scheduledDate.getTime() - Date.now())
+
+    await rideScheduleQueue.add(
+      `ride-schedule-${ride.id}`,
+      { rideId: ride.id },
+      {
+        delay: delayMs,
+        jobId: `ride-schedule-${ride.id}`,
+      },
+    )
+
+    return {
+      ride,
+      scheduled: true,
+      notifiedDrivers: 0,
+      driverIds: [],
+    }
+  }
+
+  // Immediate ride: find nearby drivers (within 7km)
   const nearbyDrivers = await redis.georadius(
     "drivers:live",
     pickup.lng,

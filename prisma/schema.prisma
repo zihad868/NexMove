@@ -90,6 +90,7 @@ model Ride {
   completedAt        DateTime?    // When ride was completed
   cancelledAt        DateTime?    // When ride was cancelled
   cancelReason       String?      // Reason for cancellation
+  scheduledFor       DateTime?    // Optional scheduled start time
   autoAcceptEnabled Boolean    @default(false)
   autoAcceptPrice   Float?
   
@@ -150,6 +151,7 @@ enum RideStatus {
   IN_PROGRESS
   COMPLETED
   CANCELLED
+  SCHEDULED
 }
 
 enum StopStatus {

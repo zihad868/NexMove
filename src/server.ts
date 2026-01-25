@@ -5,6 +5,7 @@ import config from "./config"
 import prisma from "./shared/prisma"
 import app from "./app"
 import rideTimeoutWorker from "./workers/rideTimeoutWorker"
+import scheduledRideWorker from "./workers/scheduledRideWorker"
 
 let server: Server
 

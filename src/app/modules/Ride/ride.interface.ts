@@ -19,6 +19,7 @@ export interface ICreateRideRequest {
   }>
   offeredPrice?: number // Optional - user can adjust base price
   paymentMethod?: PaymentMethod // Defaults to CASH if not provided
+  scheduledFor?: string | Date // Optional ISO datetime to schedule ride start
 }
 
 export interface ICounterOfferRequest {
