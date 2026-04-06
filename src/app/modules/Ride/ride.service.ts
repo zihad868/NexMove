@@ -606,7 +606,6 @@ const acceptRideDirectly = async (payload: IAcceptRideRequest) => {
       title: "Driver Accepted Your Ride",
       body: `${driver.user.name} is ready to take your ride at ₦${offer.offeredPrice}`,
       rideId,
-      offerId: offer.id,
     },
   )
 

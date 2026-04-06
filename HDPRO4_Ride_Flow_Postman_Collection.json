@@ -1,0 +1,634 @@
+{
+  "info": {
+    "name": "HDPRO4 - Complete Ride Flow (Updated)",
+    "description": "Complete ride flow with multiple driver acceptance, user counter-offers, and driver selection features",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Authentication",
+      "item": [
+        {
+          "name": "User Signup",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/v1/auth/signup",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "v1", "auth", "signup"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"John Doe\",\n  \"email\": \"john@example.com\",\n  \"phoneNumber\": \"+234801234567\",\n  \"password\": \"Password123!\",\n  \"role\": \"USER\"\n}"
+            }
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"John Doe\",\n  \"email\": \"john@example.com\",\n  \"phoneNumber\": \"+234801234567\",\n  \"password\": \"Password123!\",\n  \"role\": \"USER\"\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/api/v1/auth/signup"
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [],
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"User registered successfully. Please verify your email.\",\n  \"data\": {\n    \"user\": {\n      \"id\": \"user_123abc\",\n      \"name\": \"John Doe\",\n      \"email\": \"john@example.com\",\n      \"phoneNumber\": \"+234801234567\",\n      \"role\": \"USER\",\n      \"isVerified\": false\n    },\n    \"accessToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\",\n    \"refreshToken\": \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "User Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/v1/auth/login",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "v1", "auth", "login"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"john@example.com\",\n  \"password\": \"Password123!\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Ride Management (User)",
+      "item": [
+        {
+          "name": "Create Ride Request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "// Save rideId to environment",
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.success && jsonData.data.ride) {",
+                  "    pm.environment.set('RIDE_ID', jsonData.data.ride.id);",
+                  "    console.log('Ride ID saved:', jsonData.data.ride.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{USER_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/v1/rides",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "v1", "rides"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup\": {\n    \"lat\": 6.5244,\n    \"lng\": 3.3792,\n    \"address\": \"Ikeja, Lagos\"\n  },\n  \"destination\": {\n    \"lat\": 6.4281,\n    \"lng\": 3.4219,\n    \"address\": \"Victoria Island, Lagos\"\n  },\n  \"stops\": [\n    {\n      \"lat\": 6.4698,\n      \"lng\": 3.5852,\n      \"address\": \"Lekki Phase 1\"\n    }\n  ],\n  \"offeredPrice\": 2500,\n  \"paymentMethod\": \"CASH\"\n}"
+            },
+            "description": "**WHAT HAPPENS:**\n- Base price auto-calculated (₦2,300)\n- User offers ₦2,500\n- ALL drivers within 7km get notified via socket\n- Creates ride with status PENDING\n\n**WEBSOCKET EVENT (sent to all nearby drivers):**\n```javascript\nsocket.on('notification', {\n  title: 'New Ride Available',\n  body: 'A ride request is available near you. Offered price: 2500',\n  rideId: 'ride_789xyz',\n  pickupLat: 6.5244,\n  pickupLng: 3.3792,\n  pickupAddress: 'Ikeja, Lagos',\n  destinationLat: 6.4281,\n  destinationLng: 3.4219,\n  destinationAddress: 'Victoria Island, Lagos',\n  offeredPrice: 2500,\n  basePriceGenerated: 2300,\n  paymentMethod: 'CASH',\n  userName: 'John Doe'\n});\n```"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickup\": {\n    \"lat\": 6.5244,\n    \"lng\": 3.3792,\n    \"address\": \"Ikeja, Lagos\"\n  },\n  \"destination\": {\n    \"lat\": 6.4281,\n    \"lng\": 3.4219,\n    \"address\": \"Victoria Island, Lagos\"\n  },\n  \"stops\": [\n    {\n      \"lat\": 6.4698,\n      \"lng\": 3.5852,\n      \"address\": \"Lekki Phase 1\"\n    }\n  ],\n  \"offeredPrice\": 2500,\n  \"paymentMethod\": \"CASH\"\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/api/v1/rides"
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"Ride request created successfully\",\n  \"data\": {\n    \"ride\": {\n      \"id\": \"ride_789xyz\",\n      \"userId\": \"user_123abc\",\n      \"driverId\": null,\n      \"pickupLat\": 6.5244,\n      \"pickupLng\": 3.3792,\n      \"pickupAddress\": \"Ikeja, Lagos\",\n      \"destinationLat\": 6.4281,\n      \"destinationLng\": 3.4219,\n      \"destinationAddress\": \"Victoria Island, Lagos\",\n      \"basePriceGenerated\": 2300,\n      \"offeredPrice\": 2500,\n      \"finalPrice\": null,\n      \"paymentMethod\": \"CASH\",\n      \"status\": \"PENDING\",\n      \"autoAcceptEnabled\": false,\n      \"autoAcceptPrice\": null,\n      \"createdAt\": \"2026-04-06T10:00:00.000Z\",\n      \"user\": {\n        \"id\": \"user_123abc\",\n        \"name\": \"John Doe\",\n        \"phoneNumber\": \"+234801234567\"\n      },\n      \"stops\": [\n        {\n          \"id\": \"stop_001\",\n          \"rideId\": \"ride_789xyz\",\n          \"sequence\": 1,\n          \"lat\": 6.4698,\n          \"lng\": 3.5852,\n          \"address\": \"Lekki Phase 1\",\n          \"status\": \"PENDING\"\n        }\n      ]\n    },\n    \"notifiedDrivers\": 5,\n    \"driverIds\": [\"driver_001\", \"driver_002\", \"driver_003\", \"driver_004\", \"driver_005\"]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Ride Details (View All Offers)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{USER_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "v1", "rides", "{{RIDE_ID}}"]
+            },
+            "description": "User can see ALL offers from different drivers with their prices.\n\n**Example: User will see:**\n- Driver 1: ₦2,500 (user's original price)\n- Driver 2: ₦2,700 (higher)\n- Driver 3: ₦2,400 (lower - best deal!)"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Ride details fetched successfully\",\n  \"data\": {\n    \"id\": \"ride_789xyz\",\n    \"userId\": \"user_123abc\",\n    \"driverId\": null,\n    \"pickupLat\": 6.5244,\n    \"pickupLng\": 3.3792,\n    \"pickupAddress\": \"Ikeja, Lagos\",\n    \"destinationLat\": 6.4281,\n    \"destinationLng\": 3.4219,\n    \"destinationAddress\": \"Victoria Island, Lagos\",\n    \"basePriceGenerated\": 2300,\n    \"offeredPrice\": 2500,\n    \"finalPrice\": null,\n    \"paymentMethod\": \"CASH\",\n    \"status\": \"NEGOTIATING\",\n    \"createdAt\": \"2026-04-06T10:00:00.000Z\",\n    \"user\": {\n      \"id\": \"user_123abc\",\n      \"name\": \"John Doe\",\n      \"phoneNumber\": \"+234801234567\"\n    },\n    \"offers\": [\n      {\n        \"id\": \"offer_003\",\n        \"rideId\": \"ride_789xyz\",\n        \"driverId\": \"driver_003\",\n        \"offeredPrice\": 2400,\n        \"message\": \"I can do it for ₦2,400\",\n        \"status\": \"PENDING\",\n        \"createdAt\": \"2026-04-06T10:04:00.000Z\",\n        \"driver\": {\n          \"id\": \"driver_003\",\n          \"user\": {\n            \"id\": \"driver_user_xyz123\",\n            \"name\": \"Tunde Adeyemi\",\n            \"phoneNumber\": \"+234808765432\"\n          }\n        }\n      },\n      {\n        \"id\": \"offer_002\",\n        \"rideId\": \"ride_789xyz\",\n        \"driverId\": \"driver_002\",\n        \"offeredPrice\": 2700,\n        \"message\": \"Can do it for ₦2,700 due to traffic\",\n        \"status\": \"PENDING\",\n        \"createdAt\": \"2026-04-06T10:03:00.000Z\",\n        \"driver\": {\n          \"id\": \"driver_002\",\n          \"user\": {\n            \"id\": \"driver_user_789ghi\",\n            \"name\": \"Chioma Okafor\",\n            \"phoneNumber\": \"+234809876543\"\n          }\n        }\n      },\n      {\n        \"id\": \"offer_001\",\n        \"rideId\": \"ride_789xyz\",\n        \"driverId\": \"driver_001\",\n        \"offeredPrice\": 2500,\n        \"message\": \"I accept your offered price\",\n        \"status\": \"PENDING\",\n        \"createdAt\": \"2026-04-06T10:02:00.000Z\",\n        \"driver\": {\n          \"id\": \"driver_001\",\n          \"user\": {\n            \"id\": \"driver_user_456def\",\n            \"name\": \"Ahmed Hassan\",\n            \"phoneNumber\": \"+234807654321\"\n          }\n        }\n      }\n    ],\n    \"stops\": [...]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "User Makes Counter-Offer (NEW)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{USER_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}/user-counter-offer",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "v1", "rides", "{{RIDE_ID}}", "user-counter-offer"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverIds\": [\"driver_001\", \"driver_002\"],\n  \"offeredPrice\": 2600,\n  \"message\": \"Can you do it for ₦2,600? Fair price for both of us.\"\n}"
+            },
+            "description": "**NEW FEATURE!** User can make counter-offer to specific drivers.\n\n**Use Cases:**\n- User thinks ₦2,400 is too low\n- User thinks ₦2,700 is too high\n- User offers ₦2,600 to Driver 1 and Driver 2\n- User can INCREASE or DECREASE price\n\n**WEBSOCKET EVENT (sent to selected drivers):**\n```javascript\nsocket.on('notification', {\n  title: 'New Counter-Offer',\n  body: 'User adjusted price to ₦2600. Can you do it for ₦2,600? Fair price for both of us.',\n  rideId: 'ride_789xyz',\n  offeredPrice: 2600,\n  message: 'Can you do it for ₦2,600? Fair price for both of us.'\n});\n```"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"driverIds\": [\"driver_001\", \"driver_002\"],\n  \"offeredPrice\": 2600,\n  \"message\": \"Can you do it for ₦2,600? Fair price for both of us.\"\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}/user-counter-offer"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Counter-offer sent to drivers successfully\",\n  \"data\": {\n    \"rideId\": \"ride_789xyz\",\n    \"offeredPrice\": 2600,\n    \"notifiedDrivers\": 2,\n    \"drivers\": [\n      {\n        \"id\": \"driver_001\",\n        \"name\": \"Ahmed Hassan\",\n        \"phoneNumber\": \"+234807654321\"\n      },\n      {\n        \"id\": \"driver_002\",\n        \"name\": \"Chioma Okafor\",\n        \"phoneNumber\": \"+234809876543\"\n      }\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "User Selects Driver (NEW)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{USER_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}/select-driver",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "v1", "rides", "{{RIDE_ID}}", "select-driver"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"driverId\": \"driver_003\"\n}"
+            },
+            "description": "**NEW FEATURE!** User selects final driver from all offers.\n\n**What Happens:**\n- Selected driver's offer → ACCEPTED\n- All other offers → REJECTED\n- Ride status → ACCEPTED\n- finalPrice set to selected driver's price\n- Driver status → IN_RIDE\n- Timeout job removed\n\n**WEBSOCKET EVENT (sent to SELECTED driver):**\n```javascript\nsocket.on('notification', {\n  title: 'You Got the Ride!',\n  body: 'John Doe selected you for the ride at ₦2400',\n  rideId: 'ride_789xyz'\n});\n```\n\n**WEBSOCKET EVENT (sent to REJECTED drivers):**\n```javascript\nsocket.on('notification', {\n  title: 'Offer Not Selected',\n  body: 'User selected another driver for this ride',\n  rideId: 'ride_789xyz'\n});\n```"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"driverId\": \"driver_003\"\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}/select-driver"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Driver selected successfully\",\n  \"data\": {\n    \"id\": \"ride_789xyz\",\n    \"userId\": \"user_123abc\",\n    \"driverId\": \"driver_003\",\n    \"pickupLat\": 6.5244,\n    \"pickupLng\": 3.3792,\n    \"pickupAddress\": \"Ikeja, Lagos\",\n    \"destinationLat\": 6.4281,\n    \"destinationLng\": 3.4219,\n    \"destinationAddress\": \"Victoria Island, Lagos\",\n    \"basePriceGenerated\": 2300,\n    \"offeredPrice\": 2500,\n    \"finalPrice\": 2400,\n    \"paymentMethod\": \"CASH\",\n    \"status\": \"ACCEPTED\",\n    \"createdAt\": \"2026-04-06T10:00:00.000Z\",\n    \"updatedAt\": \"2026-04-06T10:05:00.000Z\",\n    \"user\": {\n      \"id\": \"user_123abc\",\n      \"name\": \"John Doe\",\n      \"phoneNumber\": \"+234801234567\"\n    },\n    \"driver\": {\n      \"id\": \"driver_003\",\n      \"user\": {\n        \"id\": \"driver_user_xyz123\",\n        \"name\": \"Tunde Adeyemi\",\n        \"phoneNumber\": \"+234808765432\"\n      }\n    },\n    \"offers\": [\n      {\n        \"id\": \"offer_003\",\n        \"status\": \"ACCEPTED\",\n        \"driverId\": \"driver_003\",\n        \"offeredPrice\": 2400\n      },\n      {\n        \"id\": \"offer_002\",\n        \"status\": \"REJECTED\",\n        \"driverId\": \"driver_002\",\n        \"offeredPrice\": 2700\n      },\n      {\n        \"id\": \"offer_001\",\n        \"status\": \"REJECTED\",\n        \"driverId\": \"driver_001\",\n        \"offeredPrice\": 2500\n      }\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get User Ride History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{USER_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/v1/rides/user?status=COMPLETED&page=1&limit=10",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "v1", "rides", "user"],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "COMPLETED"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Rate Driver After Ride",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{USER_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}/rate",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "v1", "rides", "{{RIDE_ID}}", "rate"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Excellent driver! Best price and smooth ride.\",\n  \"tags\": [\"Friendly Driver\", \"Smooth Ride\", \"On Time\", \"Clean Car\"]\n}"
+            },
+            "description": "**WEBSOCKET EVENT (sent to driver):**\n```javascript\nsocket.on('notification', {\n  title: 'New Rating Received',\n  body: 'You received a 5-star rating for a ride',\n  rideId: 'ride_789xyz'\n});\n```"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Excellent driver! Best price and smooth ride.\",\n  \"tags\": [\"Friendly Driver\", \"Smooth Ride\", \"On Time\", \"Clean Car\"]\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}/rate"
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"Driver rated successfully\",\n  \"data\": {\n    \"id\": \"rating_001\",\n    \"rideId\": \"ride_789xyz\",\n    \"userId\": \"user_123abc\",\n    \"driverId\": \"driver_003\",\n    \"rating\": 5,\n    \"comment\": \"Excellent driver! Best price and smooth ride.\",\n    \"tags\": [\"Friendly Driver\", \"Smooth Ride\", \"On Time\", \"Clean Car\"],\n    \"createdAt\": \"2026-04-06T10:45:00.000Z\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Cancel Ride",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{USER_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}/cancel",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "v1", "rides", "{{RIDE_ID}}", "cancel"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Ride Management (Driver)",
+      "item": [
+        {
+          "name": "Get Available Rides (Nearby)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{DRIVER_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/v1/rides/available",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "v1", "rides", "available"]
+            },
+            "description": "Shows all available rides within 10km of driver's current location.\n\n**Prerequisites:**\n- Driver must be online (sent location via WebSocket)\n- Driver location stored in Redis\n\n**WEBSOCKET (Driver goes online first):**\n```javascript\nsocket.emit('driver-go-online', {\n  userId: 'driver_user_456def',\n  lat: 6.5244,\n  lng: 3.3792\n});\n```"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{BASE_URL}}/api/v1/rides/available"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Available rides fetched successfully\",\n  \"data\": [\n    {\n      \"id\": \"ride_789xyz\",\n      \"userId\": \"user_123abc\",\n      \"driverId\": null,\n      \"pickupLat\": 6.5244,\n      \"pickupLng\": 3.3792,\n      \"pickupAddress\": \"Ikeja, Lagos\",\n      \"destinationLat\": 6.4281,\n      \"destinationLng\": 3.4219,\n      \"destinationAddress\": \"Victoria Island, Lagos\",\n      \"basePriceGenerated\": 2300,\n      \"offeredPrice\": 2500,\n      \"finalPrice\": null,\n      \"paymentMethod\": \"CASH\",\n      \"status\": \"PENDING\",\n      \"createdAt\": \"2026-04-06T10:00:00.000Z\",\n      \"user\": {\n        \"id\": \"user_123abc\",\n        \"name\": \"John Doe\",\n        \"phoneNumber\": \"+234801234567\"\n      },\n      \"stops\": [\n        {\n          \"id\": \"stop_001\",\n          \"sequence\": 1,\n          \"lat\": 6.4698,\n          \"lng\": 3.5852,\n          \"address\": \"Lekki Phase 1\",\n          \"status\": \"PENDING\"\n        }\n      ],\n      \"distance\": \"3.45\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Accept Ride at User's Price (UPDATED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{DRIVER_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}/accept",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "v1", "rides", "{{RIDE_ID}}", "accept"]
+            },
+            "description": "**UPDATED BEHAVIOR!** \n\nBefore: First driver to accept got the ride immediately.\nNow: Creates an offer, user sees all offers and chooses.\n\n**What Happens:**\n- Creates offer at user's price\n- Does NOT assign ride yet\n- User will see this offer\n- Multiple drivers can accept\n- User chooses final driver\n\n**WEBSOCKET EVENT (sent to user):**\n```javascript\nsocket.on('notification', {\n  title: 'Driver Accepted Your Ride',\n  body: 'Ahmed Hassan is ready to take your ride at ₦2500',\n  rideId: 'ride_789xyz',\n  offerId: 'offer_001'\n});\n```"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": {
+                  "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}/accept"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Ride accepted successfully\",\n  \"data\": {\n    \"id\": \"offer_001\",\n    \"rideId\": \"ride_789xyz\",\n    \"driverId\": \"driver_001\",\n    \"offeredPrice\": 2500,\n    \"message\": \"I accept your offered price\",\n    \"status\": \"PENDING\",\n    \"createdAt\": \"2026-04-06T10:02:00.000Z\",\n    \"driver\": {\n      \"id\": \"driver_001\",\n      \"user\": {\n        \"id\": \"driver_user_456def\",\n        \"name\": \"Ahmed Hassan\",\n        \"phoneNumber\": \"+234807654321\"\n      }\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Make Counter-Offer (Different Price)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{DRIVER_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}/counter-offer",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "v1", "rides", "{{RIDE_ID}}", "counter-offer"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"offeredPrice\": 2700,\n  \"message\": \"Can do it for ₦2,700 due to traffic\"\n}"
+            },
+            "description": "Driver proposes different price (can be higher or lower).\n\n**WEBSOCKET EVENT (sent to user):**\n```javascript\nsocket.on('notification', {\n  title: 'New Offer Received',\n  body: 'Ahmed Hassan offered ₦2700 for your ride',\n  rideId: 'ride_789xyz'\n});\n```"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"offeredPrice\": 2700,\n  \"message\": \"Can do it for ₦2,700 due to traffic\"\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}/counter-offer"
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 201,\n  \"message\": \"Counter-offer submitted successfully\",\n  \"data\": {\n    \"id\": \"offer_002\",\n    \"rideId\": \"ride_789xyz\",\n    \"driverId\": \"driver_002\",\n    \"offeredPrice\": 2700,\n    \"message\": \"Can do it for ₦2,700 due to traffic\",\n    \"status\": \"PENDING\",\n    \"createdAt\": \"2026-04-06T10:03:00.000Z\",\n    \"driver\": {\n      \"id\": \"driver_002\",\n      \"user\": {\n        \"id\": \"driver_user_789ghi\",\n        \"name\": \"Chioma Okafor\",\n        \"phoneNumber\": \"+234809876543\"\n      }\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get Driver Ride History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{DRIVER_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/v1/rides/driver",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "v1", "rides", "driver"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Start Ride (Picked Up User)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{DRIVER_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}/start",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "v1", "rides", "{{RIDE_ID}}", "start"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}"
+            },
+            "description": "**WEBSOCKET EVENT (sent to user):**\n```javascript\nsocket.on('notification', {\n  title: 'Ride Started',\n  body: 'Tunde Adeyemi has started your ride. ETA: 15 minutes',\n  rideId: 'ride_789xyz'\n});\n```"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"IN_PROGRESS\"\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}/start"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Ride status updated successfully\",\n  \"data\": {\n    \"id\": \"ride_789xyz\",\n    \"userId\": \"user_123abc\",\n    \"driverId\": \"driver_003\",\n    \"finalPrice\": 2400,\n    \"paymentMethod\": \"CASH\",\n    \"status\": \"IN_PROGRESS\",\n    \"startedAt\": \"2026-04-06T10:15:00.000Z\",\n    \"driver\": {\n      \"user\": {\n        \"name\": \"Tunde Adeyemi\"\n      }\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Complete Ride",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{DRIVER_TOKEN}}"
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}/complete",
+              "host": ["{{BASE_URL}}"],
+              "path": ["api", "v1", "rides", "{{RIDE_ID}}", "complete"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\"\n}"
+            },
+            "description": "**WEBSOCKET EVENT (sent to both user & driver):**\n```javascript\nsocket.on('notification', {\n  title: 'Ride Completed',\n  body: 'Ride completed. Total amount: ₦2400',\n  rideId: 'ride_789xyz',\n  finalPrice: 2400,\n  duration: 25\n});\n```"
+          },
+          "response": [
+            {
+              "name": "Success Response",
+              "originalRequest": {
+                "method": "PATCH",
+                "header": [],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"COMPLETED\"\n}"
+                },
+                "url": {
+                  "raw": "{{BASE_URL}}/api/v1/rides/{{RIDE_ID}}/complete"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "body": "{\n  \"success\": true,\n  \"statusCode\": 200,\n  \"message\": \"Ride status updated successfully\",\n  \"data\": {\n    \"id\": \"ride_789xyz\",\n    \"status\": \"COMPLETED\",\n    \"startedAt\": \"2026-04-06T10:15:00.000Z\",\n    \"completedAt\": \"2026-04-06T10:40:00.000Z\",\n    \"finalPrice\": 2400\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. WebSocket Events Documentation",
+      "item": [
+        {
+          "name": "WebSocket Connection Guide",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/socket.io/",
+              "host": ["{{BASE_URL}}"],
+              "path": ["socket.io", ""]
+            },
+            "description": "# WebSocket Events Guide\n\n## Client Connection\n\n```javascript\nconst io = require('socket.io-client');\nconst socket = io('http://localhost:5000');\n\n// User connects\nsocket.emit('identify', {\n  userId: 'user_123abc',\n  role: 'user'\n});\n\n// Driver connects\nsocket.emit('identify', {\n  userId: 'driver_user_456def',\n  role: 'driver'\n});\n```\n\n## Driver Events\n\n### Go Online\n```javascript\nsocket.emit('driver-go-online', {\n  userId: 'driver_user_456def',\n  lat: 6.5244,\n  lng: 3.3792\n});\n```\n\n### Go Offline\n```javascript\nsocket.emit('driver-go-offline', {\n  userId: 'driver_user_456def'\n});\n```\n\n### Update Location (Every ~5 seconds)\n```javascript\nsocket.emit('driver-location', {\n  userId: 'driver_user_456def',\n  lat: 6.5200,\n  lng: 3.3800,\n  heading: 45\n});\n```\n\n## User Events\n\n### Watch Ride (Track Driver)\n```javascript\nsocket.emit('watch-ride', {\n  rideId: 'ride_789xyz'\n});\n\n// Receive driver location updates\nsocket.on('driver-location-update', (data) => {\n  console.log('Driver location:', data);\n  // {\n  //   rideId: 'ride_789xyz',\n  //   driverId: 'driver_003',\n  //   lat: 6.5200,\n  //   lng: 3.3800,\n  //   heading: 45,\n  //   timestamp: '2026-04-06T10:06:00.000Z'\n  // }\n});\n```\n\n### Stop Watching Ride\n```javascript\nsocket.emit('unwatch-ride', {\n  rideId: 'ride_789xyz'\n});\n```\n\n## Chat Events\n\n### Join Chat Room\n```javascript\nsocket.emit('join-chat', {\n  contextId: 'ride_789xyz',\n  contextType: 'ride'\n});\n```\n\n### Send Message\n```javascript\nsocket.emit('send-message', {\n  receiverId: 'driver_user_456def',\n  content: 'I am at the pickup location',\n  rideId: 'ride_789xyz'\n});\n```\n\n### Receive Message\n```javascript\nsocket.on('new-message', (data) => {\n  console.log('New message:', data);\n  // {\n  //   id: 'msg_001',\n  //   senderId: 'driver_user_456def',\n  //   receiverId: 'user_123abc',\n  //   content: 'I am 2 minutes away',\n  //   rideId: 'ride_789xyz',\n  //   createdAt: '2026-04-06T10:12:00.000Z',\n  //   read: false\n  // }\n});\n```\n\n### Mark Messages as Read\n```javascript\nsocket.emit('mark-read', {\n  messageIds: ['msg_001', 'msg_002']\n});\n```\n\n## Notification Events\n\n### Listen for All Notifications\n```javascript\nsocket.on('notification', (data) => {\n  console.log('Notification:', data);\n  // Different notification types:\n  // - New ride available (drivers)\n  // - Driver accepted ride (user)\n  // - Counter-offer received (user/driver)\n  // - Ride started (user)\n  // - Ride completed (user & driver)\n  // - Rating received (driver)\n  // - Driver selected (driver)\n  // - Offer rejected (driver)\n});\n```"
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "BASE_URL",
+      "value": "http://localhost:5000",
+      "type": "string"
+    },
+    {
+      "key": "USER_TOKEN",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "DRIVER_TOKEN",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "RIDE_ID",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}
