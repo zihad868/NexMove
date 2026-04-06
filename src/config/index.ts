@@ -18,8 +18,13 @@ export default {
   },
   reset_pass_link: process.env.RESET_PASS_LINK,
   email: process.env.EMAIL,
-  brevo_email: process.env.EMAIL,
-  brevo_pass: process.env.BREVO_PASS,
+
+  brevo: {
+    smtp_host: process.env.BREVO_SMTP_HOST,
+    smtp_port: Number(process.env.BREVO_SMTP_PORT) || 587,
+    smtp_login: process.env.BREVO_SMTP_LOGIN,
+    smtp_key: process.env.BREVO_SMTP_KEY,
+  },
 
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
 

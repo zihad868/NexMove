@@ -4,6 +4,8 @@ import { initializeSocketIO } from "./app/helpers/socketHelper"
 import redis from "./redis"
 import { locationTrackingService } from "./app/modules/Location/location-tracking.service"
 import { NotificationService } from "./app/modules/Notification/notification.service"
+import prisma from "./shared/prisma"
+import { ChatService } from "./app/modules/Chat/chat.service"
 
 class RideSocket {
   private io: SocketIOServer
@@ -50,17 +52,34 @@ class RideSocket {
       socket.on(
         "identify",
         (data: { userId: string; role: "user" | "driver" }) => {
-          data = JSON.parse(data as any) // Ensure data is parsed
-          console.log(data)
-          socket.data.userId = data.userId
-          socket.data.role = data.role
-          console.log(`User ${data.userId} (${data.role}) identified`)
+          try {
+            const parsed = parsePayload<{
+              userId: string
+              role: "user" | "driver"
+            }>(data)
 
-          // Join user-specific room for notifications
-          socket.join(`user:${data.userId}`)
+            if (!parsed?.userId || !parsed?.role) {
+              socket.emit("error", {
+                message: "identify requires userId and role (user|driver)",
+              })
+              return
+            }
 
-          // Join role-specific room
-          socket.join(`${data.role}s`)
+            socket.data.userId = parsed.userId
+            socket.data.role = parsed.role
+            console.log(`User ${parsed.userId} (${parsed.role}) identified`)
+
+            // Join user-specific room for notifications
+            socket.join(`user:${parsed.userId}`)
+
+            // Join role-specific room
+            socket.join(`${parsed.role}s`)
+          } catch (error) {
+            console.error("Error identifying socket user:", error)
+            socket.emit("error", {
+              message: "Invalid identify payload",
+            })
+          }
         },
       )
 
@@ -70,16 +89,16 @@ class RideSocket {
        */
       socket.on(
         "driver-go-online",
-        async (data: { driverId: string; lat: number; lng: number }) => {
+        async (data: { userId: string; lat: number; lng: number }) => {
           try {
             const parsed = typeof data === "string" ? JSON.parse(data) : data
-            const { driverId, lat, lng } = parsed
+            const { userId, lat, lng } = parsed
 
             const numLat = Number(lat)
             const numLng = Number(lng)
 
             if (
-              !driverId ||
+              !userId ||
               Number.isNaN(numLat) ||
               Number.isNaN(numLng) ||
               numLat < -90 ||
@@ -89,31 +108,43 @@ class RideSocket {
             ) {
               socket.emit("error", {
                 message:
-                  "driver-go-online requires driverId and valid lat/lng coordinates",
+                  "driver-go-online requires userId and valid lat/lng coordinates",
+              })
+              return
+            }
+
+            const driver = await prisma.driver.findUnique({
+              where: { userId },
+              select: { id: true },
+            })
+
+            if (!driver) {
+              socket.emit("error", {
+                message: "Driver profile not found for this user",
               })
               return
             }
 
             // Set driver location and status to ONLINE_AVAILABLE
             await locationTrackingService.updateDriverLocation(
-              driverId,
+              driver.id,
               numLat,
               numLng,
             )
             await locationTrackingService.setDriverStatus(
-              driverId,
+              driver.id,
               "ONLINE_AVAILABLE",
             )
 
             // Confirm to driver
             socket.emit("driver-online-success", {
-              driverId,
+              userId,
               status: "ONLINE_AVAILABLE",
               location: { lat: numLat, lng: numLng },
               timestamp: new Date().toISOString(),
             })
 
-            console.log(`Driver ${driverId} is now ONLINE`)
+            console.log(`Driver ${userId} is now ONLINE`)
           } catch (error) {
             console.error("Error setting driver online:", error)
             socket.emit("error", {
@@ -126,21 +157,33 @@ class RideSocket {
       /**
        * Driver goes offline
        */
-      socket.on("driver-go-offline", async (data: { driverId: string }) => {
+      socket.on("driver-go-offline", async (data: { userId: string }) => {
         try {
           const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const { driverId } = parsed
+          const { userId } = parsed
 
-          if (!driverId) {
+          if (!userId) {
             socket.emit("error", {
-              message: "driver-go-offline requires driverId",
+              message: "driver-go-offline requires userId",
+            })
+            return
+          }
+
+          const driver = await prisma.driver.findUnique({
+            where: { userId },
+            select: { id: true },
+          })
+
+          if (!driver) {
+            socket.emit("error", {
+              message: "Driver profile not found for this user",
             })
             return
           }
 
           // Check if driver is in active ride
           const driverStatus =
-            await locationTrackingService.getDriverStatus(driverId)
+            await locationTrackingService.getDriverStatus(driver.id)
 
           if (driverStatus === "IN_RIDE") {
             socket.emit("error", {
@@ -151,17 +194,17 @@ class RideSocket {
           }
 
           // Set driver offline
-          await locationTrackingService.setDriverStatus(driverId, "OFFLINE")
-          await locationTrackingService.setDriverOffline(driverId)
+          await locationTrackingService.setDriverStatus(driver.id, "OFFLINE")
+          await locationTrackingService.setDriverOffline(driver.id)
 
           // Confirm to driver
           socket.emit("driver-offline-success", {
-            driverId,
+            userId,
             status: "OFFLINE",
             timestamp: new Date().toISOString(),
           })
 
-          console.log(`Driver ${driverId} is now OFFLINE`)
+          console.log(`Driver ${userId} is now OFFLINE`)
         } catch (error) {
           console.error("Error setting driver offline:", error)
           socket.emit("error", {
@@ -178,7 +221,7 @@ class RideSocket {
       socket.on(
         "driver-location",
         async (data: {
-          driverId: string
+          userId: string
           rideId: string
           lat: number
           lng: number
@@ -186,24 +229,36 @@ class RideSocket {
           try {
             const parsed = typeof data === "string" ? JSON.parse(data) : data
 
-            const { driverId, rideId, lat, lng } = parsed || {}
+            const { userId, rideId, lat, lng } = parsed || {}
 
             const numLat = Number(lat)
             const numLng = Number(lng)
             const missing =
-              !driverId || Number.isNaN(numLat) || Number.isNaN(numLng)
+              !userId || Number.isNaN(numLat) || Number.isNaN(numLng)
 
             if (missing) {
               socket.emit("error", {
                 message:
-                  "driver-location requires driverId, lat, lng (numbers). rideId is optional.",
+                  "driver-location requires userId, lat, lng (numbers). rideId is optional.",
+              })
+              return
+            }
+
+            const driver = await prisma.driver.findUnique({
+              where: { userId },
+              select: { id: true },
+            })
+
+            if (!driver) {
+              socket.emit("error", {
+                message: "Driver profile not found for this user",
               })
               return
             }
 
             // Update location in Redis
             await locationTrackingService.updateDriverLocation(
-              driverId,
+              driver.id,
               numLat,
               numLng,
               rideId,
@@ -211,7 +266,7 @@ class RideSocket {
 
             // Broadcast to all users watching this ride
             this.io.to(`ride:${rideId}`).emit("location-update", {
-              driverId,
+              userId,
               lat: numLat,
               lng: numLng,
               timestamp: new Date().toISOString(),
@@ -229,12 +284,97 @@ class RideSocket {
       /**
        * User starts watching a ride's real-time location
        */
-      socket.on("watch-ride", (data: { rideId: string }) => {
-        socket.join(`ride:${data.rideId}`)
-        console.log(`User ${socket.data.userId} watching ride ${data.rideId}`)
+      socket.on("watch-ride", async (data: { rideId: string }) => {
+        try {
+          socket.join(`ride:${data.rideId}`)
+          console.log(`User ${socket.data.userId} watching ride ${data.rideId}`)
 
-        // Notify the socket that they're now watching
-        socket.emit("watching-ride", { rideId: data.rideId })
+          // Fetch ride details with driver info
+          const ride = await prisma.ride.findUnique({
+            where: { id: data.rideId },
+            include: {
+              driver: {
+                include: {
+                  user: {
+                    select: {
+                      name: true,
+                      phoneNumber: true,
+                      profileImage: true,
+                    },
+                  },
+                },
+              },
+              user: {
+                select: {
+                  name: true,
+                  phoneNumber: true,
+                  profileImage: true,
+                },
+              },
+            },
+          })
+
+          if (!ride) {
+            socket.emit("error", {
+              message: "Ride not found",
+            })
+            return
+          }
+
+          // Get driver's current location from Redis (if driver assigned)
+          let driverLocation = null
+          if (ride.driverId) {
+            const location =
+              await locationTrackingService.getDriverLocation(ride.driverId)
+            if (location) {
+              driverLocation = {
+                lat: location.lat,
+                lng: location.lng,
+                lastUpdated: location.lastUpdated,
+              }
+            }
+          }
+
+          // Send comprehensive response
+          socket.emit("watching-ride", {
+            rideId: data.rideId,
+            ride: {
+              id: ride.id,
+              status: ride.status,
+              pickupLat: ride.pickupLat,
+              pickupLng: ride.pickupLng,
+              pickupAddress: ride.pickupAddress,
+              destinationLat: ride.destinationLat,
+              destinationLng: ride.destinationLng,
+              destinationAddress: ride.destinationAddress,
+              finalPrice: ride.finalPrice,
+              paymentMethod: ride.paymentMethod,
+              startedAt: ride.startedAt,
+              completedAt: ride.completedAt,
+            },
+            driver: ride.driver
+              ? {
+                  id: ride.driver.id,
+                  name: ride.driver.user?.name,
+                  phoneNumber: ride.driver.user?.phoneNumber,
+                  profileImage: ride.driver.user?.profileImage,
+                  vehicleDetails: ride.driver.vehicleDetails,
+                  licenseNumber: ride.driver.licenseNumber,
+                  currentLocation: driverLocation,
+                }
+              : null,
+            user: {
+              name: ride.user.name,
+              phoneNumber: ride.user.phoneNumber,
+              profileImage: ride.user.profileImage,
+            },
+          })
+        } catch (error) {
+          console.error("Error watching ride:", error)
+          socket.emit("error", {
+            message: "Failed to watch ride",
+          })
+        }
       })
 
       /**
@@ -257,7 +397,7 @@ class RideSocket {
           rideId: string
           status: string
           userId: string
-          driverId: string
+          driverUserId: string
         }) => {
           // Notify both user and driver
           this.io.to(`user:${data.userId}`).emit("ride-status-update", {
@@ -265,11 +405,155 @@ class RideSocket {
             status: data.status,
           })
 
-          if (data.driverId) {
-            this.io.to(`user:${data.driverId}`).emit("ride-status-update", {
+          if (data.driverUserId) {
+            this.io.to(`user:${data.driverUserId}`).emit("ride-status-update", {
               rideId: data.rideId,
               status: data.status,
             })
+          }
+        },
+      )
+
+      // ==================== CHAT / MESSAGING ====================
+
+      /**
+       * Join a chat room for a specific conversation context
+       * Emit: join-chat { userId, otherUserId, rideId?, hiringId?, deliveryId?, freightId? }
+       */
+      socket.on(
+        "join-chat",
+        (data: {
+          userId: string
+          otherUserId: string
+          rideId?: string
+          hiringId?: string
+          deliveryId?: string
+          freightId?: string
+        }) => {
+          try {
+            const parsed =
+              typeof data === "string" ? JSON.parse(data) : data
+
+            const contextId =
+              parsed.rideId ||
+              parsed.hiringId ||
+              parsed.deliveryId ||
+              parsed.freightId
+
+            if (!contextId) {
+              socket.emit("error", {
+                message:
+                  "join-chat requires at least one context id (rideId, hiringId, deliveryId, freightId)",
+              })
+              return
+            }
+
+            // Sort user IDs so both parties join the same room
+            const roomId = `chat:${contextId}`
+            socket.join(roomId)
+
+            socket.emit("chat-joined", { roomId, contextId })
+            console.log(`User ${parsed.userId} joined chat room ${roomId}`)
+          } catch (error) {
+            console.error("Error joining chat room:", error)
+            socket.emit("error", { message: "Failed to join chat room" })
+          }
+        },
+      )
+
+      /**
+       * Send a real-time message
+       * Emit: send-message { senderId, receiverId, content, rideId?, hiringId?, deliveryId?, freightId? }
+       * Receive: chat-message { message }
+       */
+      socket.on(
+        "send-message",
+        async (data: {
+          senderId: string
+          receiverId: string
+          content: string
+          rideId?: string
+          hiringId?: string
+          deliveryId?: string
+          freightId?: string
+        }) => {
+          try {
+            const parsed =
+              typeof data === "string" ? JSON.parse(data) : data
+
+            const { senderId, receiverId, content } = parsed
+
+            if (!senderId || !receiverId || !content?.trim()) {
+              socket.emit("error", {
+                message: "send-message requires senderId, receiverId, content",
+              })
+              return
+            }
+
+            // Persist message to database
+            const message = await ChatService.sendMessage({
+              senderId,
+              receiverId,
+              content,
+              context: {
+                rideId: parsed.rideId,
+                hiringId: parsed.hiringId,
+                deliveryId: parsed.deliveryId,
+                freightId: parsed.freightId,
+              },
+            })
+
+            // Deliver to receiver's personal room
+            this.io.to(`user:${receiverId}`).emit("chat-message", { message })
+
+            // Echo back to sender for confirmation
+            socket.emit("message-sent", { message })
+          } catch (error) {
+            console.error("Error sending message:", error)
+            socket.emit("error", { message: "Failed to send message" })
+          }
+        },
+      )
+
+      /**
+       * Mark messages as read
+       * Emit: mark-read { userId, otherUserId, rideId?, hiringId?, deliveryId?, freightId? }
+       */
+      socket.on(
+        "mark-read",
+        async (data: {
+          userId: string
+          otherUserId: string
+          rideId?: string
+          hiringId?: string
+          deliveryId?: string
+          freightId?: string
+        }) => {
+          try {
+            const parsed =
+              typeof data === "string" ? JSON.parse(data) : data
+
+            const contextFilter: any = {}
+            if (parsed.rideId) contextFilter.rideId = parsed.rideId
+            else if (parsed.hiringId) contextFilter.hiringId = parsed.hiringId
+            else if (parsed.deliveryId)
+              contextFilter.deliveryId = parsed.deliveryId
+            else if (parsed.freightId)
+              contextFilter.freightId = parsed.freightId
+
+            await prisma.message.updateMany({
+              where: {
+                ...contextFilter,
+                senderId: parsed.otherUserId,
+                receiverId: parsed.userId,
+                read: false,
+              },
+              data: { read: true },
+            })
+
+            socket.emit("messages-marked-read", { success: true })
+          } catch (error) {
+            console.error("Error marking messages read:", error)
           }
         },
       )
@@ -281,22 +565,22 @@ class RideSocket {
         // If it's a driver, handle automatic offline
         if (socket.data.role === "driver" && socket.data.userId) {
           try {
-            const driverId = socket.data.userId
+            const driverUserId = socket.data.userId
             const driverStatus =
-              await locationTrackingService.getDriverStatus(driverId)
+              await locationTrackingService.getDriverStatus(driverUserId)
 
             // Only mark as OFFLINE if they're not in an active ride
             // If they're IN_RIDE and disconnect, keep them IN_RIDE
             // (they might reconnect soon - give them grace period)
             if (driverStatus === "ONLINE_AVAILABLE") {
-              await locationTrackingService.setDriverStatus(driverId, "OFFLINE")
-              await locationTrackingService.setDriverOffline(driverId)
+              await locationTrackingService.setDriverStatus(driverUserId, "OFFLINE")
+              await locationTrackingService.setDriverOffline(driverUserId)
               console.log(
-                `Driver ${driverId} auto-marked OFFLINE due to disconnect`,
+                `Driver ${driverUserId} auto-marked OFFLINE due to disconnect`,
               )
             } else if (driverStatus === "IN_RIDE") {
               console.log(
-                `Driver ${driverId} disconnected but IN_RIDE - status preserved for reconnection`,
+                `Driver ${driverUserId} disconnected but IN_RIDE - status preserved for reconnection`,
               )
               // Set a timer to auto-offline if they don't reconnect within 5 minutes
               setTimeout(
@@ -304,9 +588,9 @@ class RideSocket {
                   try {
                     // Check if still IN_RIDE and hasn't reconnected
                     const currentStatus =
-                      await locationTrackingService.getDriverStatus(driverId)
+                      await locationTrackingService.getDriverStatus(driverUserId)
                     const location =
-                      await locationTrackingService.getDriverLocation(driverId)
+                      await locationTrackingService.getDriverLocation(driverUserId)
 
                     // If still IN_RIDE and no location update in 5 mins, something is wrong
                     if (currentStatus === "IN_RIDE" && location) {
@@ -316,17 +600,17 @@ class RideSocket {
                       if (timeSinceUpdate > 5 * 60 * 1000) {
                         // 5 minutes
                         console.log(
-                          `Driver ${driverId} hasn't reconnected in 5 mins - marking OFFLINE`,
+                          `Driver ${driverUserId} hasn't reconnected in 5 mins - marking OFFLINE`,
                         )
                         await locationTrackingService.setDriverStatus(
-                          driverId,
+                          driverUserId,
                           "OFFLINE",
                         )
                       }
                     }
                   } catch (error) {
                     console.error(
-                      `Error checking driver ${driverId} timeout:`,
+                      `Error checking driver ${driverUserId} timeout:`,
                       error,
                     )
                   }
@@ -341,22 +625,22 @@ class RideSocket {
       })
 
       // Handle app/browser closing explicitly
-      socket.on("driver-closing-app", async (data: { driverId: string }) => {
+      socket.on("driver-closing-app", async (data: { userId: string }) => {
         try {
           const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const { driverId } = parsed
+          const { userId } = parsed
 
-          if (!driverId) return
+          if (!userId) return
 
-          console.log(`Driver ${driverId} is closing app`)
+          console.log(`Driver ${userId} is closing app`)
 
           // Try to gracefully go offline if possible
           const driverStatus =
-            await locationTrackingService.getDriverStatus(driverId)
+            await locationTrackingService.getDriverStatus(userId)
 
           if (driverStatus === "ONLINE_AVAILABLE") {
-            await locationTrackingService.setDriverStatus(driverId, "OFFLINE")
-            await locationTrackingService.setDriverOffline(driverId)
+            await locationTrackingService.setDriverStatus(userId, "OFFLINE")
+            await locationTrackingService.setDriverOffline(userId)
           }
         } catch (error) {
           console.error("Error handling app close:", error)

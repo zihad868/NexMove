@@ -11,7 +11,7 @@ router.post("/", auth(UserRole.USER), RideController.createRide)
 // Get available rides for driver
 router.get(
   "/available",
-  auth(UserRole.DRIVER),
+  auth(UserRole.USER),
   RideController.getAvailableRides,
 )
 
@@ -19,12 +19,12 @@ router.get(
 router.get("/user", auth(UserRole.USER), RideController.getUserRides)
 
 // Get driver's rides
-router.get("/driver", auth(UserRole.DRIVER), RideController.getDriverRides)
+router.get("/driver", auth(UserRole.USER,UserRole.USER), RideController.getDriverRides)
 
 // Driver makes counter-offer
 router.post(
   "/:id/counter-offer",
-  auth(UserRole.DRIVER),
+  auth(UserRole.USER),
   RideController.makeCounterOffer,
 )
 
@@ -36,26 +36,26 @@ router.post(
 )
 
 // Driver accepts ride at original price
-router.post("/:id/accept", auth(UserRole.DRIVER), RideController.acceptRide)
+router.post("/:id/accept", auth(UserRole.USER), RideController.acceptRide)
 
 // Driver starts the ride
 router.patch(
   "/:id/start",
-  auth(UserRole.DRIVER),
+  auth(UserRole.USER),
   RideController.updateRideStatus,
 )
 
 // Driver completes the ride
 router.patch(
   "/:id/complete",
-  auth(UserRole.DRIVER),
+  auth(UserRole.USER),
   RideController.updateRideStatus,
 )
 
 // Driver rejects the ride
 router.patch(
   "/:id/reject",
-  auth(UserRole.DRIVER),
+  auth(UserRole.USER),
   RideController.updateRideStatus,
 )
 
@@ -80,10 +80,13 @@ router.patch(
   RideController.updateRideStatus,
 )
 
+// User rates driver after completed ride
+router.post("/:id/rate", auth(UserRole.USER), RideController.rateRide)
+
 // Get ride by ID
 router.get(
   "/:id",
-  auth(UserRole.USER, UserRole.DRIVER, UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  auth(UserRole.USER, UserRole.USER, UserRole.ADMIN, UserRole.SUPER_ADMIN),
   RideController.getRideById,
 )
 

@@ -270,6 +270,31 @@ const toggleAutoAccept = catchAsync(async (req: Request, res: Response) => {
   })
 })
 
+/**
+ * User rates a driver after a completed ride
+ * POST /rides/:id/rate
+ */
+const rateRide = catchAsync(async (req: Request, res: Response) => {
+  const userId = req.user?.id
+  const { id: rideId } = req.params
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
+
+  const result = await RideServices.rateRide({
+    rideId,
+    userId,
+    ...req.body,
+  })
+
+  sendResponse(res, {
+    statusCode: 201,
+    message: "Driver rated successfully",
+    data: result,
+  })
+})
+
 export const RideController = {
   createRide,
   getAvailableRides,
@@ -281,4 +306,5 @@ export const RideController = {
   getDriverRides,
   updateRideStatus,
   toggleAutoAccept,
+  rateRide,
 }

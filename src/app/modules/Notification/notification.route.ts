@@ -6,25 +6,25 @@ const router = express.Router()
 // Get user's notifications
 router.get(
   "/",
-  auth(UserRole.USER, UserRole.DRIVER),
+  auth(UserRole.USER, UserRole.USER),
   NotificationController.getUserNotifications,
 )
 
 router.post(
   "/send",
-  auth(UserRole.USER, UserRole.DRIVER),
+  auth(UserRole.USER, UserRole.USER),
   NotificationController.sendSingleNotification,
 )
 
 router.post(
   "/send-multiple",
-  auth(UserRole.USER, UserRole.DRIVER),
+  auth(UserRole.USER, UserRole.USER),
   NotificationController.sendNotificationToMultipleUsers,
 )
 
 router.post(
   "/send-broadcast",
-  auth(UserRole.USER, UserRole.DRIVER),
+  auth(UserRole.USER, UserRole.USER),
   NotificationController.sendNotifications,
 )
 

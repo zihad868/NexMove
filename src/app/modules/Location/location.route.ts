@@ -12,7 +12,7 @@ const router = express.Router()
 // Update driver's location
 router.post(
   "/update",
-  auth(UserRole.DRIVER),
+  auth(UserRole.USER),
   locationController.updateDriverLocation
 )
 
@@ -26,9 +26,9 @@ router.get("/driver/:driverId/status", locationController.getOnlineStatus)
 router.get("/nearby", auth(UserRole.USER), locationController.getNearbyDrivers)
 
 // Set driver online
-router.post("/online", auth(UserRole.DRIVER), locationController.setOnline)
+router.post("/online", auth(UserRole.USER), locationController.setOnline)
 
 // Set driver offline
-router.post("/offline", auth(UserRole.DRIVER), locationController.setOffline)
+router.post("/offline", auth(UserRole.USER), locationController.setOffline)
 
 export const locationRoutes = router

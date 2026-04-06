@@ -47,13 +47,10 @@ const loginUser = async (payload: { email: string; password: string }) => {
   return { token: accessToken }
 }
 
-const sendOtp = async (email: string) => {
-  console.log(email)
+const sendOtp = async (email: string, skipEmail: boolean = false) => {
   const user = await prisma.user.findUnique({
     where: { email },
   })
-
-  const users = await prisma.user.findMany()
 
   if (!user) {
     throw new ApiError(httpStatus.NOT_FOUND, "User not found")
@@ -67,7 +64,6 @@ const sendOtp = async (email: string) => {
   })
 
   if (existingOtp) {
-    // If an OTP already exists, we can update it
     await prisma.otp.update({
       where: { id: existingOtp.id },
       data: { otp, expiresAt: new Date(Date.now() + 5 * 60 * 1000) },
@@ -77,12 +73,13 @@ const sendOtp = async (email: string) => {
       data: {
         userId: user.id,
         otp,
-        expiresAt: new Date(Date.now() + 5 * 60 * 1000), // 5 minutes expiry
+        expiresAt: new Date(Date.now() + 5 * 60 * 1000),
       },
     })
   }
 
-  const messageTemplate = `
+  if (!skipEmail) {
+    const messageTemplate = `
     <div style="font-family: Arial, sans-serif; line-height: 1.6;">
       <p>Dear ${user.name},</p>
 
@@ -97,9 +94,8 @@ const sendOtp = async (email: string) => {
       <p>Thank you</p>
     </div>
   `
-
-  // await sendEmail(user.email, "Verify Your Email", messageTemplate)
-  console.log(otp)
+    await sendEmail(user.email, "Verify Your Email", messageTemplate)
+  }
 
   return otp
 }
@@ -221,7 +217,7 @@ const forgotPassword = async (payload: { email: string }) => {
     },
   })
 
-  const otp = await sendOtp(userData.email)
+  const otp = await sendOtp(userData.email, true) // skip generic email, send reset email below
 
   const resetMessageTemplate = `
     <div style="font-family: Arial, sans-serif; line-height: 1.6;">

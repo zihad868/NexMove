@@ -1,4 +1,4 @@
-import { Driver, User, UserRole } from "@prisma/client"
+import { User, UserRole } from "@prisma/client"
 import prisma from "../../../shared/prisma"
 import ApiError from "../../../errors/ApiErrors"
 import redis from "../../../redis"
@@ -13,14 +13,11 @@ const createDriver = async (payload: {
   }
 }) => {
   const { UserData, DriverData } = payload
-  UserData.role = UserRole.DRIVER
+  UserData.role = UserRole.USER
 
-  // Create user and driver in transaction (without sending OTP inside)
   const driver = await prisma.$transaction(async (tx) => {
     const existingUser = await tx.user.findUnique({
-      where: {
-        email: UserData.email,
-      },
+      where: { email: UserData.email },
     })
 
     if (existingUser) {
@@ -29,9 +26,9 @@ const createDriver = async (payload: {
 
     const user = await userService.createUserIntoDb(
       UserData,
-      UserRole.DRIVER,
+      UserRole.USER,
       tx,
-      true, // skipOtp flag to prevent OTP send inside transaction
+      true,
     )
 
     const driverData = {
@@ -41,11 +38,7 @@ const createDriver = async (payload: {
       email: user.email,
     }
 
-    const driver = await tx.driver.create({
-      data: driverData,
-    })
-
-    return driver
+    return await tx.driver.create({ data: driverData })
   })
 
   // Send OTP after transaction completes successfully
@@ -54,10 +47,111 @@ const createDriver = async (payload: {
   return driver
 }
 
-const getAllDrivers = async () => {
-  const drivers = await prisma.driver.findMany({})
+/**
+ * Get a single driver's public profile with stats and ratings
+ */
+const getDriverById = async (id: string) => {
+  const driver = await prisma.driver.findUnique({
+    where: { id },
+    include: {
+      user: {
+        select: {
+          name: true,
+          email: true,
+          phoneNumber: true,
+          profileImage: true,
+          createdAt: true,
+        },
+      },
+      registration: {
+        include: {
+          personalInfo: true,
+          vehicleInformation: true,
+        },
+      },
+      rideRatings: {
+        select: { rating: true, comment: true, tags: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      },
+      hiringRatings: {
+        select: { rating: true, feedback: true, tags: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      },
+      _count: {
+        select: { rides: true, rideRatings: true, hiringRatings: true },
+      },
+    },
+  })
 
-  return drivers
+  if (!driver) {
+    throw new ApiError(404, "Driver not found")
+  }
+
+  // Compute average rating from all sources
+  const allRatings = [
+    ...driver.rideRatings.map((r) => r.rating),
+    ...driver.hiringRatings.map((r) => r.rating),
+  ]
+
+  const averageRating =
+    allRatings.length > 0
+      ? parseFloat(
+          (allRatings.reduce((a, b) => a + b, 0) / allRatings.length).toFixed(
+            1,
+          ),
+        )
+      : null
+
+  return {
+    id: driver.id,
+    userId: driver.userId,
+    name: driver.user?.name,
+    email: driver.user?.email,
+    phoneNumber: driver.user?.phoneNumber,
+    profileImage: driver.user?.profileImage,
+    licenseNumber: driver.licenseNumber,
+    vehicleDetails: driver.vehicleDetails,
+    isAvailable: driver.isAvailable,
+    isVerified: driver.isVerified,
+    memberSince: driver.user?.createdAt,
+    registration: driver.registration
+      ? {
+          status: driver.registration.status,
+          role: driver.registration.registrationRole,
+          vehicle: driver.registration.vehicleInformation,
+        }
+      : null,
+    stats: {
+      totalRides: driver._count.rides,
+      totalRatings: driver._count.rideRatings + driver._count.hiringRatings,
+      averageRating,
+    },
+    recentReviews: [
+      ...driver.rideRatings.map((r) => ({
+        type: "ride",
+        rating: r.rating,
+        comment: r.comment,
+        tags: r.tags,
+        createdAt: r.createdAt,
+      })),
+      ...driver.hiringRatings.map((r) => ({
+        type: "hiring",
+        rating: r.rating,
+        comment: r.feedback,
+        tags: r.tags,
+        createdAt: r.createdAt,
+      })),
+    ].sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    ),
+  }
+}
+
+const getAllDrivers = async () => {
+  return await prisma.driver.findMany({})
 }
 
 export const updateDriverLocation = async (data: {
@@ -81,15 +175,11 @@ export const updateDriverLocation = async (data: {
   console.log("DRIVER KEY:", memberName)
 
   try {
-    // Check if driver has a status before deletion
     const existingStatus = await redis.hget(memberName, "status")
 
-    // 1️⃣ Add to GEO
     await redis.geoadd("drivers:live", lng, lat, memberName)
-
     await redis.del(memberName)
 
-    // Store driver data in hash (set all fields at once)
     await redis.hset(memberName, {
       lat: String(lat),
       lng: String(lng),
@@ -97,17 +187,11 @@ export const updateDriverLocation = async (data: {
       isOnline: "true",
     })
 
-    // Restore or set status to ONLINE_AVAILABLE
     if (existingStatus && existingStatus !== "OFFLINE") {
-      // Keep existing status (e.g., IN_RIDE)
       await redis.hset(memberName, "status", existingStatus)
     } else {
-      // Set to ONLINE_AVAILABLE if no status or was offline
       await redis.hset(memberName, "status", "ONLINE_AVAILABLE")
     }
-
-    // 3️⃣ Set expiration
-    // await redis.expire(memberName, 300) // 5 minutes
 
     console.log(`Driver ${driverId} location updated successfully`)
   } catch (err) {
@@ -119,8 +203,8 @@ export const updateDriverLocation = async (data: {
 const findNearbyDrivers = async (params: {
   latitude: number
   longitude: number
-  radiusMeters?: number // default 7000 (7km)
-  limit?: number // default 10
+  radiusMeters?: number
+  limit?: number
 }): Promise<{
   count: number
   drivers: Array<{
@@ -131,12 +215,10 @@ const findNearbyDrivers = async (params: {
     name?: string
     vehicleDetails?: string
     licenseNumber?: string
-    // add rating, vehicleType etc if you have them
   }>
 }> => {
   const { latitude, longitude, radiusMeters = 7000, limit = 10 } = params
 
-  // Input validation
   if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
     throw new ApiError(400, "Invalid latitude or longitude")
   }
@@ -146,7 +228,6 @@ const findNearbyDrivers = async (params: {
   }
 
   try {
-    // 1. Search in Redis Geo using GEORADIUS
     const nearby = await redis.georadius(
       "drivers:live",
       longitude,
@@ -164,22 +245,14 @@ const findNearbyDrivers = async (params: {
       return { count: 0, drivers: [] }
     }
 
-    // 2. Enrich with Prisma data
     const driversList = await Promise.all(
       nearby.map(async (item: any) => {
         const driverId = item[0].split(":")[1]
 
         const driver = await prisma.driver.findFirst({
-          where: { id: driverId }, // assuming driver.id is string/ObjectId
-          include: {
-            user: {
-              select: { name: true },
-            },
-          },
+          where: { id: driverId },
+          include: { user: { select: { name: true } } },
         })
-
-        // You might want to check availability here
-        // if (!driver?.isAvailable) return null;
 
         if (!driver) return null
 
@@ -201,19 +274,682 @@ const findNearbyDrivers = async (params: {
       (d): d is NonNullable<typeof d> => d !== null,
     )
 
-    return {
-      count: validDrivers.length,
-      drivers: validDrivers,
-    }
+    return { count: validDrivers.length, drivers: validDrivers }
   } catch (error) {
     console.error("Error finding nearby drivers:", error)
     throw new ApiError(500, "Failed to find nearby drivers")
   }
 }
 
+/**
+ * Get driver's performance stats
+ * @param userId - Driver's user ID
+ * @param period - 'daily' for last 7 days, 'monthly' for current month
+ */
+const getDriverPerformance = async (
+  userId: string,
+  period: "daily" | "monthly" = "daily",
+) => {
+  // Get driver by userId
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+    select: { id: true },
+  })
+
+  if (!driver) {
+    throw new ApiError(404, "Driver not found")
+  }
+
+  const now = new Date()
+  let startDate: Date
+  let endDate: Date = now
+
+  if (period === "daily") {
+    // Last 7 days
+    startDate = new Date(now)
+    startDate.setDate(startDate.getDate() - 6)
+    startDate.setHours(0, 0, 0, 0)
+  } else {
+    // Current month
+    startDate = new Date(now.getFullYear(), now.getMonth(), 1)
+    endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59)
+  }
+
+  // Fetch all completed rides in the period
+  const rides = await prisma.ride.findMany({
+    where: {
+      driverId: driver.id,
+      status: "COMPLETED",
+      completedAt: {
+        gte: startDate,
+        lte: endDate,
+      },
+    },
+    include: {
+      rideRatings: {
+        select: { rating: true },
+      },
+    },
+    orderBy: { completedAt: "asc" },
+  })
+
+  // Fetch all completed courier deliveries
+  const courierDeliveries = await prisma.courierDelivery.findMany({
+    where: {
+      driverId: driver.id,
+      status: "DELIVERED",
+      deliveredAt: {
+        gte: startDate,
+        lte: endDate,
+      },
+    },
+    include: {
+      deliveryRatings: {
+        select: { rating: true },
+      },
+    },
+    orderBy: { deliveredAt: "asc" },
+  })
+
+  // Fetch all completed freight deliveries
+  const freightDeliveries = await prisma.freightDelivery.findMany({
+    where: {
+      driverId: driver.id,
+      status: "DELIVERED",
+      deliveredAt: {
+        gte: startDate,
+        lte: endDate,
+      },
+    },
+    include: {
+      freightRatings: {
+        select: { rating: true },
+      },
+    },
+    orderBy: { deliveredAt: "asc" },
+  })
+
+  // Fetch all completed hirings
+  const hirings = await prisma.driverHiring.findMany({
+    where: {
+      driverId: driver.id,
+      status: "COMPLETED",
+      completedAt: {
+        gte: startDate,
+        lte: endDate,
+      },
+    },
+    include: {
+      hiringRatings: {
+        select: { rating: true },
+      },
+    },
+    orderBy: { completedAt: "asc" },
+  })
+
+  // Helper function to calculate distance using Haversine formula
+  const calculateDistance = (
+    lat1: number,
+    lon1: number,
+    lat2: number,
+    lon2: number,
+  ): number => {
+    const R = 6371 // Earth's radius in km
+    const dLat = ((lat2 - lat1) * Math.PI) / 180
+    const dLon = ((lon2 - lon1) * Math.PI) / 180
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2)
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+    return R * c
+  }
+
+  // Calculate day-wise breakdown
+  const dayWiseData: Record<
+    string,
+    {
+      deliveries: number
+      distance: number
+      totalRating: number
+      ratingCount: number
+      totalTime: number
+      timeCount: number
+    }
+  > = {}
+
+  // Initialize days
+  if (period === "daily") {
+    const days = [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+    ]
+    for (let i = 0; i < 7; i++) {
+      const date = new Date(startDate)
+      date.setDate(date.getDate() + i)
+      const dayName = days[date.getDay()]
+      dayWiseData[dayName] = {
+        deliveries: 0,
+        distance: 0,
+        totalRating: 0,
+        ratingCount: 0,
+        totalTime: 0,
+        timeCount: 0,
+      }
+    }
+  }
+
+  const getDayKey = (date: Date) => {
+    const days = [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+    ]
+    return days[date.getDay()]
+  }
+
+  // Process rides
+  rides.forEach((ride) => {
+    const distance = calculateDistance(
+      ride.pickupLat,
+      ride.pickupLng,
+      ride.destinationLat,
+      ride.destinationLng,
+    )
+
+    const duration =
+      ride.startedAt && ride.completedAt
+        ? (new Date(ride.completedAt).getTime() -
+            new Date(ride.startedAt).getTime()) /
+          (1000 * 60)
+        : 0 // minutes
+
+    const rating = ride.rideRatings[0]?.rating || 0
+
+    if (period === "daily" && ride.completedAt) {
+      const dayKey = getDayKey(new Date(ride.completedAt))
+      if (dayWiseData[dayKey]) {
+        dayWiseData[dayKey].deliveries++
+        dayWiseData[dayKey].distance += distance
+        if (rating > 0) {
+          dayWiseData[dayKey].totalRating += rating
+          dayWiseData[dayKey].ratingCount++
+        }
+        if (duration > 0) {
+          dayWiseData[dayKey].totalTime += duration
+          dayWiseData[dayKey].timeCount++
+        }
+      }
+    }
+  })
+
+  // Process courier deliveries
+  courierDeliveries.forEach((delivery) => {
+    const distance = calculateDistance(
+      delivery.pickupLat,
+      delivery.pickupLng,
+      delivery.dropoffLat,
+      delivery.dropoffLng,
+    )
+
+    const duration =
+      delivery.acceptedAt && delivery.deliveredAt
+        ? (new Date(delivery.deliveredAt).getTime() -
+            new Date(delivery.acceptedAt).getTime()) /
+          (1000 * 60)
+        : 0
+
+    const rating = delivery.deliveryRatings[0]?.rating || 0
+
+    if (period === "daily" && delivery.deliveredAt) {
+      const dayKey = getDayKey(new Date(delivery.deliveredAt))
+      if (dayWiseData[dayKey]) {
+        dayWiseData[dayKey].deliveries++
+        dayWiseData[dayKey].distance += distance
+        if (rating > 0) {
+          dayWiseData[dayKey].totalRating += rating
+          dayWiseData[dayKey].ratingCount++
+        }
+        if (duration > 0) {
+          dayWiseData[dayKey].totalTime += duration
+          dayWiseData[dayKey].timeCount++
+        }
+      }
+    }
+  })
+
+  // Process freight deliveries
+  freightDeliveries.forEach((delivery) => {
+    const distance = calculateDistance(
+      delivery.pickupLat,
+      delivery.pickupLng,
+      delivery.dropoffLat,
+      delivery.dropoffLng,
+    )
+
+    const duration =
+      delivery.acceptedAt && delivery.deliveredAt
+        ? (new Date(delivery.deliveredAt).getTime() -
+            new Date(delivery.acceptedAt).getTime()) /
+          (1000 * 60)
+        : 0
+
+    const rating = delivery.freightRatings[0]?.rating || 0
+
+    if (period === "daily" && delivery.deliveredAt) {
+      const dayKey = getDayKey(new Date(delivery.deliveredAt))
+      if (dayWiseData[dayKey]) {
+        dayWiseData[dayKey].deliveries++
+        dayWiseData[dayKey].distance += distance
+        if (rating > 0) {
+          dayWiseData[dayKey].totalRating += rating
+          dayWiseData[dayKey].ratingCount++
+        }
+        if (duration > 0) {
+          dayWiseData[dayKey].totalTime += duration
+          dayWiseData[dayKey].timeCount++
+        }
+      }
+    }
+  })
+
+  // Process hirings
+  hirings.forEach((hiring) => {
+    const distance = 0 // Hiring doesn't have pickup/dropoff, could be multiple trips
+    const duration =
+      hiring.startTime && hiring.completedAt
+        ? (new Date(hiring.completedAt).getTime() -
+            new Date(hiring.startTime).getTime()) /
+          (1000 * 60)
+        : 0
+
+    const rating = hiring.hiringRatings[0]?.rating || 0
+
+    if (period === "daily" && hiring.completedAt) {
+      const dayKey = getDayKey(new Date(hiring.completedAt))
+      if (dayWiseData[dayKey]) {
+        dayWiseData[dayKey].deliveries++
+        if (rating > 0) {
+          dayWiseData[dayKey].totalRating += rating
+          dayWiseData[dayKey].ratingCount++
+        }
+        if (duration > 0) {
+          dayWiseData[dayKey].totalTime += duration
+          dayWiseData[dayKey].timeCount++
+        }
+      }
+    }
+  })
+
+  // Calculate aggregated stats
+  const totalDeliveries =
+    rides.length +
+    courierDeliveries.length +
+    freightDeliveries.length +
+    hirings.length
+
+  const totalDistance =
+    rides.reduce(
+      (sum, r) =>
+        sum +
+        calculateDistance(
+          r.pickupLat,
+          r.pickupLng,
+          r.destinationLat,
+          r.destinationLng,
+        ),
+      0,
+    ) +
+    courierDeliveries.reduce(
+      (sum, d) =>
+        sum +
+        calculateDistance(
+          d.pickupLat,
+          d.pickupLng,
+          d.dropoffLat,
+          d.dropoffLng,
+        ),
+      0,
+    ) +
+    freightDeliveries.reduce(
+      (sum, f) =>
+        sum +
+        calculateDistance(
+          f.pickupLat,
+          f.pickupLng,
+          f.dropoffLat,
+          f.dropoffLng,
+        ),
+      0,
+    )
+
+  const allRatings = [
+    ...rides.flatMap((r) => r.rideRatings.map((rt) => rt.rating)),
+    ...courierDeliveries.flatMap((d) =>
+      d.deliveryRatings.map((rt) => rt.rating),
+    ),
+    ...freightDeliveries.flatMap((f) => f.freightRatings.map((rt) => rt.rating)),
+    ...hirings.flatMap((h) => h.hiringRatings.map((rt) => rt.rating)),
+  ]
+
+  const averageRating =
+    allRatings.length > 0
+      ? parseFloat(
+          (allRatings.reduce((a, b) => a + b, 0) / allRatings.length).toFixed(
+            1,
+          ),
+        )
+      : 0
+
+  const allTimes = [
+    ...rides
+      .filter((r) => r.startedAt && r.completedAt)
+      .map(
+        (r) =>
+          (new Date(r.completedAt!).getTime() -
+            new Date(r.startedAt!).getTime()) /
+          (1000 * 60),
+      ),
+    ...courierDeliveries
+      .filter((d) => d.acceptedAt && d.deliveredAt)
+      .map(
+        (d) =>
+          (new Date(d.deliveredAt!).getTime() -
+            new Date(d.acceptedAt!).getTime()) /
+          (1000 * 60),
+      ),
+    ...freightDeliveries
+      .filter((f) => f.acceptedAt && f.deliveredAt)
+      .map(
+        (f) =>
+          (new Date(f.deliveredAt!).getTime() -
+            new Date(f.acceptedAt!).getTime()) /
+          (1000 * 60),
+      ),
+    ...hirings
+      .filter((h) => h.startTime && h.completedAt)
+      .map(
+        (h) =>
+          (new Date(h.completedAt!).getTime() -
+            new Date(h.startTime!).getTime()) /
+          (1000 * 60),
+      ),
+  ]
+
+  const averageDeliveryTime =
+    allTimes.length > 0
+      ? parseFloat(
+          (allTimes.reduce((a, b) => a + b, 0) / allTimes.length).toFixed(1),
+        )
+      : 0
+
+  // Format day-wise data for response
+  const days =
+    period === "daily"
+      ? Object.entries(dayWiseData).map(([day, data]) => ({
+          day,
+          deliveries: data.deliveries,
+          distance: parseFloat(data.distance.toFixed(2)),
+          averageRating:
+            data.ratingCount > 0
+              ? parseFloat((data.totalRating / data.ratingCount).toFixed(1))
+              : 0,
+          averageTime:
+            data.timeCount > 0
+              ? parseFloat((data.totalTime / data.timeCount).toFixed(1))
+              : 0,
+        }))
+      : []
+
+  return {
+    period,
+    startDate: startDate.toISOString(),
+    endDate: endDate.toISOString(),
+    days: period === "daily" ? days : undefined,
+    summary: {
+      totalDeliveries,
+      totalDistanceCovered: parseFloat(totalDistance.toFixed(2)),
+      averageCustomerRating: averageRating,
+      averageDeliveryTime: averageDeliveryTime,
+    },
+  }
+}
+
+/**
+ * Get driver's earnings
+ * @param userId - Driver's user ID
+ * @param period - 'daily' for last 7 days, 'weekly' for last 4 weeks, 'monthly' for last 12 months
+ */
+const getDriverEarnings = async (
+  userId: string,
+  period: "daily" | "weekly" | "monthly" = "daily",
+) => {
+  // Get driver by userId
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+    select: { id: true },
+  })
+
+  if (!driver) {
+    throw new ApiError(404, "Driver not found")
+  }
+
+  const now = new Date()
+  let startDate: Date
+  let endDate: Date = now
+
+  if (period === "daily") {
+    // Last 7 days
+    startDate = new Date(now)
+    startDate.setDate(startDate.getDate() - 6)
+    startDate.setHours(0, 0, 0, 0)
+  } else if (period === "weekly") {
+    // Last 4 weeks
+    startDate = new Date(now)
+    startDate.setDate(startDate.getDate() - 27) // 4 weeks = 28 days
+    startDate.setHours(0, 0, 0, 0)
+  } else {
+    // Last 12 months
+    startDate = new Date(now)
+    startDate.setMonth(startDate.getMonth() - 11)
+    startDate.setDate(1)
+    startDate.setHours(0, 0, 0, 0)
+  }
+
+  // Fetch all completed rides with earnings
+  const rides = await prisma.ride.findMany({
+    where: {
+      driverId: driver.id,
+      status: "COMPLETED",
+      completedAt: {
+        gte: startDate,
+        lte: endDate,
+      },
+    },
+    select: {
+      finalPrice: true,
+      completedAt: true,
+    },
+    orderBy: { completedAt: "asc" },
+  })
+
+  // Fetch courier deliveries
+  const courierDeliveries = await prisma.courierDelivery.findMany({
+    where: {
+      driverId: driver.id,
+      status: "DELIVERED",
+      deliveredAt: {
+        gte: startDate,
+        lte: endDate,
+      },
+    },
+    select: {
+      finalPrice: true,
+      deliveredAt: true,
+    },
+    orderBy: { deliveredAt: "asc" },
+  })
+
+  // Fetch freight deliveries
+  const freightDeliveries = await prisma.freightDelivery.findMany({
+    where: {
+      driverId: driver.id,
+      status: "DELIVERED",
+      deliveredAt: {
+        gte: startDate,
+        lte: endDate,
+      },
+    },
+    select: {
+      finalPrice: true,
+      deliveredAt: true,
+    },
+    orderBy: { deliveredAt: "asc" },
+  })
+
+  // Fetch hiring services
+  const hirings = await prisma.driverHiring.findMany({
+    where: {
+      driverId: driver.id,
+      status: "COMPLETED",
+      completedAt: {
+        gte: startDate,
+        lte: endDate,
+      },
+    },
+    select: {
+      finalPrice: true,
+      completedAt: true,
+    },
+    orderBy: { completedAt: "asc" },
+  })
+
+  // Calculate day-wise breakdown (for daily period)
+  const dayWiseData: Record<string, number> = {}
+
+  if (period === "daily") {
+    const days = [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday",
+    ]
+    for (let i = 0; i < 7; i++) {
+      const date = new Date(startDate)
+      date.setDate(date.getDate() + i)
+      const dayName = days[date.getDay()]
+      dayWiseData[dayName] = 0
+    }
+
+    const getDayKey = (date: Date) => {
+      const days = [
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+      ]
+      return days[date.getDay()]
+    }
+
+    // Process rides
+    rides.forEach((ride) => {
+      if (ride.completedAt && ride.finalPrice) {
+        const dayKey = getDayKey(new Date(ride.completedAt))
+        if (dayWiseData[dayKey] !== undefined) {
+          dayWiseData[dayKey] += ride.finalPrice
+        }
+      }
+    })
+
+    // Process courier
+    courierDeliveries.forEach((delivery) => {
+      if (delivery.deliveredAt && delivery.finalPrice) {
+        const dayKey = getDayKey(new Date(delivery.deliveredAt))
+        if (dayWiseData[dayKey] !== undefined) {
+          dayWiseData[dayKey] += delivery.finalPrice
+        }
+      }
+    })
+
+    // Process freight
+    freightDeliveries.forEach((delivery) => {
+      if (delivery.deliveredAt && delivery.finalPrice) {
+        const dayKey = getDayKey(new Date(delivery.deliveredAt))
+        if (dayWiseData[dayKey] !== undefined) {
+          dayWiseData[dayKey] += delivery.finalPrice
+        }
+      }
+    })
+
+    // Process hirings
+    hirings.forEach((hiring) => {
+      if (hiring.completedAt && hiring.finalPrice) {
+        const dayKey = getDayKey(new Date(hiring.completedAt))
+        if (dayWiseData[dayKey] !== undefined) {
+          dayWiseData[dayKey] += hiring.finalPrice
+        }
+      }
+    })
+  }
+
+  // Calculate total earnings
+  const totalEarnings =
+    rides.reduce((sum, r) => sum + (r.finalPrice || 0), 0) +
+    courierDeliveries.reduce((sum, d) => sum + (d.finalPrice || 0), 0) +
+    freightDeliveries.reduce((sum, f) => sum + (f.finalPrice || 0), 0) +
+    hirings.reduce((sum, h) => sum + (h.finalPrice || 0), 0)
+
+  // Calculate withdrawable balance (assuming 90% goes to driver, 10% platform fee)
+  const platformFeePercentage = 0.1
+  const withdrawableBalance = parseFloat(
+    (totalEarnings * (1 - platformFeePercentage)).toFixed(2),
+  )
+
+  // Format day-wise data for response
+  const days =
+    period === "daily"
+      ? Object.entries(dayWiseData).map(([day, earning]) => ({
+          day,
+          earning: parseFloat(earning.toFixed(2)),
+        }))
+      : []
+
+  return {
+    period,
+    startDate: startDate.toISOString(),
+    endDate: endDate.toISOString(),
+    days: period === "daily" ? days : undefined,
+    summary: {
+      totalEarnings: parseFloat(totalEarnings.toFixed(2)),
+      withdrawableBalance,
+      platformFee: parseFloat((totalEarnings * platformFeePercentage).toFixed(2)),
+    },
+  }
+}
+
 export const DriverServices = {
   createDriver,
+  getDriverById,
   getAllDrivers,
   updateDriverLocation,
   findNearbyDrivers,
+  getDriverPerformance,
+  getDriverEarnings,
 }

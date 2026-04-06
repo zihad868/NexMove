@@ -225,9 +225,19 @@ const createRide = async (payload: ICreateRideRequest) => {
 const getAvailableRidesForDriver = async (driverId: string) => {
   // Get driver's current location from Redis
   const driverKey = `driver:${driverId}`
-  console.log(driverKey)
-  const location = await redis.hgetall(driverKey)
-  console.log(location)
+  let location = await redis.hgetall(driverKey)
+
+  // Backward compatibility: older socket payloads may have used userId as key.
+  if (!location || Object.keys(location).length === 0 || !location.lat || !location.lng) {
+    const driver = await prisma.driver.findUnique({
+      where: { id: driverId },
+      select: { userId: true },
+    })
+
+    if (driver?.userId) {
+      location = await redis.hgetall(`driver:${driver.userId}`)
+    }
+  }
 
   if (
     !location ||
@@ -240,8 +250,6 @@ const getAvailableRidesForDriver = async (driverId: string) => {
       "Driver location not found. Please update location first.",
     )
   }
-
-  console.log(location)
 
   const driverLat = parseFloat(location.lat)
   const driverLng = parseFloat(location.lng)
@@ -988,6 +996,68 @@ const toggleAutoAccept = async (
   return updatedRide
 }
 
+/**
+ * User rates a driver after a completed ride
+ */
+const rateRide = async (payload: {
+  rideId: string
+  userId: string
+  rating: number
+  comment?: string
+  tags?: string[]
+}) => {
+  const { rideId, userId, rating, comment, tags } = payload
+
+  if (rating < 1 || rating > 5) {
+    throw new ApiError(400, "Rating must be between 1 and 5")
+  }
+
+  const ride = await prisma.ride.findUnique({
+    where: { id: rideId },
+    include: { rating: true },
+  })
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found")
+  }
+
+  if (ride.userId !== userId) {
+    throw new ApiError(403, "Only the passenger can rate this ride")
+  }
+
+  if (ride.status !== RideStatus.COMPLETED) {
+    throw new ApiError(400, "Ride must be completed before rating")
+  }
+
+  if (!ride.driverId) {
+    throw new ApiError(400, "No driver assigned to this ride")
+  }
+
+  if (ride.rating) {
+    throw new ApiError(400, "You have already rated this ride")
+  }
+
+  const rideRating = await prisma.rideRating.create({
+    data: {
+      rideId,
+      userId,
+      driverId: ride.driverId,
+      rating,
+      comment,
+      tags: tags || [],
+    },
+  })
+
+  // Notify the driver
+  await NotificationService.sendSingleNotification(userId, ride.driverId, {
+    title: "New Rating Received",
+    body: `You received a ${rating}-star rating for a ride`,
+    rideId,
+  })
+
+  return rideRating
+}
+
 export const RideServices = {
   createRide,
   getAvailableRidesForDriver,
@@ -999,4 +1069,5 @@ export const RideServices = {
   getDriverRides,
   updateRideStatus,
   toggleAutoAccept,
+  rateRide,
 }

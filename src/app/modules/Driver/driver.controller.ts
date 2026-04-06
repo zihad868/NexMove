@@ -85,9 +85,83 @@ const findNearbyDrivers = catchAsync(async (req: Request, res: Response) => {
   })
 })
 
+const getDriverById = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params
+  const driver = await DriverServices.getDriverById(id)
+
+  if (!driver) {
+    throw new ApiError(404, "Driver not found")
+  }
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Driver found",
+    data: driver,
+  })
+})
+
+/**
+ * Get driver's performance stats
+ * Query params: period (daily | monthly)
+ */
+const getDriverPerformance = catchAsync(async (req: Request, res: Response) => {
+  const userId = req.user?.id
+
+  if (!userId) {
+    throw new ApiError(401, "User not authenticated")
+  }
+
+  const period = (req.query.period as "daily" | "monthly") || "daily"
+
+  if (period !== "daily" && period !== "monthly") {
+    throw new ApiError(400, "Invalid period. Use 'daily' or 'monthly'")
+  }
+
+  const performance = await DriverServices.getDriverPerformance(userId, period)
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Driver performance fetched successfully",
+    data: performance,
+  })
+})
+
+/**
+ * Get driver's earnings
+ * Query params: period (daily | weekly | monthly)
+ */
+const getDriverEarnings = catchAsync(async (req: Request, res: Response) => {
+  const userId = req.user?.id
+
+  if (!userId) {
+    throw new ApiError(401, "User not authenticated")
+  }
+
+  const period =
+    (req.query.period as "daily" | "weekly" | "monthly") || "daily"
+
+  if (period !== "daily" && period !== "weekly" && period !== "monthly") {
+    throw new ApiError(
+      400,
+      "Invalid period. Use 'daily', 'weekly', or 'monthly'",
+    )
+  }
+
+  const earnings = await DriverServices.getDriverEarnings(userId, period)
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Driver earnings fetched successfully",
+    data: earnings,
+  })
+})
+
 export const DriverController = {
   createDriver,
   getAllDrivers,
   updateDriverLocation,
   findNearbyDrivers,
+  getDriverById,
+  getDriverPerformance,
+  getDriverEarnings,
 }

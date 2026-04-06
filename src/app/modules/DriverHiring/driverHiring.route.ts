@@ -158,39 +158,39 @@ router.get(
 // Driver routes
 router.get(
   "/available",
-  auth(UserRole.DRIVER),
+  auth(UserRole.USER),
   DriverHiringController.getAvailableHirings,
 )
 
 router.post(
   "/make-offer",
-  auth(UserRole.DRIVER),
+  auth(UserRole.USER),
   validateRequest(makeOfferSchema),
   DriverHiringController.makeOffer,
 )
 
 router.patch(
   "/:hiringId/start",
-  auth(UserRole.DRIVER),
+  auth(UserRole.USER),
   DriverHiringController.startHiring,
 )
 
 router.get(
   "/active",
-  auth(UserRole.DRIVER),
+  auth(UserRole.USER),
   DriverHiringController.getDriverActiveHirings,
 )
 
 // Shared routes (both user and driver)
 router.get(
   "/:hiringId",
-  auth(UserRole.USER, UserRole.DRIVER),
+  auth(UserRole.USER, UserRole.USER),
   DriverHiringController.getHiringDetails,
 )
 
 router.get(
   "/:hiringId/tracking",
-  auth(UserRole.USER, UserRole.DRIVER),
+  auth(UserRole.USER, UserRole.USER),
   DriverHiringController.getHiringTracking,
 )
 

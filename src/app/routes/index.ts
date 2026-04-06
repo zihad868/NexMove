@@ -10,6 +10,7 @@ import { DriverRegistrationRoutes } from "../modules/DriverRegistration/driverRe
 import { courierRoutes } from "../modules/CourierService/courier.route"
 import { freightRoutes } from "../modules/FreightService/freight.route"
 import { DriverHiringRoutes } from "../modules/DriverHiring/driverHiring.route"
+import { ChatRoutes } from "../modules/Chat/chat.route"
 
 const router = express.Router()
 
@@ -57,6 +58,10 @@ const moduleRoutes = [
   {
     path: "/admin/pricing",
     route: PricingRoutes,
+  },
+  {
+    path: "/chat",
+    route: ChatRoutes,
   },
 ]
 

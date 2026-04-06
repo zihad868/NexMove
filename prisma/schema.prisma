@@ -33,6 +33,9 @@ model User {
   freightRatings FreightRating[] @relation("UserFreightRatings")
   driverHirings DriverHiring[] @relation("UserHirings")
   hiringRatings HiringRating[] @relation("UserHiringRatings")
+  sentMessages Message[] @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+  rideRatings RideRating[] @relation("UserRideRatings")
 
   @@map("Users")
   Otp Otp[]
@@ -69,6 +72,9 @@ model Driver{
   driverHirings DriverHiring[] @relation("DriverHirings")
   driverHiringOffers DriverHiringOffer[] @relation("DriverHiringOffers")
   hiringRatings HiringRating[] @relation("DriverHiringRatings")
+
+  // Ride Rating Relation
+  rideRatings RideRating[] @relation("DriverRideRatings")
 
   @@map("Drivers")
 }
@@ -259,7 +265,9 @@ model Ride {
   offers             RideOffer[]
   stops              RideStop[]
   Notifications      Notifications[]
-  
+  rating             RideRating?
+  messages           Message[]
+
   @@map("Rides")
 }
 
@@ -850,4 +858,51 @@ enum HiringStatus {
 enum VehicleOwnership {
   USER_PROVIDES
   DRIVER_PROVIDES
+}
+
+// ============ RIDE RATING MODEL ============
+
+model RideRating {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  rideId    String   @map("ride_id") @db.ObjectId @unique
+  userId    String   @map("user_id") @db.ObjectId
+  driverId  String   @map("driver_id") @db.ObjectId
+
+  rating    Int      // 1-5 stars
+  comment   String?
+  tags      String[] @default([]) // "Friendly Driver", "Smooth Ride", "On Time", "Clean Car"
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  ride      Ride     @relation(fields: [rideId], references: [id], onDelete: Cascade)
+  user      User     @relation("UserRideRatings", fields: [userId], references: [id], onDelete: Cascade)
+  driver    Driver   @relation("DriverRideRatings", fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@map("RideRatings")
+}
+
+// ============ CHAT / MESSAGING MODEL ============
+
+model Message {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  senderId   String   @db.ObjectId
+  receiverId String   @db.ObjectId
+  content    String
+
+  // Conversation context (one of these will be set)
+  rideId     String?  @db.ObjectId
+  hiringId   String?  @db.ObjectId
+  deliveryId String?  @db.ObjectId
+  freightId  String?  @db.ObjectId
+
+  read       Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  sender     User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiver   User     @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  ride       Ride?    @relation(fields: [rideId], references: [id])
+
+  @@map("Messages")
 }

@@ -19,11 +19,34 @@ router.get(
 // Driver only - update own location
 router.post(
   "/update-location",
-  auth(UserRole.DRIVER),
+  auth(UserRole.USER),
   DriverController.updateDriverLocation
 )
 
 // Passenger only - find nearby drivers
 router.get("/nearby", auth(UserRole.USER), DriverController.findNearbyDrivers)
+
+// Driver performance stats - query param: period (daily | monthly)
+// IMPORTANT: Must be before /:id route to avoid matching "performance" as an ID
+router.get(
+  "/performance/stats",
+  auth(UserRole.USER),
+  DriverController.getDriverPerformance
+)
+
+// Driver earnings - query param: period (daily | weekly | monthly)
+// IMPORTANT: Must be before /:id route to avoid matching "earnings" as an ID
+router.get(
+  "/earnings/stats",
+  auth(UserRole.USER),
+  DriverController.getDriverEarnings
+)
+
+// Get driver by ID - must be last to avoid catching other routes
+router.get(
+  "/:id",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.USER),
+  DriverController.getDriverById
+)
 
 export const DriverRoutes = router
