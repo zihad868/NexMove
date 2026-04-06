@@ -336,7 +336,7 @@ const getDriverPerformance = async (
   // Fetch all completed courier deliveries
   const courierDeliveries = await prisma.courierDelivery.findMany({
     where: {
-      driverId: driver.id,
+      courierId: driver.id,
       status: "COMPLETED",
       completedAt: {
         gte: startDate,
@@ -344,9 +344,7 @@ const getDriverPerformance = async (
       },
     },
     include: {
-      rating: {
-        select: { rating: true },
-      },
+      rating: true,
     },
     orderBy: { completedAt: "asc" },
   })
@@ -785,7 +783,7 @@ const getDriverEarnings = async (
   // Fetch courier deliveries
   const courierDeliveries = await prisma.courierDelivery.findMany({
     where: {
-      driverId: driver.id,
+      courierId: driver.id,
       status: "COMPLETED",
       completedAt: {
         gte: startDate,
