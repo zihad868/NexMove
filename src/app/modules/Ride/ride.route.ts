@@ -83,6 +83,20 @@ router.patch(
 // User rates driver after completed ride
 router.post("/:id/rate", auth(UserRole.USER), RideController.rateRide)
 
+// User makes counter-offer to drivers
+router.post(
+  "/:id/user-counter-offer",
+  auth(UserRole.USER),
+  RideController.userCounterOffer,
+)
+
+// User selects a driver from all offers
+router.post(
+  "/:id/select-driver",
+  auth(UserRole.USER),
+  RideController.selectDriver,
+)
+
 // Get ride by ID
 router.get(
   "/:id",

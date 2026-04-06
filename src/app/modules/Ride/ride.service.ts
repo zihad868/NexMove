@@ -12,6 +12,8 @@ import {
   ICounterOfferRequest,
   IAcceptOfferRequest,
   IAcceptRideRequest,
+  IUserCounterOfferRequest,
+  ISelectDriverRequest,
 } from "./ride.interface"
 import { locationTrackingService } from "../Location/location-tracking.service"
 import { pricingHelper } from "../../utils/pricingHelper"
@@ -514,13 +516,16 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
 }
 
 /**
- * Driver accepts the original price (no negotiation)
+ * Driver accepts the ride at user's original price
+ * Creates an offer at the user's price - does NOT immediately assign driver
+ * Multiple drivers can accept, user will choose later
  */
 const acceptRideDirectly = async (payload: IAcceptRideRequest) => {
   const { driverId, rideId } = payload
 
   const ride = await prisma.ride.findUnique({
     where: { id: rideId },
+    include: { user: true },
   })
 
   if (!ride) {
@@ -534,71 +539,78 @@ const acceptRideDirectly = async (payload: IAcceptRideRequest) => {
     throw new ApiError(400, "Ride is no longer available")
   }
 
-  if (ride.driverId && ride.driverId !== driverId) {
-    throw new ApiError(400, "Ride already assigned to another driver")
+  if (ride.driverId) {
+    throw new ApiError(400, "Ride already assigned to a driver")
   }
 
-  // Assign ride to driver
-  const updatedRide = await prisma.ride.update({
-    where: { id: rideId },
-    data: {
+  // Check if driver already made an offer for this ride
+  const existingOffer = await prisma.rideOffer.findFirst({
+    where: {
+      rideId,
       driverId,
-      finalPrice: ride.offeredPrice,
-      status: RideStatus.ACCEPTED,
-    },
-    include: {
-      user: true,
-      driver: {
-        include: {
-          user: true,
-        },
-      },
-    },
-  })
-
-  // Remove timeout job since ride is now accepted
-  await rideTimeoutQueue.remove(`ride-timeout-${rideId}`)
-  console.log(`Removed timeout job for accepted ride ${rideId}`)
-
-  // Reject all pending offers
-  const pendingOffers = await prisma.rideOffer.findMany({
-    where: {
-      rideId,
       status: OfferStatus.PENDING,
     },
   })
 
-  await prisma.rideOffer.updateMany({
-    where: {
-      rideId,
-      status: OfferStatus.PENDING,
-    },
-    data: {
-      status: OfferStatus.REJECTED,
-    },
-  })
+  if (existingOffer) {
+    throw new ApiError(400, "You have already made an offer for this ride")
+  }
 
-  // Notify driver about acceptance
+  // Validate driver
   const driver = await prisma.driver.findUnique({
     where: { id: driverId },
     include: { user: true },
   })
 
-  if (driver) {
-    // Set driver status to IN_RIDE
-    await locationTrackingService.setDriverStatus(driverId, "IN_RIDE")
-    await NotificationService.sendSingleNotification(
-      updatedRide.userId,
-      driver.userId,
-      {
-        title: "Offer Accepted",
-        body: `${updatedRide.user.name} has accepted your offer`,
-        rideId,
-      },
-    )
+  if (!driver) {
+    throw new ApiError(404, "Driver not found")
   }
 
-  return updatedRide
+  // Create offer at user's original price
+  const offer = await prisma.rideOffer.create({
+    data: {
+      rideId,
+      driverId,
+      offeredPrice: ride.offeredPrice || ride.basePriceGenerated,
+      message: "I accept your offered price",
+      status: OfferStatus.PENDING,
+    },
+    include: {
+      driver: {
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              phoneNumber: true,
+            },
+          },
+        },
+      },
+    },
+  })
+
+  // Update ride status to NEGOTIATING if it was PENDING
+  if (ride.status === RideStatus.PENDING) {
+    await prisma.ride.update({
+      where: { id: rideId },
+      data: { status: RideStatus.NEGOTIATING },
+    })
+  }
+
+  // Notify user about the acceptance
+  await NotificationService.sendSingleNotification(
+    driver.user.id,
+    ride.userId,
+    {
+      title: "Driver Accepted Your Ride",
+      body: `${driver.user.name} is ready to take your ride at ₦${offer.offeredPrice}`,
+      rideId,
+      offerId: offer.id,
+    },
+  )
+
+  return offer
 }
 
 /**
@@ -1058,12 +1070,254 @@ const rateRide = async (payload: {
   return rideRating
 }
 
+/**
+ * User makes counter-offer to specific drivers
+ * User can adjust price (increase/decrease) and send to one or multiple drivers
+ */
+const userCounterOffer = async (payload: IUserCounterOfferRequest) => {
+  const { userId, rideId, driverIds, offeredPrice, message } = payload
+
+  // Validate ride ownership
+  const ride = await prisma.ride.findFirst({
+    where: {
+      id: rideId,
+      userId,
+    },
+  })
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found or unauthorized")
+  }
+
+  if (ride.status === RideStatus.ACCEPTED || ride.status === RideStatus.IN_PROGRESS) {
+    throw new ApiError(400, "Ride is no longer available for negotiation")
+  }
+
+  if (ride.driverId) {
+    throw new ApiError(400, "Ride already assigned to a driver")
+  }
+
+  if (offeredPrice <= 0) {
+    throw new ApiError(400, "Offered price must be greater than 0")
+  }
+
+  // Validate all drivers exist
+  const drivers = await prisma.driver.findMany({
+    where: {
+      id: { in: driverIds },
+    },
+    include: {
+      user: true,
+    },
+  })
+
+  if (drivers.length !== driverIds.length) {
+    throw new ApiError(404, "One or more drivers not found")
+  }
+
+  // Update ride's offered price
+  await prisma.ride.update({
+    where: { id: rideId },
+    data: {
+      offeredPrice,
+      status: RideStatus.NEGOTIATING,
+    },
+  })
+
+  // Send notifications to all selected drivers
+  const driverUserIds = drivers.map((driver) => driver.userId)
+
+  await NotificationService.sendNotificationToMultipleUsers(
+    userId,
+    driverUserIds,
+    {
+      title: "New Counter-Offer",
+      body: `User adjusted price to ₦${offeredPrice}. ${message || ""}`,
+      rideId,
+      offeredPrice,
+      message,
+    },
+  )
+
+  return {
+    rideId,
+    offeredPrice,
+    notifiedDrivers: drivers.length,
+    drivers: drivers.map((d) => ({
+      id: d.id,
+      name: d.user.name,
+      phoneNumber: d.user.phoneNumber,
+    })),
+  }
+}
+
+/**
+ * User selects a driver from all available offers
+ * This is the final step - assigns the ride to chosen driver
+ */
+const selectDriver = async (payload: ISelectDriverRequest) => {
+  const { userId, rideId, driverId } = payload
+
+  // Validate ride ownership
+  const ride = await prisma.ride.findFirst({
+    where: {
+      id: rideId,
+      userId,
+    },
+    include: {
+      user: true,
+    },
+  })
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found or unauthorized")
+  }
+
+  if (ride.driverId) {
+    throw new ApiError(400, "Ride already assigned to a driver")
+  }
+
+  if (ride.status === RideStatus.ACCEPTED || ride.status === RideStatus.IN_PROGRESS) {
+    throw new ApiError(400, "Ride is no longer available")
+  }
+
+  // Check if driver has a pending offer for this ride
+  const driverOffer = await prisma.rideOffer.findFirst({
+    where: {
+      rideId,
+      driverId,
+      status: OfferStatus.PENDING,
+    },
+  })
+
+  if (!driverOffer) {
+    throw new ApiError(404, "No pending offer from this driver")
+  }
+
+  // Validate driver exists
+  const driver = await prisma.driver.findUnique({
+    where: { id: driverId },
+    include: { user: true },
+  })
+
+  if (!driver) {
+    throw new ApiError(404, "Driver not found")
+  }
+
+  // Accept the selected driver's offer and reject all others
+  await prisma.$transaction([
+    // Accept selected driver's offer
+    prisma.rideOffer.update({
+      where: { id: driverOffer.id },
+      data: { status: OfferStatus.ACCEPTED },
+    }),
+    // Reject all other pending offers
+    prisma.rideOffer.updateMany({
+      where: {
+        rideId,
+        id: { not: driverOffer.id },
+        status: OfferStatus.PENDING,
+      },
+      data: { status: OfferStatus.REJECTED },
+    }),
+    // Assign driver to ride
+    prisma.ride.update({
+      where: { id: rideId },
+      data: {
+        driverId,
+        finalPrice: driverOffer.offeredPrice,
+        status: RideStatus.ACCEPTED,
+      },
+    }),
+  ])
+
+  // Remove timeout job since ride is now accepted
+  await rideTimeoutQueue.remove(`ride-timeout-${rideId}`)
+  console.log(`Removed timeout job for accepted ride ${rideId}`)
+
+  // Set driver status to IN_RIDE
+  await locationTrackingService.setDriverStatus(driverId, "IN_RIDE")
+
+  // Get updated ride with all details
+  const updatedRide = await prisma.ride.findUnique({
+    where: { id: rideId },
+    include: {
+      user: true,
+      driver: {
+        include: {
+          user: true,
+        },
+      },
+      stops: {
+        orderBy: {
+          sequence: "asc",
+        },
+      },
+      offers: {
+        include: {
+          driver: {
+            include: {
+              user: true,
+            },
+          },
+        },
+        orderBy: {
+          createdAt: "desc",
+        },
+      },
+    },
+  })
+
+  // Notify selected driver
+  await NotificationService.sendSingleNotification(
+    userId,
+    driver.userId,
+    {
+      title: "You Got the Ride!",
+      body: `${ride.user.name} selected you for the ride at ₦${driverOffer.offeredPrice}`,
+      rideId,
+    },
+  )
+
+  // Notify rejected drivers
+  const rejectedOffers = await prisma.rideOffer.findMany({
+    where: {
+      rideId,
+      status: OfferStatus.REJECTED,
+      id: { not: driverOffer.id },
+    },
+    include: {
+      driver: {
+        include: {
+          user: true,
+        },
+      },
+    },
+  })
+
+  for (const offer of rejectedOffers) {
+    await NotificationService.sendSingleNotification(
+      userId,
+      offer.driver.userId,
+      {
+        title: "Offer Not Selected",
+        body: "User selected another driver for this ride",
+        rideId,
+      },
+    )
+  }
+
+  return updatedRide
+}
+
 export const RideServices = {
   createRide,
   getAvailableRidesForDriver,
   makeCounterOffer,
   acceptCounterOffer,
   acceptRideDirectly,
+  userCounterOffer,
+  selectDriver,
   getRideById,
   getUserRides,
   getDriverRides,

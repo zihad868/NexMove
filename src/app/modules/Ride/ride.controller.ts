@@ -295,6 +295,72 @@ const rateRide = catchAsync(async (req: Request, res: Response) => {
   })
 })
 
+/**
+ * User makes counter-offer to selected drivers
+ * POST /rides/:id/user-counter-offer
+ */
+const userCounterOffer = catchAsync(async (req: Request, res: Response) => {
+  const userId = req.user?.id
+  const { id: rideId } = req.params
+  const { driverIds, offeredPrice, message } = req.body
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
+
+  if (!driverIds || !Array.isArray(driverIds) || driverIds.length === 0) {
+    throw new ApiError(400, "driverIds must be a non-empty array")
+  }
+
+  if (!offeredPrice || typeof offeredPrice !== "number") {
+    throw new ApiError(400, "offeredPrice is required and must be a number")
+  }
+
+  const result = await RideServices.userCounterOffer({
+    userId,
+    rideId,
+    driverIds,
+    offeredPrice,
+    message,
+  })
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Counter-offer sent to drivers successfully",
+    data: result,
+  })
+})
+
+/**
+ * User selects a driver from all available offers
+ * POST /rides/:id/select-driver
+ */
+const selectDriver = catchAsync(async (req: Request, res: Response) => {
+  const userId = req.user?.id
+  const { id: rideId } = req.params
+  const { driverId } = req.body
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
+
+  if (!driverId || typeof driverId !== "string") {
+    throw new ApiError(400, "driverId is required")
+  }
+
+  const ride = await RideServices.selectDriver({
+    userId,
+    rideId,
+    driverId,
+  })
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Driver selected successfully",
+    data: ride,
+  })
+})
+
 export const RideController = {
   createRide,
   getAvailableRides,
@@ -307,4 +373,6 @@ export const RideController = {
   updateRideStatus,
   toggleAutoAccept,
   rateRide,
+  userCounterOffer,
+  selectDriver,
 }

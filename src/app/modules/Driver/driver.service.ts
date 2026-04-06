@@ -326,7 +326,7 @@ const getDriverPerformance = async (
       },
     },
     include: {
-      rideRatings: {
+      rating: {
         select: { rating: true },
       },
     },
@@ -337,40 +337,22 @@ const getDriverPerformance = async (
   const courierDeliveries = await prisma.courierDelivery.findMany({
     where: {
       driverId: driver.id,
-      status: "DELIVERED",
-      deliveredAt: {
+      status: "COMPLETED",
+      completedAt: {
         gte: startDate,
         lte: endDate,
       },
     },
     include: {
-      deliveryRatings: {
+      rating: {
         select: { rating: true },
       },
     },
-    orderBy: { deliveredAt: "asc" },
+    orderBy: { completedAt: "asc" },
   })
 
   // Fetch all completed freight deliveries
   const freightDeliveries = await prisma.freightDelivery.findMany({
-    where: {
-      driverId: driver.id,
-      status: "DELIVERED",
-      deliveredAt: {
-        gte: startDate,
-        lte: endDate,
-      },
-    },
-    include: {
-      freightRatings: {
-        select: { rating: true },
-      },
-    },
-    orderBy: { deliveredAt: "asc" },
-  })
-
-  // Fetch all completed hirings
-  const hirings = await prisma.driverHiring.findMany({
     where: {
       driverId: driver.id,
       status: "COMPLETED",
@@ -380,7 +362,25 @@ const getDriverPerformance = async (
       },
     },
     include: {
-      hiringRatings: {
+      rating: {
+        select: { rating: true },
+      },
+    },
+    orderBy: { completedAt: "asc" },
+  })
+
+  // Fetch all completed hirings
+  const hirings = await prisma.driverHiring.findMany({
+    where: {
+      hiredDriverId: driver.id,
+      status: "COMPLETED",
+      completedAt: {
+        gte: startDate,
+        lte: endDate,
+      },
+    },
+    include: {
+      rating: {
         select: { rating: true },
       },
     },
@@ -475,7 +475,7 @@ const getDriverPerformance = async (
           (1000 * 60)
         : 0 // minutes
 
-    const rating = ride.rideRatings[0]?.rating || 0
+    const rating = ride.rating?.rating || 0
 
     if (period === "daily" && ride.completedAt) {
       const dayKey = getDayKey(new Date(ride.completedAt))
@@ -499,21 +499,21 @@ const getDriverPerformance = async (
     const distance = calculateDistance(
       delivery.pickupLat,
       delivery.pickupLng,
-      delivery.dropoffLat,
-      delivery.dropoffLng,
+      delivery.destinationLat,
+      delivery.destinationLng,
     )
 
     const duration =
-      delivery.acceptedAt && delivery.deliveredAt
-        ? (new Date(delivery.deliveredAt).getTime() -
-            new Date(delivery.acceptedAt).getTime()) /
+      delivery.startedAt && delivery.completedAt
+        ? (new Date(delivery.completedAt).getTime() -
+            new Date(delivery.startedAt).getTime()) /
           (1000 * 60)
         : 0
 
-    const rating = delivery.deliveryRatings[0]?.rating || 0
+    const rating = delivery.rating?.rating || 0
 
-    if (period === "daily" && delivery.deliveredAt) {
-      const dayKey = getDayKey(new Date(delivery.deliveredAt))
+    if (period === "daily" && delivery.completedAt) {
+      const dayKey = getDayKey(new Date(delivery.completedAt))
       if (dayWiseData[dayKey]) {
         dayWiseData[dayKey].deliveries++
         dayWiseData[dayKey].distance += distance
@@ -534,21 +534,21 @@ const getDriverPerformance = async (
     const distance = calculateDistance(
       delivery.pickupLat,
       delivery.pickupLng,
-      delivery.dropoffLat,
-      delivery.dropoffLng,
+      delivery.destinationLat,
+      delivery.destinationLng,
     )
 
     const duration =
-      delivery.acceptedAt && delivery.deliveredAt
-        ? (new Date(delivery.deliveredAt).getTime() -
-            new Date(delivery.acceptedAt).getTime()) /
+      delivery.startedAt && delivery.completedAt
+        ? (new Date(delivery.completedAt).getTime() -
+            new Date(delivery.startedAt).getTime()) /
           (1000 * 60)
         : 0
 
-    const rating = delivery.freightRatings[0]?.rating || 0
+    const rating = delivery.rating?.rating || 0
 
-    if (period === "daily" && delivery.deliveredAt) {
-      const dayKey = getDayKey(new Date(delivery.deliveredAt))
+    if (period === "daily" && delivery.completedAt) {
+      const dayKey = getDayKey(new Date(delivery.completedAt))
       if (dayWiseData[dayKey]) {
         dayWiseData[dayKey].deliveries++
         dayWiseData[dayKey].distance += distance
@@ -568,13 +568,13 @@ const getDriverPerformance = async (
   hirings.forEach((hiring) => {
     const distance = 0 // Hiring doesn't have pickup/dropoff, could be multiple trips
     const duration =
-      hiring.startTime && hiring.completedAt
+      hiring.startedAt && hiring.completedAt
         ? (new Date(hiring.completedAt).getTime() -
-            new Date(hiring.startTime).getTime()) /
+            new Date(hiring.startedAt).getTime()) /
           (1000 * 60)
         : 0
 
-    const rating = hiring.hiringRatings[0]?.rating || 0
+    const rating = hiring.rating?.rating || 0
 
     if (period === "daily" && hiring.completedAt) {
       const dayKey = getDayKey(new Date(hiring.completedAt))
@@ -617,8 +617,8 @@ const getDriverPerformance = async (
         calculateDistance(
           d.pickupLat,
           d.pickupLng,
-          d.dropoffLat,
-          d.dropoffLng,
+          d.destinationLat,
+          d.destinationLng,
         ),
       0,
     ) +
@@ -628,19 +628,17 @@ const getDriverPerformance = async (
         calculateDistance(
           f.pickupLat,
           f.pickupLng,
-          f.dropoffLat,
-          f.dropoffLng,
+          f.destinationLat,
+          f.destinationLng,
         ),
       0,
     )
 
   const allRatings = [
-    ...rides.flatMap((r) => r.rideRatings.map((rt) => rt.rating)),
-    ...courierDeliveries.flatMap((d) =>
-      d.deliveryRatings.map((rt) => rt.rating),
-    ),
-    ...freightDeliveries.flatMap((f) => f.freightRatings.map((rt) => rt.rating)),
-    ...hirings.flatMap((h) => h.hiringRatings.map((rt) => rt.rating)),
+    ...rides.map((r) => r.rating?.rating).filter((r): r is number => r !== undefined),
+    ...courierDeliveries.map((d) => d.rating?.rating).filter((r): r is number => r !== undefined),
+    ...freightDeliveries.map((f) => f.rating?.rating).filter((f): f is number => f !== undefined),
+    ...hirings.map((h) => h.rating?.rating).filter((r): r is number => r !== undefined),
   ]
 
   const averageRating =
@@ -662,27 +660,27 @@ const getDriverPerformance = async (
           (1000 * 60),
       ),
     ...courierDeliveries
-      .filter((d) => d.acceptedAt && d.deliveredAt)
+      .filter((d) => d.startedAt && d.completedAt)
       .map(
         (d) =>
-          (new Date(d.deliveredAt!).getTime() -
-            new Date(d.acceptedAt!).getTime()) /
+          (new Date(d.completedAt!).getTime() -
+            new Date(d.startedAt!).getTime()) /
           (1000 * 60),
       ),
     ...freightDeliveries
-      .filter((f) => f.acceptedAt && f.deliveredAt)
+      .filter((f) => f.startedAt && f.completedAt)
       .map(
         (f) =>
-          (new Date(f.deliveredAt!).getTime() -
-            new Date(f.acceptedAt!).getTime()) /
+          (new Date(f.completedAt!).getTime() -
+            new Date(f.startedAt!).getTime()) /
           (1000 * 60),
       ),
     ...hirings
-      .filter((h) => h.startTime && h.completedAt)
+      .filter((h) => h.startedAt && h.completedAt)
       .map(
         (h) =>
           (new Date(h.completedAt!).getTime() -
-            new Date(h.startTime!).getTime()) /
+            new Date(h.startedAt!).getTime()) /
           (1000 * 60),
       ),
   ]
@@ -788,40 +786,40 @@ const getDriverEarnings = async (
   const courierDeliveries = await prisma.courierDelivery.findMany({
     where: {
       driverId: driver.id,
-      status: "DELIVERED",
-      deliveredAt: {
+      status: "COMPLETED",
+      completedAt: {
         gte: startDate,
         lte: endDate,
       },
     },
     select: {
       finalPrice: true,
-      deliveredAt: true,
+      completedAt: true,
     },
-    orderBy: { deliveredAt: "asc" },
+    orderBy: { completedAt: "asc" },
   })
 
   // Fetch freight deliveries
   const freightDeliveries = await prisma.freightDelivery.findMany({
     where: {
       driverId: driver.id,
-      status: "DELIVERED",
-      deliveredAt: {
+      status: "COMPLETED",
+      completedAt: {
         gte: startDate,
         lte: endDate,
       },
     },
     select: {
       finalPrice: true,
-      deliveredAt: true,
+      completedAt: true,
     },
-    orderBy: { deliveredAt: "asc" },
+    orderBy: { completedAt: "asc" },
   })
 
   // Fetch hiring services
   const hirings = await prisma.driverHiring.findMany({
     where: {
-      driverId: driver.id,
+      hiredDriverId: driver.id,
       status: "COMPLETED",
       completedAt: {
         gte: startDate,
@@ -880,8 +878,8 @@ const getDriverEarnings = async (
 
     // Process courier
     courierDeliveries.forEach((delivery) => {
-      if (delivery.deliveredAt && delivery.finalPrice) {
-        const dayKey = getDayKey(new Date(delivery.deliveredAt))
+      if (delivery.completedAt && delivery.finalPrice) {
+        const dayKey = getDayKey(new Date(delivery.completedAt))
         if (dayWiseData[dayKey] !== undefined) {
           dayWiseData[dayKey] += delivery.finalPrice
         }
@@ -890,8 +888,8 @@ const getDriverEarnings = async (
 
     // Process freight
     freightDeliveries.forEach((delivery) => {
-      if (delivery.deliveredAt && delivery.finalPrice) {
-        const dayKey = getDayKey(new Date(delivery.deliveredAt))
+      if (delivery.completedAt && delivery.finalPrice) {
+        const dayKey = getDayKey(new Date(delivery.completedAt))
         if (dayWiseData[dayKey] !== undefined) {
           dayWiseData[dayKey] += delivery.finalPrice
         }

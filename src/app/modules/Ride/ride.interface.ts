@@ -39,3 +39,17 @@ export interface IAcceptRideRequest {
   driverId: string
   rideId: string
 }
+
+export interface IUserCounterOfferRequest {
+  userId: string
+  rideId: string
+  driverIds: string[] // Can send to multiple drivers
+  offeredPrice: number
+  message?: string
+}
+
+export interface ISelectDriverRequest {
+  userId: string
+  rideId: string
+  driverId: string // Selected driver who will get the ride
+}
