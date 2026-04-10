@@ -25,6 +25,8 @@ const createUserIntoDb = async (
     },
   })
 
+  console.log("Register ---->")
+
   if (existingUser) {
     if (existingUser.email === payload.email) {
       throw new ApiError(
@@ -33,15 +35,11 @@ const createUserIntoDb = async (
       )
     }
   }
-  const hashedPassword: string = await bcrypt.hash(
-    payload.password,
-    Number(config.bcrypt_salt_rounds),
-  )
 
   payload.role = role
 
   const result = await prismaClient.user.create({
-    data: { ...payload, password: hashedPassword },
+    data: { ...payload },
     select: {
       id: true,
       name: true,

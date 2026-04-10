@@ -20,7 +20,7 @@ const loginUser = async (payload: { email: string; password: string }) => {
     throw new ApiError(httpStatus.UNAUTHORIZED, "User is not verified!")
   }
 
-  if (!userData?.email) {
+  if (!userData?.email || !userData?.password) {
     throw new ApiError(
       httpStatus.NOT_FOUND,
       "User not found! with this email " + payload.email,
@@ -187,7 +187,7 @@ const changePassword = async (
     where: { id: decodedToken?.id },
   })
 
-  if (!user) {
+  if (!user || !user.password) {
     throw new ApiError(404, "User not found")
   }
 

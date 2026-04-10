@@ -13,7 +13,7 @@ model User {
   email        String     @unique
   phoneNumber  String?
   profileImage String?
-  password     String
+  password     String?
   isVerified   Boolean    @default(false)
   needsPasswordChange Boolean @default(false)
   customerId   String?    // Stripe Customer ID
