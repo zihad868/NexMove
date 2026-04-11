@@ -90,6 +90,18 @@ const sendOtp = catchAsync(async (req: Request, res: Response) => {
   })
 })
 
+const sendOtpPhoneNumber = catchAsync(async (req: Request, res: Response) => {
+  const id = req.user.id
+  const { phoneNumber } = req.body
+  const otp = await AuthServices.sendOtpPhoneNumber(id,phoneNumber)
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "OTP sent successfully",
+    data: otp,
+  })
+})
+
 export const verifyForgetPassword = catchAsync(
   async (req: Request, res: Response) => {
     const result = await AuthServices.verifyForgetPassword(req.body)
@@ -110,5 +122,6 @@ export const AuthController = {
   forgotPassword,
   resetPassword,
   sendOtp,
+  sendOtpPhoneNumber,
   verifyForgetPassword,
 }

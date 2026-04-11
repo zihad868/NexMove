@@ -26,6 +26,13 @@ export default {
     smtp_key: process.env.BREVO_SMTP_KEY,
   },
 
+  twilio: {
+    authToken: process.env.TWILIO_AUTH_TOKEN,
+    accountSid: process.env.TWILIO_ACCOUNT_SID,
+    phoneNumber: process.env.TWILIO_PHONE_NUMBER,
+    serviceSid: process.env.TWILIO_SERVICE_SID,
+  },
+
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
 
   DO_SPACES_ENDPOINT: process.env.DO_SPACE_ENDPOINT,

@@ -25,7 +25,9 @@ const createUserIntoDb = async (
     },
   })
 
-  console.log("Register ---->")
+
+  
+  
 
   if (existingUser) {
     if (existingUser.email === payload.email) {

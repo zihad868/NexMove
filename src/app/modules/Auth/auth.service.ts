@@ -7,6 +7,9 @@ import ApiError from "../../../errors/ApiErrors"
 import { UserStatus } from "@prisma/client"
 import httpStatus from "http-status"
 import { sendEmail } from "../../utils/sendEmail"
+import Twilio from "twilio";
+
+const client = Twilio(config.twilio.accountSid, config.twilio.authToken);
 
 // user login
 const loginUser = async (payload: { email: string; password: string }) => {
@@ -63,6 +66,8 @@ const sendOtp = async (email: string, skipEmail: boolean = false) => {
     orderBy: { createdAt: "desc" },
   })
 
+  console.log("OTP ---->", otp)
+
   if (existingOtp) {
     await prisma.otp.update({
       where: { id: existingOtp.id },
@@ -99,6 +104,61 @@ const sendOtp = async (email: string, skipEmail: boolean = false) => {
 
   return otp
 }
+
+const sendOtpPhoneNumber = async (id: string,phoneNumber: string) => {
+  const user = await prisma.user.findUnique({ where: { id: id } });
+
+
+  if (!phoneNumber.startsWith("+")) {
+    throw new ApiError(
+      httpStatus.BAD_REQUEST,
+      "Phone number must start with + and country code",
+    );
+  }
+
+  const channel = "sms";
+
+  console.log(channel)
+
+  try {
+    // Send OTP
+    const verification = await client.verify.v2
+      .services(`${config.twilio.serviceSid}`)
+      .verifications.create({ to: phoneNumber, channel });
+
+
+    return {
+      message: "OTP sent successfully",
+      status: verification.status, // usually "pending"
+    };
+  } catch (error: any) {
+    console.error("Twilio OTP Error:", error.code, error.message);
+
+    switch (error.code) {
+      case 60200:
+        throw new ApiError(
+          httpStatus.BAD_REQUEST,
+          "Invalid phone number format",
+        );
+      case 60202:
+      case 60203:
+        throw new ApiError(
+          httpStatus.TOO_MANY_REQUESTS,
+          "Too many OTP requests. Try later.",
+        );
+      case 60205:
+        throw new ApiError(
+          httpStatus.BAD_REQUEST,
+          "SMS not supported for this number",
+        );
+      default:
+        throw new ApiError(
+          httpStatus.INTERNAL_SERVER_ERROR,
+          "Failed to send OTP.",
+        );
+    }
+  }
+};
 
 const checkOtp = async (email: string, otp: string) => {
   const user = await prisma.user.findUnique({
@@ -299,4 +359,5 @@ export const AuthServices = {
   forgotPassword,
   resetPassword,
   verifyForgetPassword,
+  sendOtpPhoneNumber
 }
