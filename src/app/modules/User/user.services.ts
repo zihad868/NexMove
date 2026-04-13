@@ -131,6 +131,7 @@ const getUsersFromDb = async (query: any) => {
 
 // update profile by user won profile uisng token or email and id
 const updateProfile = async (user: User, payload: User) => {
+  let password = ""
   const userInfo = await prisma.user.findUnique({
     where: {
       email: user.email,
@@ -142,6 +143,11 @@ const updateProfile = async (user: User, payload: User) => {
     throw new ApiError(404, "User not found")
   }
 
+  if (payload.password) {
+    password = await bcrypt.hash(payload.password, 10)
+  }
+  
+
   // Update the user profile with the new information
   const result = await prisma.user.update({
     where: {
@@ -149,9 +155,8 @@ const updateProfile = async (user: User, payload: User) => {
     },
     data: {
       name: payload.name || userInfo.name,
-      email: payload.email || userInfo.email,
       profileImage: payload.profileImage || userInfo.profileImage,
-      phoneNumber: payload.phoneNumber || userInfo.phoneNumber,
+      ...(payload.password && { password: password }),
     },
     select: {
       id: true,
