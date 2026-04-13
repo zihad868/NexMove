@@ -46,6 +46,10 @@ export class DriverHiringService {
           pickupLng: payload.pickupLng,
           pickupAddress: payload.pickupAddress,
 
+          destinationLat: payload.destinationLat,
+          destinationLng: payload.destinationLng,
+          destinationAddress: payload.destinationAddress,
+
           vehicleOwnership: payload.vehicleOwnership,
 
           // If user provides vehicle, create nested record

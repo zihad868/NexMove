@@ -14,6 +14,11 @@ export interface ICreateHiringRequest {
   pickupLng: number
   pickupAddress: string
 
+  // Destination
+  destinationLat: number
+  destinationLng: number
+  destinationAddress: string
+
   // Stops (optional)
   stops?: Array<{
     sequence: number

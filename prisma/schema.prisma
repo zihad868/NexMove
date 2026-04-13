@@ -694,7 +694,7 @@ model FreightRating {
 model DriverHiring {
   id                 String             @id @default(auto()) @map("_id") @db.ObjectId
   userId             String             @map("user_id") @db.ObjectId
-  hiredDriverId      String?            @map("hired_driver_id") @db.ObjectId
+  hiredDriverId      String?             @map("hired_driver_id") @db.ObjectId
   
   // Hiring Duration
   startDateTime      DateTime           // When hiring starts
@@ -706,7 +706,12 @@ model DriverHiring {
   pickupLat          Float
   pickupLng          Float
   pickupAddress      String?
-  
+
+  // Destination
+  destinationLat          Float?
+  destinationLng          Float?
+  destinationAddress      String?
+
   stops              DriverHiringStop[]
   
   // Vehicle Details (User's car OR Driver provides)
@@ -716,10 +721,12 @@ model DriverHiring {
   userVehicle        HiringVehicleInfo?
   
   // If driver provides vehicle (selected by user)
-  requestedVehicleType String?          // SUV, Sedan, etc.
-  requestedCarBrand    String?          // Lexus, Toyota, etc.
-  requestedCarModel    String?          // RX-350, Camry, etc.
-  requestedTransmission String?         // Automatic, Manual
+  requestedVehicleType   String?          // SUV, Sedan, etc.
+  requestedCarBrand      String?          // Lexus, Toyota, etc.
+  requestedCarModel      String?          // RX-350, Camry, etc.
+  requestedTransmission  String?         // Automatic, Manual
+  carPicture             String[]
+  specialRequest         String?
   
   // Pricing
   dailyRate          Float              // Rate per day
