@@ -1,14 +1,14 @@
-import { DriverHiring, DriverHiringOffer, HiringRating } from "@prisma/client"
-import prisma from "../../../shared/prisma"
-import ApiError from "../../../errors/ApiErrors"
+import { DriverHiring, DriverHiringOffer, HiringRating } from "@prisma/client";
+import prisma from "../../../shared/prisma";
+import ApiError from "../../../errors/ApiErrors";
 import {
   ICreateHiringRequest,
   IMakeHiringOfferRequest,
   IAcceptHiringOfferRequest,
   ICompleteHiringRequest,
   IRateHiringRequest,
-} from "./driverHiring.interface"
-import { NotificationService } from "../Notification/notification.service"
+} from "./driverHiring.interface";
+import { NotificationService } from "../Notification/notification.service";
 
 export class DriverHiringService {
   /**
@@ -19,18 +19,18 @@ export class DriverHiringService {
   ): Promise<DriverHiring> {
     try {
       // Calculate duration
-      const start = new Date(payload.startDateTime)
-      const end = new Date(payload.endDateTime)
-      const diffMs = end.getTime() - start.getTime()
-      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
+      const start = new Date(payload.startDateTime);
+      const end = new Date(payload.endDateTime);
+      const diffMs = end.getTime() - start.getTime();
+      const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
       const diffHours = Math.floor(
         (diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60),
-      )
+      );
 
       // Calculate pricing (base daily rate example: ₦30,000/day)
-      const baseDailyRate = 30000
+      const baseDailyRate = 30000;
       const totalEstimatedCost =
-        diffDays * baseDailyRate + diffHours * (baseDailyRate / 24)
+        diffDays * baseDailyRate + diffHours * (baseDailyRate / 24);
 
       // Create hiring request
       const hiring = await prisma.driverHiring.create({
@@ -85,6 +85,7 @@ export class DriverHiringService {
           offeredPrice: payload.offeredPrice || totalEstimatedCost,
           autoAcceptEnabled: payload.autoAcceptEnabled || false,
           autoAcceptPrice: payload.autoAcceptPrice,
+          carPictures: payload.carPictures || [],
 
           paymentMethod: payload.paymentMethod,
           specialRequests: payload.specialRequests,
@@ -110,14 +111,14 @@ export class DriverHiringService {
           userVehicle: true,
           stops: true,
         },
-      })
+      });
 
-      return hiring
+      return hiring;
     } catch (error) {
       throw new ApiError(
         400,
         `Failed to create hiring: ${(error as Error).message}`,
-      )
+      );
     }
   }
 
@@ -130,7 +131,7 @@ export class DriverHiringService {
     limit: number = 10,
   ) {
     try {
-      const skip = (page - 1) * limit
+      const skip = (page - 1) * limit;
 
       const [hirings, total] = await Promise.all([
         prisma.driverHiring.findMany({
@@ -160,19 +161,19 @@ export class DriverHiringService {
             hiredDriverId: null,
           },
         }),
-      ])
+      ]);
 
       return {
         hirings,
         total,
         page,
         limit,
-      }
+      };
     } catch (error) {
       throw new ApiError(
         400,
         `Failed to fetch available hirings: ${(error as Error).message}`,
-      )
+      );
     }
   }
 
@@ -186,14 +187,14 @@ export class DriverHiringService {
       // Check if hiring exists
       const hiring = await prisma.driverHiring.findUnique({
         where: { id: payload.hiringId },
-      })
+      });
 
       if (!hiring) {
-        throw new ApiError(404, "Hiring request not found")
+        throw new ApiError(404, "Hiring request not found");
       }
 
       if (hiring.status !== "PENDING") {
-        throw new ApiError(400, "Hiring request is no longer available")
+        throw new ApiError(400, "Hiring request is no longer available");
       }
 
       // Check if driver already made an offer
@@ -202,13 +203,13 @@ export class DriverHiringService {
           hiringId: payload.hiringId,
           driverId: payload.driverId,
         },
-      })
+      });
 
       if (existingOffer) {
         throw new ApiError(
           400,
           "You have already made an offer on this hiring request",
-        )
+        );
       }
 
       // Validate offered price
@@ -216,7 +217,7 @@ export class DriverHiringService {
         throw new ApiError(
           400,
           "Offered daily rate is too low (must be at least 70% of base rate)",
-        )
+        );
       }
 
       // Create offer
@@ -231,7 +232,7 @@ export class DriverHiringService {
           vehicleDetails: payload.vehicleDetails,
           status: "PENDING",
         },
-      })
+      });
 
       // Check if auto-accept is enabled
       if (
@@ -243,7 +244,7 @@ export class DriverHiringService {
         await this.acceptOffer({
           offerId: offer.id,
           userId: hiring.userId,
-        })
+        });
       } else {
         // Send notification to user
         await NotificationService.sendSingleNotification(
@@ -254,16 +255,16 @@ export class DriverHiringService {
             body: `A driver has made an offer of ₦${payload.dailyRate}/day`,
             hiringId: payload.hiringId,
           },
-        )
+        );
       }
 
-      return offer
+      return offer;
     } catch (error) {
-      if (error instanceof ApiError) throw error
+      if (error instanceof ApiError) throw error;
       throw new ApiError(
         400,
         `Failed to make offer: ${(error as Error).message}`,
-      )
+      );
     }
   }
 
@@ -277,27 +278,27 @@ export class DriverHiringService {
       // Check if offer exists
       const offer = await prisma.driverHiringOffer.findUnique({
         where: { id: payload.offerId },
-      })
+      });
 
       if (!offer) {
-        throw new ApiError(404, "Offer not found")
+        throw new ApiError(404, "Offer not found");
       }
 
       // Check if user owns the hiring
       const hiring = await prisma.driverHiring.findUnique({
         where: { id: offer.hiringId },
-      })
+      });
 
       if (!hiring) {
-        throw new ApiError(404, "Hiring request not found")
+        throw new ApiError(404, "Hiring request not found");
       }
 
       if (hiring.userId !== payload.userId) {
-        throw new ApiError(403, "Unauthorized to accept this offer")
+        throw new ApiError(403, "Unauthorized to accept this offer");
       }
 
       if (hiring.status !== "PENDING") {
-        throw new ApiError(400, "Hiring request is no longer available")
+        throw new ApiError(400, "Hiring request is no longer available");
       }
 
       // Update hiring with accepted offer
@@ -310,7 +311,7 @@ export class DriverHiringService {
           dailyRate: offer.dailyRate,
           acceptedAt: new Date(),
         },
-      })
+      });
 
       // Update all offers
       await prisma.driverHiringOffer.updateMany({
@@ -319,13 +320,13 @@ export class DriverHiringService {
           id: { not: payload.offerId },
         },
         data: { status: "REJECTED" },
-      })
+      });
 
       // Update accepted offer
       await prisma.driverHiringOffer.update({
         where: { id: payload.offerId },
         data: { status: "ACCEPTED" },
-      })
+      });
 
       // Send notification to accepted driver
       await NotificationService.sendSingleNotification(
@@ -336,15 +337,15 @@ export class DriverHiringService {
           body: "Your offer for driver hiring has been accepted!",
           hiringId: offer.hiringId,
         },
-      )
+      );
 
-      return updatedHiring
+      return updatedHiring;
     } catch (error) {
-      if (error instanceof ApiError) throw error
+      if (error instanceof ApiError) throw error;
       throw new ApiError(
         400,
         `Failed to accept offer: ${(error as Error).message}`,
-      )
+      );
     }
   }
 
@@ -388,24 +389,24 @@ export class DriverHiringService {
           },
           rating: true,
         },
-      })
+      });
 
       if (!hiring) {
-        throw new ApiError(404, "Hiring request not found")
+        throw new ApiError(404, "Hiring request not found");
       }
 
       // Check authorization (user or hired driver)
       if (hiring.userId !== userId && hiring.hiredDriverId !== userId) {
-        throw new ApiError(403, "Unauthorized to view this hiring request")
+        throw new ApiError(403, "Unauthorized to view this hiring request");
       }
 
-      return hiring
+      return hiring;
     } catch (error) {
-      if (error instanceof ApiError) throw error
+      if (error instanceof ApiError) throw error;
       throw new ApiError(
         400,
         `Failed to fetch hiring details: ${(error as Error).message}`,
-      )
+      );
     }
   }
 
@@ -419,18 +420,18 @@ export class DriverHiringService {
     try {
       const hiring = await prisma.driverHiring.findUnique({
         where: { id: hiringId },
-      })
+      });
 
       if (!hiring) {
-        throw new ApiError(404, "Hiring request not found")
+        throw new ApiError(404, "Hiring request not found");
       }
 
       if (hiring.hiredDriverId !== driverId) {
-        throw new ApiError(403, "Unauthorized - driver mismatch")
+        throw new ApiError(403, "Unauthorized - driver mismatch");
       }
 
       if (hiring.status !== "ACCEPTED") {
-        throw new ApiError(400, "Hiring must be accepted before starting")
+        throw new ApiError(400, "Hiring must be accepted before starting");
       }
 
       const startedHiring = await prisma.driverHiring.update({
@@ -439,7 +440,7 @@ export class DriverHiringService {
           status: "IN_PROGRESS",
           startedAt: new Date(),
         },
-      })
+      });
 
       // Send notification to user
       await NotificationService.sendSingleNotification(
@@ -450,15 +451,15 @@ export class DriverHiringService {
           body: "Your driver has arrived and service has started!",
           hiringId: hiringId,
         },
-      )
+      );
 
-      return startedHiring
+      return startedHiring;
     } catch (error) {
-      if (error instanceof ApiError) throw error
+      if (error instanceof ApiError) throw error;
       throw new ApiError(
         400,
         `Failed to start hiring: ${(error as Error).message}`,
-      )
+      );
     }
   }
 
@@ -471,18 +472,18 @@ export class DriverHiringService {
     try {
       const hiring = await prisma.driverHiring.findUnique({
         where: { id: payload.hiringId },
-      })
+      });
 
       if (!hiring) {
-        throw new ApiError(404, "Hiring request not found")
+        throw new ApiError(404, "Hiring request not found");
       }
 
       if (hiring.userId !== payload.userId) {
-        throw new ApiError(403, "Unauthorized - only the user can complete")
+        throw new ApiError(403, "Unauthorized - only the user can complete");
       }
 
       if (hiring.status !== "IN_PROGRESS") {
-        throw new ApiError(400, "Hiring is not in progress")
+        throw new ApiError(400, "Hiring is not in progress");
       }
 
       const completedHiring = await prisma.driverHiring.update({
@@ -491,7 +492,7 @@ export class DriverHiringService {
           status: "COMPLETED",
           completedAt: new Date(),
         },
-      })
+      });
 
       // Send notification to driver
       await NotificationService.sendSingleNotification(
@@ -502,15 +503,15 @@ export class DriverHiringService {
           body: "The hiring service has been completed!",
           hiringId: hiring.id,
         },
-      )
+      );
 
-      return completedHiring
+      return completedHiring;
     } catch (error) {
-      if (error instanceof ApiError) throw error
+      if (error instanceof ApiError) throw error;
       throw new ApiError(
         400,
         `Failed to complete hiring: ${(error as Error).message}`,
-      )
+      );
     }
   }
 
@@ -524,31 +525,31 @@ export class DriverHiringService {
     try {
       const hiring = await prisma.driverHiring.findUnique({
         where: { id: payload.hiringId },
-      })
+      });
 
       if (!hiring) {
-        throw new ApiError(404, "Hiring request not found")
+        throw new ApiError(404, "Hiring request not found");
       }
 
       if (hiring.userId !== userId) {
-        throw new ApiError(403, "Unauthorized - only the user can rate")
+        throw new ApiError(403, "Unauthorized - only the user can rate");
       }
 
       if (hiring.status !== "COMPLETED") {
-        throw new ApiError(400, "Hiring must be completed to rate")
+        throw new ApiError(400, "Hiring must be completed to rate");
       }
 
       if (payload.rating < 1 || payload.rating > 5) {
-        throw new ApiError(400, "Rating must be between 1 and 5")
+        throw new ApiError(400, "Rating must be between 1 and 5");
       }
 
       // Check if already rated
       const existingRating = await prisma.hiringRating.findUnique({
         where: { hiringId: payload.hiringId },
-      })
+      });
 
       if (existingRating) {
-        throw new ApiError(400, "Hiring already rated")
+        throw new ApiError(400, "Hiring already rated");
       }
 
       // Create rating
@@ -561,7 +562,7 @@ export class DriverHiringService {
           feedback: payload.feedback,
           tags: payload.tags || [],
         },
-      })
+      });
 
       // Send notification to driver
       await NotificationService.sendSingleNotification(
@@ -572,15 +573,15 @@ export class DriverHiringService {
           body: `You received a ${payload.rating}-star rating for a hiring service`,
           hiringId: hiring.id,
         },
-      )
+      );
 
-      return rating
+      return rating;
     } catch (error) {
-      if (error instanceof ApiError) throw error
+      if (error instanceof ApiError) throw error;
       throw new ApiError(
         400,
         `Failed to rate hiring: ${(error as Error).message}`,
-      )
+      );
     }
   }
 
@@ -604,25 +605,25 @@ export class DriverHiringService {
           },
           rating: true,
         },
-      })
+      });
 
       if (!hiring) {
-        throw new ApiError(404, "Hiring request not found")
+        throw new ApiError(404, "Hiring request not found");
       }
 
       // Check authorization
       if (hiring.userId !== userId && hiring.hiredDriverId !== userId) {
-        throw new ApiError(403, "Unauthorized to track this hiring")
+        throw new ApiError(403, "Unauthorized to track this hiring");
       }
 
       // Calculate remaining time
-      const now = new Date()
-      const endDate = new Date(hiring.endDateTime)
-      const diffMs = endDate.getTime() - now.getTime()
-      const daysRemaining = Math.floor(diffMs / (1000 * 60 * 60 * 24))
+      const now = new Date();
+      const endDate = new Date(hiring.endDateTime);
+      const diffMs = endDate.getTime() - now.getTime();
+      const daysRemaining = Math.floor(diffMs / (1000 * 60 * 60 * 24));
       const hoursRemaining = Math.floor(
         (diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60),
-      )
+      );
 
       return {
         id: hiring.id,
@@ -645,13 +646,13 @@ export class DriverHiringService {
         endDateTime: hiring.endDateTime,
         daysRemaining: Math.max(0, daysRemaining),
         hoursRemaining: Math.max(0, hoursRemaining),
-      }
+      };
     } catch (error) {
-      if (error instanceof ApiError) throw error
+      if (error instanceof ApiError) throw error;
       throw new ApiError(
         400,
         `Failed to fetch tracking: ${(error as Error).message}`,
-      )
+      );
     }
   }
 
@@ -666,18 +667,18 @@ export class DriverHiringService {
     try {
       const hiring = await prisma.driverHiring.findUnique({
         where: { id: hiringId },
-      })
+      });
 
       if (!hiring) {
-        throw new ApiError(404, "Hiring request not found")
+        throw new ApiError(404, "Hiring request not found");
       }
 
       if (hiring.userId !== userId) {
-        throw new ApiError(403, "Unauthorized to cancel this hiring")
+        throw new ApiError(403, "Unauthorized to cancel this hiring");
       }
 
       if (!["PENDING", "ACCEPTED"].includes(hiring.status)) {
-        throw new ApiError(400, "Cannot cancel hiring in this status")
+        throw new ApiError(400, "Cannot cancel hiring in this status");
       }
 
       const cancelledHiring = await prisma.driverHiring.update({
@@ -687,7 +688,7 @@ export class DriverHiringService {
           cancelledAt: new Date(),
           cancelReason: reason,
         },
-      })
+      });
 
       // Notify hired driver if assigned
       if (hiring.hiredDriverId) {
@@ -699,16 +700,16 @@ export class DriverHiringService {
             body: `The user has cancelled the hiring. Reason: ${reason}`,
             hiringId: hiringId,
           },
-        )
+        );
       }
 
-      return cancelledHiring
+      return cancelledHiring;
     } catch (error) {
-      if (error instanceof ApiError) throw error
+      if (error instanceof ApiError) throw error;
       throw new ApiError(
         400,
         `Failed to cancel hiring: ${(error as Error).message}`,
-      )
+      );
     }
   }
 
@@ -721,7 +722,7 @@ export class DriverHiringService {
     limit: number = 10,
   ) {
     try {
-      const skip = (page - 1) * limit
+      const skip = (page - 1) * limit;
 
       const [hirings, total] = await Promise.all([
         prisma.driverHiring.findMany({
@@ -738,19 +739,19 @@ export class DriverHiringService {
           orderBy: { createdAt: "desc" },
         }),
         prisma.driverHiring.count({ where: { userId } }),
-      ])
+      ]);
 
       return {
         hirings,
         total,
         page,
         limit,
-      }
+      };
     } catch (error) {
       throw new ApiError(
         400,
         `Failed to fetch hiring history: ${(error as Error).message}`,
-      )
+      );
     }
   }
 
@@ -769,14 +770,14 @@ export class DriverHiringService {
           stops: { orderBy: { sequence: "asc" } },
           userVehicle: true,
         },
-      })
+      });
 
-      return hirings
+      return hirings;
     } catch (error) {
       throw new ApiError(
         400,
         `Failed to fetch active hirings: ${(error as Error).message}`,
-      )
+      );
     }
   }
 
@@ -791,23 +792,23 @@ export class DriverHiringService {
     try {
       const hiring = await prisma.driverHiring.findUnique({
         where: { id: hiringId },
-      })
+      });
 
       if (!hiring) {
-        throw new ApiError(404, "Hiring request not found")
+        throw new ApiError(404, "Hiring request not found");
       }
 
       if (hiring.userId !== userId) {
-        throw new ApiError(403, "Unauthorized to modify this hiring")
+        throw new ApiError(403, "Unauthorized to modify this hiring");
       }
 
       if (hiring.status !== "PENDING") {
-        throw new ApiError(400, "Can only raise fare for pending hirings")
+        throw new ApiError(400, "Can only raise fare for pending hirings");
       }
 
       const newTotalCost =
         hiring.durationDays * newDailyRate +
-        hiring.durationHours * (newDailyRate / 24)
+        hiring.durationHours * (newDailyRate / 24);
 
       const updatedHiring = await prisma.driverHiring.update({
         where: { id: hiringId },
@@ -816,15 +817,15 @@ export class DriverHiringService {
           totalEstimatedCost: newTotalCost,
           offeredPrice: newTotalCost,
         },
-      })
+      });
 
-      return updatedHiring
+      return updatedHiring;
     } catch (error) {
-      if (error instanceof ApiError) throw error
+      if (error instanceof ApiError) throw error;
       throw new ApiError(
         400,
         `Failed to raise fare: ${(error as Error).message}`,
-      )
+      );
     }
   }
 }
