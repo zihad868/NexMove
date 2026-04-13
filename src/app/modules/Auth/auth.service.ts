@@ -160,6 +160,43 @@ const sendOtpPhoneNumber = async (id: string,phoneNumber: string) => {
   }
 };
 
+const verifyPhoneNumberOTP = async (
+  id: string,
+  phoneNumber: string,
+  otp: string,
+) => {
+  const user = await prisma.user.findUnique({ where: { id: id } });
+  if (!user) throw new ApiError(httpStatus.NOT_FOUND, "User not found");
+
+  try {
+    const verificationCheck = await client.verify.v2
+      .services(`${config.twilio.serviceSid}`)
+      .verificationChecks.create({
+        to: phoneNumber,
+        code: otp,
+      });
+
+    if (verificationCheck.status !== "approved") {
+      throw new ApiError(httpStatus.BAD_REQUEST, "Invalid or expired OTP");
+    }
+    const updatedUser = await prisma.user.update({
+      where: { id: user.id },
+      data: { phoneNumber },
+    });
+
+    return {
+      message: "Phone number updated successfully",
+    };
+  } catch (error: any) {
+    console.error("Twilio Verification Error:", error.code, error.message);
+
+    throw new ApiError(
+      httpStatus.BAD_REQUEST,
+      "OTP verification failed. Please try again.",
+    );
+  }
+};
+
 const checkOtp = async (email: string, otp: string) => {
   const user = await prisma.user.findUnique({
     where: { email },
@@ -359,5 +396,6 @@ export const AuthServices = {
   forgotPassword,
   resetPassword,
   verifyForgetPassword,
-  sendOtpPhoneNumber
+  sendOtpPhoneNumber,
+  verifyPhoneNumberOTP
 }

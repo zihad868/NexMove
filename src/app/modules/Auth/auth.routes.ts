@@ -26,6 +26,8 @@ router.get("/profile", auth(), AuthController.getMyProfile)
 
 router.put("/change-password", auth(), AuthController.changePassword)
 
+router.post("/verify-phone-number-otp", auth(), AuthController.verifyPhoneNumberOTP)
+
 
 
 export const AuthRoutes = router
