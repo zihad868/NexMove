@@ -14,6 +14,28 @@ const loginUser = catchAsync(async (req: Request, res: Response) => {
     data: result,
   })
 })
+
+const loginWithPhone = catchAsync(async (req: Request, res: Response) => {
+  const result = await AuthServices.loginWithPhone(req.body)
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "OTP sent successfully",
+    data: result,
+  })
+})
+
+const verifyPhoneLogin = catchAsync(async (req: Request, res: Response) => {
+  const result = await AuthServices.verifyPhoneLogin(req.body)
+
+  res.cookie("token", result.token, { httpOnly: true })
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Login successful",
+    data: result,
+  })
+})
 const logoutUser = catchAsync(async (req: Request, res: Response) => {
   // Clear the token cookie
   res.clearCookie("token", {
@@ -103,9 +125,8 @@ const sendOtpPhoneNumber = catchAsync(async (req: Request, res: Response) => {
 })
 
 const verifyPhoneNumberOTP = catchAsync(async (req: Request, res: Response) => {
-  const id = req.user.id
   const { phoneNumber, otp } = req.body
-  const result = await AuthServices.verifyPhoneNumberOTP(id,phoneNumber,otp)
+  const result = await AuthServices.verifyPhoneNumberOTP(phoneNumber,otp)
 
   sendResponse(res, {
     statusCode: httpStatus.OK,
@@ -128,6 +149,8 @@ export const verifyForgetPassword = catchAsync(
 
 export const AuthController = {
   loginUser,
+  loginWithPhone,
+  verifyPhoneLogin,
   logoutUser,
   getMyProfile,
   changePassword,
@@ -136,5 +159,5 @@ export const AuthController = {
   sendOtp,
   sendOtpPhoneNumber,
   verifyForgetPassword,
-  verifyPhoneNumberOTP
+  verifyPhoneNumberOTP,
 }

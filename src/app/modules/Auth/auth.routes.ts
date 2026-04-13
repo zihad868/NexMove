@@ -8,6 +8,8 @@ const router = express.Router()
 
 // user login route
 router.post("/login", AuthController.loginUser)
+router.post("/continue-mobile-number", AuthController.loginWithPhone)
+router.post("/verify-mobile-number", AuthController.verifyPhoneLogin)
 
 router.post("/forgot-password", AuthController.forgotPassword)
 
@@ -17,7 +19,7 @@ router.post("/verify-forgot-password", AuthController.verifyForgetPassword)
 
 router.post("/send-otp", AuthController.sendOtp)
 
-router.post("/send-otp-phone-number", auth(), AuthController.sendOtpPhoneNumber)
+router.post("/send-otp-phone-number", AuthController.sendOtpPhoneNumber)
 
 // user logout route
 router.post("/logout", AuthController.logoutUser)
@@ -26,7 +28,7 @@ router.get("/profile", auth(), AuthController.getMyProfile)
 
 router.put("/change-password", auth(), AuthController.changePassword)
 
-router.post("/verify-phone-number-otp", auth(), AuthController.verifyPhoneNumberOTP)
+router.post("/verify-phone-number-otp", AuthController.verifyPhoneNumberOTP)
 
 
 

@@ -161,11 +161,10 @@ const sendOtpPhoneNumber = async (id: string,phoneNumber: string) => {
 };
 
 const verifyPhoneNumberOTP = async (
-  id: string,
   phoneNumber: string,
   otp: string,
 ) => {
-  const user = await prisma.user.findUnique({ where: { id: id } });
+  const user = await prisma.user.findFirst({ where: { phoneNumber: phoneNumber } });
   if (!user) throw new ApiError(httpStatus.NOT_FOUND, "User not found");
 
   try {
@@ -387,8 +386,65 @@ const resetPassword = async (payload: { email: string; password: string }) => {
   return { message: "Password reset successfully" }
 }
 
+const loginWithPhone = async (payload: { phoneNumber: string }) => {
+  const user = await prisma.user.findFirst({
+    where: { phoneNumber: payload.phoneNumber },
+  })
+
+  if (!user) {
+    throw new ApiError(httpStatus.NOT_FOUND, "User not found with this phone number")
+  }
+
+  // Send OTP via phone
+  await sendOtpPhoneNumber(user.id, payload.phoneNumber)
+
+  return { message: "OTP sent successfully" }
+}
+
+const verifyPhoneLogin = async (payload: { phoneNumber: string; otp: string }) => {
+  const user = await prisma.user.findFirst({
+    where: { phoneNumber: payload.phoneNumber },
+  })
+
+  if (!user) {
+    throw new ApiError(httpStatus.NOT_FOUND, "User not found")
+  }
+
+  // Verify OTP using Twilio
+  try {
+    const verificationCheck = await client.verify.v2
+      .services(`${config.twilio.serviceSid}`)
+      .verificationChecks.create({
+        to: payload.phoneNumber,
+        code: payload.otp,
+      })
+
+    if (verificationCheck.status !== "approved") {
+      throw new ApiError(httpStatus.BAD_REQUEST, "Invalid or expired OTP")
+    }
+  } catch (error: any) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "OTP verification failed")
+  }
+
+  // Generate Token
+  const accessToken = jwtHelpers.generateToken(
+    {
+      id: user.id,
+      email: user.email,
+      phoneNumber: user.phoneNumber,
+      role: user.role,
+    },
+    config.jwt.jwt_secret as Secret,
+    config.jwt.expires_in as string,
+  )
+
+  return { token: accessToken }
+}
+
 export const AuthServices = {
   loginUser,
+  loginWithPhone,
+  verifyPhoneLogin,
   getMyProfile,
   sendOtp,
   verifyOtp,
@@ -397,5 +453,5 @@ export const AuthServices = {
   resetPassword,
   verifyForgetPassword,
   sendOtpPhoneNumber,
-  verifyPhoneNumberOTP
+  verifyPhoneNumberOTP,
 }
