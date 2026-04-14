@@ -79,9 +79,11 @@ export class DriverHiringService {
                 requestedTransmission: payload.requestedTransmission,
               }
             : {}),
-
-          dailyRate: baseDailyRate,
-          totalEstimatedCost,
+           // Sifat
+          // dailyRate: baseDailyRate,
+          // totalEstimatedCost,
+          dailyRate: 0,
+          totalEstimatedCost: 0,
           offeredPrice: payload.offeredPrice || totalEstimatedCost,
           autoAcceptEnabled: payload.autoAcceptEnabled || false,
           autoAcceptPrice: payload.autoAcceptPrice,
