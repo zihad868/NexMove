@@ -725,7 +725,6 @@ model DriverHiring {
   requestedCarBrand      String?          // Lexus, Toyota, etc.
   requestedCarModel      String?          // RX-350, Camry, etc.
   requestedTransmission  String?         // Automatic, Manual
-  carPictures             String[]
   specialRequest         String?
   
   // Pricing

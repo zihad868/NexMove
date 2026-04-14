@@ -85,7 +85,6 @@ export class DriverHiringService {
           offeredPrice: payload.offeredPrice || totalEstimatedCost,
           autoAcceptEnabled: payload.autoAcceptEnabled || false,
           autoAcceptPrice: payload.autoAcceptPrice,
-          carPictures: payload.carPictures || [],
 
           paymentMethod: payload.paymentMethod,
           specialRequests: payload.specialRequests,
