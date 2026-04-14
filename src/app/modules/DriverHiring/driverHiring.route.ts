@@ -5,8 +5,26 @@ import { UserRole } from "@prisma/client";
 import validateRequest from "../../middlewares/validateRequest";
 import { upload } from "../../utils/multer";
 import { z } from "zod";
+import { NextFunction, Request, Response } from "express";
 
 const router = express.Router();
+
+const parseBody = (req: Request, res: Response, next: NextFunction) => {
+  if (req.body.data && typeof req.body.data === "string") {
+    try {
+      req.body = JSON.parse(req.body.data);
+    } catch (err) {
+      // Ignore parse errors, validation will catch it
+    }
+  } else if (req.body.body && typeof req.body.body === "string") {
+    try {
+      req.body = JSON.parse(req.body.body);
+    } catch (err) {
+      // Ignore parse errors, validation will catch it
+    }
+  }
+  next();
+};
 
 const parseBoolean = (value: unknown) => {
   if (typeof value === "string") {
@@ -151,7 +169,8 @@ router.post(
   "/create",
   auth(UserRole.USER),
   upload.array("carPictures", 10),
-  // validateRequest(createHiringSchema),
+  parseBody,
+  validateRequest(createHiringSchema),
   DriverHiringController.createHiring,
 );
 
