@@ -34,6 +34,8 @@ export class DriverHiringController {
       }
     }
 
+    console.log("-->",uploadedCarPictures)
+
     const userVehicleData = req.body.userVehicle
       ? {
           ...req.body.userVehicle,

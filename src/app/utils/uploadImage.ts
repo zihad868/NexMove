@@ -4,16 +4,16 @@ import config from "../../config"
 import httpStatus from "http-status"
 import ApiError from "../../errors/ApiErrors"
 
-// Configure AWS SDK
-const spacesEndpoint = new AWS.Endpoint(config.DO_SPACES_ENDPOINT as string) // Just the endpoint, no https://
+// Configure AWS SDK for DigitalOcean Spaces
+const spacesEndpoint = new AWS.Endpoint(config.DO_SPACES_ENDPOINT as string)
 const s3 = new AWS.S3({
   endpoint: spacesEndpoint,
   accessKeyId: config.DO_ACCESS_KEY_ID,
   secretAccessKey: config.DO_SECRET_ACCESS_KEY,
-  s3ForcePathStyle: false, // Use virtual-hosted-style URLs
+  s3ForcePathStyle: false, // Use virtual-hosted-style (bucket.endpoint) URLs
   signatureVersion: "v4",
-  sslEnabled: true, // Force SSL/HTTPS
-  region: "us-east-1", // Required for AWS SDK, but endpoint overrides this
+  sslEnabled: true,
+  region: (config.DO_SPACES_REGION as string) || "sfo3",
 })
 
 // Helper function to get MIME type from file extension
@@ -62,15 +62,10 @@ export const uploadImageToSpaces = async (
   }
 
   try {
-    const data = await s3.upload(params).promise()
-    if (!data.Location.startsWith("https://")) {
-      if (data.Location.startsWith("http://")) {
-        data.Location = data.Location.replace("http://", "https://")
-      } else {
-        data.Location = `https://${data.Location}`
-      }
-    }
-    return data.Location // The public URL of the uploaded file
+    await s3.upload(params).promise()
+    // Build explicit public URL: https://bucket.endpoint/key
+    const publicUrl = `https://${config.DO_SPACES_BUCKET}.${config.DO_SPACES_ENDPOINT}/${fileKey}`
+    return publicUrl
   } catch (error) {
     console.error("Error uploading image to DigitalOcean Spaces:", error)
     throw new Error("Failed to upload image.")
@@ -101,8 +96,10 @@ export const uploadFileForDownload = async (
   }
 
   try {
-    const data = await s3.upload(params).promise()
-    return data.Location
+    await s3.upload(params).promise()
+    // Build explicit public URL: https://bucket.endpoint/key
+    const publicUrl = `https://${config.DO_SPACES_BUCKET}.${config.DO_SPACES_ENDPOINT}/${fileKey}`
+    return publicUrl
   } catch (error) {
     console.error("Error uploading file to DigitalOcean Spaces:", error)
     throw new Error("Failed to upload file.")
@@ -110,9 +107,17 @@ export const uploadFileForDownload = async (
 }
 
 export const removeFileFromSpaces = async (fileUrl: string): Promise<void> => {
-  // Extract the key (filename) from the file URL
-  const urlParts = fileUrl.split("/")
-  const fileKey = decodeURIComponent(urlParts[urlParts.length - 1])
+  // Extract the key from full URL: https://bucket.endpoint/key
+  // The key is everything after the first / following the host
+  let fileKey: string
+  try {
+    const urlObj = new URL(fileUrl)
+    fileKey = decodeURIComponent(urlObj.pathname.replace(/^\//, ""))
+  } catch {
+    // Fallback: last path segment
+    const urlParts = fileUrl.split("/")
+    fileKey = decodeURIComponent(urlParts[urlParts.length - 1])
+  }
 
   if (!config.DO_SPACES_BUCKET) {
     throw new ApiError(
