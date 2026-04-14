@@ -111,8 +111,7 @@ const getAvailableHirings = async (
     const [hirings, total] = await Promise.all([
       prisma.driverHiring.findMany({
         where: {
-          status: "PENDING",
-          hiredDriverId: null,
+          status: "PENDING"
         },
         include: {
           user: {
@@ -133,16 +132,16 @@ const getAvailableHirings = async (
       prisma.driverHiring.count({
         where: {
           status: "PENDING",
-          hiredDriverId: null,
+          // hiredDriverId: null,
         },
       }),
     ]);
 
     return {
-      hirings,
       total,
       page,
       limit,
+      hirings,
     };
   } catch (error) {
     throw new ApiError(
