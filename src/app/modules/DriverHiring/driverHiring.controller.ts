@@ -281,20 +281,13 @@ const getDriverActiveHirings = catchAsync(
 const raiseFare = catchAsync(async (req: Request, res: Response) => {
   const userId = req.user?.userId;
   const { hiringId } = req.params;
-  const { newDailyRate } = req.body;
+  const { offeredPrice } = req.body;
 
-  if (!userId) {
-    throw new ApiError(401, "Unauthorized - user ID missing");
-  }
-
-  if (!newDailyRate) {
-    throw new ApiError(400, "New daily rate is required");
-  }
 
   const result = await DriverHiringService.raiseFare(
     hiringId,
     userId,
-    newDailyRate,
+    offeredPrice,
   );
 
   sendResponse(res, {

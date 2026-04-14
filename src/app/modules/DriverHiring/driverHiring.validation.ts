@@ -133,7 +133,7 @@ const cancelHiringSchema = z.object({
 
 const raiseFareSchema = z.object({
   body: z.object({
-    newDailyRate: z.number().positive(),
+    offeredPrice: z.number().positive(),
   }),
 });
 
