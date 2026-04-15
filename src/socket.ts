@@ -82,6 +82,70 @@ class RideSocket {
           }
         },
       )
+      
+      // ==================== USER ONLINE/OFFLINE ====================
+      /**
+       * User goes online
+       */
+      socket.on("user-go-online", async (data: { userId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          const { userId } = parsed
+
+          if (!userId) {
+            socket.emit("error", { message: "user-go-online requires userId" })
+            return
+          }
+
+          const userKey = `user:${userId}:presence`
+          await redis.hset(userKey, {
+            status: "online",
+            lastSeen: new Date().toISOString(),
+          })
+          await redis.expire(userKey, 86400) // 24 hours
+
+          socket.emit("user-online-success", {
+            userId,
+            status: "online",
+            timestamp: new Date().toISOString(),
+          })
+          console.log(`User ${userId} is now ONLINE`)
+        } catch (error) {
+          console.error("Error setting user online:", error)
+          socket.emit("error", { message: "Failed to set user online" })
+        }
+      })
+
+      /**
+       * User goes offline
+       */
+      socket.on("user-go-offline", async (data: { userId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          const { userId } = parsed
+
+          if (!userId) {
+            socket.emit("error", { message: "user-go-offline requires userId" })
+            return
+          }
+
+          const userKey = `user:${userId}:presence`
+          await redis.hset(userKey, {
+            status: "offline",
+            lastSeen: new Date().toISOString(),
+          })
+
+          socket.emit("user-offline-success", {
+            userId,
+            status: "offline",
+            timestamp: new Date().toISOString(),
+          })
+          console.log(`User ${userId} is now OFFLINE`)
+        } catch (error) {
+          console.error("Error setting user offline:", error)
+          socket.emit("error", { message: "Failed to set user offline" })
+        }
+      })
 
       // ==================== DRIVER ONLINE/OFFLINE ====================
       /**
@@ -562,7 +626,21 @@ class RideSocket {
       socket.on("disconnect", async () => {
         console.log(`User disconnected: ${socket.id}`)
 
-        // If it's a driver, handle automatic offline
+        // Update basic presence for any identified user
+        if (socket.data.userId) {
+          try {
+            const userId = socket.data.userId
+            const userKey = `user:${userId}:presence`
+            await redis.hset(userKey, {
+              status: "offline",
+              lastSeen: new Date().toISOString(),
+            })
+          } catch (error) {
+            console.error("Error updating basic presence on disconnect:", error)
+          }
+        }
+
+        // If it's a driver, handle automatic availability updates
         if (socket.data.role === "driver" && socket.data.userId) {
           try {
             const driverUserId = socket.data.userId
@@ -644,6 +722,25 @@ class RideSocket {
           }
         } catch (error) {
           console.error("Error handling app close:", error)
+        }
+      })
+
+      socket.on("user-closing-app", async (data: { userId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          const { userId } = parsed
+
+          if (!userId) return
+
+          console.log(`User ${userId} is closing app`)
+
+          const userKey = `user:${userId}:presence`
+          await redis.hset(userKey, {
+            status: "offline",
+            lastSeen: new Date().toISOString(),
+          })
+        } catch (error) {
+          console.error("Error handling user app close:", error)
         }
       })
 
