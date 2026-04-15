@@ -34,8 +34,6 @@ const createDriver = async (payload: {
     const driverData = {
       userId: user.id,
       ...DriverData,
-      name: user.name,
-      email: user.email,
     }
 
     return await tx.driver.create({ data: driverData })

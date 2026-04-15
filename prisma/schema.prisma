@@ -44,8 +44,6 @@ model User {
 model Driver{
   id           String     @id @default(auto()) @map("_id") @db.ObjectId
   userId       String     @map("user_id") @db.ObjectId @unique
-  name         String?
-  email        String?     @unique
   licenseNumber String?
   vehicleDetails String?
   isAvailable  Boolean    @default(true)

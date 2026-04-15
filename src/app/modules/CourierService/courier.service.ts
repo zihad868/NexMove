@@ -298,10 +298,10 @@ export class CourierService {
             select: { id: true, name: true, profileImage: true },
           },
           courier: {
-            select: { id: true, name: true, email: true },
+            select: { id: true },
             include: {
               user: {
-                select: { phoneNumber: true, profileImage: true },
+                select: { phoneNumber: true, profileImage: true, name: true, email: true},
               },
             },
           },
@@ -477,8 +477,7 @@ export class CourierService {
           courier: {
             select: {
               id: true,
-              name: true,
-              user: { select: { phoneNumber: true } },
+              user: { select: { phoneNumber: true, name: true } },
             },
           },
           stops: {
@@ -512,7 +511,7 @@ export class CourierService {
             : undefined, // 30 minutes estimate
         courier: delivery.courier
           ? {
-              name: delivery.courier.name,
+              name: delivery.courier.user?.name,
               phone: delivery.courier.user?.phoneNumber,
               rating: delivery.rating?.rating,
             }
@@ -654,7 +653,12 @@ export class CourierService {
           where: { userId },
           include: {
             courier: {
-              select: { id: true, name: true },
+              select: {
+                id: true,
+                user: {
+                  select: { name: true, email: true, phoneNumber: true, profileImage: true }
+                }
+              },
             },
             rating: true,
           },

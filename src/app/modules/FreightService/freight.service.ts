@@ -247,7 +247,7 @@ export class FreightService {
         include: {
           user: { select: { id: true, name: true, profileImage: true } },
           driver: {
-            select: { id: true, name: true },
+            select: { id: true, user: { select: { name: true, email: true } } },
             include: {
               user: { select: { phoneNumber: true, profileImage: true } },
             },
@@ -503,8 +503,7 @@ export class FreightService {
           driver: {
             select: {
               id: true,
-              name: true,
-              user: { select: { phoneNumber: true } },
+              user: { select: { phoneNumber: true, name: true, email: true } },
             },
           },
           stops: { orderBy: { sequence: "asc" } },
@@ -532,7 +531,7 @@ export class FreightService {
             : undefined,
         driver: freight.driver
           ? {
-              name: freight.driver.name,
+              name: freight.driver.user?.name,
               phone: freight.driver.user?.phoneNumber,
             }
           : undefined,

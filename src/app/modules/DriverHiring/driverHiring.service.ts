@@ -315,10 +315,8 @@ const getHiringDetails = async (hiringId: string, userId: string) => {
         hiredDriver: {
           select: {
             id: true,
-            name: true,
-            email: true,
             user: {
-              select: { phoneNumber: true, profileImage: true },
+              select: { phoneNumber: true, profileImage: true, name: true, email: true },
             },
           },
         },
@@ -518,8 +516,7 @@ const getHiringTracking = async (hiringId: string, userId: string) => {
         hiredDriver: {
           select: {
             id: true,
-            name: true,
-            user: { select: { phoneNumber: true } },
+            user: { select: { phoneNumber: true, name: true } },
           },
         },
         stops: {
@@ -556,7 +553,7 @@ const getHiringTracking = async (hiringId: string, userId: string) => {
         : undefined,
       driver: hiring.hiredDriver
         ? {
-            name: hiring.hiredDriver.name,
+            name: hiring.hiredDriver.user?.name,
             phone: hiring.hiredDriver.user?.phoneNumber,
             rating: hiring.rating?.rating,
           }
@@ -636,7 +633,7 @@ const getUserHiringHistory = async (
       prisma.driverHiring.findMany({
         where: { userId },
         include: {
-          hiredDriver: { select: { id: true, name: true } },
+          hiredDriver: { select: { id: true, user: { select: { name: true } } } },
           rating: true,
           userVehicle: true,
         },
