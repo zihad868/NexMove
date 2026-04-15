@@ -264,6 +264,108 @@ const publishLocationUpdate = async (
   await redis.publish(channel, JSON.stringify(location))
 }
 
+// ============ USER LOCATION & STATUS FUNCTIONS ============
+
+const USER_LOCATION_TTL = 3600 // 1 hour
+
+/**
+ * Update user's real-time location
+ */
+const updateUserLocation = async (
+  userId: string,
+  lat: number,
+  lng: number,
+) => {
+  const userKey = `user:online:${userId}`
+  const timestamp = new Date().toISOString()
+
+  await Promise.all([
+    redis.hset(userKey, {
+      lat: lat.toString(),
+      lng: lng.toString(),
+      lastUpdated: timestamp,
+      isOnline: "true",
+    }),
+    redis.expire(userKey, USER_LOCATION_TTL),
+  ])
+
+  return {
+    userId,
+    lat,
+    lng,
+    timestamp,
+  }
+}
+
+/**
+ * Get user's current location
+ */
+const getUserLocation = async (userId: string) => {
+  const userKey = `user:online:${userId}`
+  const location = await redis.hgetall(userKey)
+
+  if (
+    !location ||
+    Object.keys(location).length === 0 ||
+    !location.lat ||
+    !location.lng
+  ) {
+    return null
+  }
+
+  return {
+    userId,
+    lat: parseFloat(location.lat),
+    lng: parseFloat(location.lng),
+    lastUpdated: location.lastUpdated,
+    isOnline: location.isOnline === "true",
+  }
+}
+
+/**
+ * Set user as online with location
+ */
+const setUserOnline = async (userId: string, lat: number, lng: number) => {
+  return updateUserLocation(userId, lat, lng)
+}
+
+/**
+ * Set user as offline
+ */
+const setUserOffline = async (userId: string) => {
+  const userKey = `user:online:${userId}`
+  await redis.hset(userKey, { isOnline: "false" })
+}
+
+/**
+ * Get user's online status
+ */
+const isUserOnline = async (userId: string) => {
+  const location = await getUserLocation(userId)
+  return location?.isOnline ?? false
+}
+
+/**
+ * Set user's availability status
+ * Status can be: ONLINE, OFFLINE
+ */
+const setUserStatus = async (
+  userId: string,
+  status: "ONLINE" | "OFFLINE",
+) => {
+  const userKey = `user:online:${userId}`
+  await redis.hset(userKey, { status })
+}
+
+/**
+ * Get user's availability status
+ */
+const getUserStatus = async (userId: string) => {
+  const userKey = `user:online:${userId}`
+  const status = await redis.hget(userKey, "status")
+  return (status as "ONLINE" | "OFFLINE") || "OFFLINE"
+}
+
 export const locationTrackingService = {
   updateDriverLocation,
   broadcastLocationToUser,
@@ -280,4 +382,12 @@ export const locationTrackingService = {
   subscribeToLocationUpdates,
   subscribeToRideNotifications,
   publishLocationUpdate,
+  // User functions
+  updateUserLocation,
+  getUserLocation,
+  setUserOnline,
+  setUserOffline,
+  isUserOnline,
+  setUserStatus,
+  getUserStatus,
 }

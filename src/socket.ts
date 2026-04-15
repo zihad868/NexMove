@@ -263,27 +263,23 @@ class RideSocket {
               return
             }
 
-            // Store user online status and location in Redis
-            const userOnlineKey = `user:online:${userId}`
-            const timestamp = new Date().toISOString()
-
-            await Promise.all([
-              redis.hset(userOnlineKey, {
-                lat: numLat.toString(),
-                lng: numLng.toString(),
-                lastUpdated: timestamp,
-                isOnline: "true",
-                status: "ONLINE",
-              }),
-              redis.expire(userOnlineKey, 3600), // 1 hour TTL
-            ])
+            // Set user location and status to ONLINE
+            await locationTrackingService.updateUserLocation(
+              userId,
+              numLat,
+              numLng,
+            )
+            await locationTrackingService.setUserStatus(
+              userId,
+              "ONLINE",
+            )
 
             // Confirm to user
             socket.emit("user-online-success", {
               userId,
               status: "ONLINE",
               location: { lat: numLat, lng: numLng },
-              timestamp,
+              timestamp: new Date().toISOString(),
             })
 
             console.log(`User ${userId} is now ONLINE`)
@@ -341,12 +337,9 @@ class RideSocket {
             return
           }
 
-          // Set user offline in Redis
-          const userOnlineKey = `user:online:${userId}`
-          await redis.hset(userOnlineKey, {
-            isOnline: "false",
-            status: "OFFLINE",
-          })
+          // Set user offline
+          await locationTrackingService.setUserStatus(userId, "OFFLINE")
+          await locationTrackingService.setUserOffline(userId)
 
           // Confirm to user
           socket.emit("user-offline-success", {
@@ -778,8 +771,8 @@ class RideSocket {
         if (socket.data.role === "user" && socket.data.userId) {
           try {
             const userId = socket.data.userId
-            const userOnlineKey = `user:online:${userId}`
-            const userStatus = await redis.hget(userOnlineKey, "status")
+            const userStatus =
+              await locationTrackingService.getUserStatus(userId)
 
             if (userStatus === "ONLINE") {
               // Check if user has active rides before auto-offline
@@ -799,21 +792,24 @@ class RideSocket {
                 setTimeout(
                   async () => {
                     try {
-                      const currentStatus = await redis.hget(userOnlineKey, "status")
-                      const lastUpdated = await redis.hget(userOnlineKey, "lastUpdated")
+                      const currentStatus =
+                        await locationTrackingService.getUserStatus(userId)
+                      const location =
+                        await locationTrackingService.getUserLocation(userId)
 
-                      if (currentStatus === "ONLINE" && lastUpdated) {
-                        const timeSinceUpdate =
-                          Date.now() - new Date(lastUpdated).getTime()
+                      if (currentStatus === "ONLINE" && location) {
+                        const lastUpdate = new Date(location.lastUpdated)
+                        const timeSinceUpdate = Date.now() - lastUpdate.getTime()
 
                         if (timeSinceUpdate > 5 * 60 * 1000) {
+                          // 5 minutes
                           console.log(
                             `User ${userId} hasn't reconnected in 5 mins - marking OFFLINE`,
                           )
-                          await redis.hset(userOnlineKey, {
-                            isOnline: "false",
-                            status: "OFFLINE",
-                          })
+                          await locationTrackingService.setUserStatus(
+                            userId,
+                            "OFFLINE",
+                          )
                         }
                       }
                     } catch (error) {
@@ -827,10 +823,8 @@ class RideSocket {
                 ) // 5 minutes grace period
               } else {
                 // No active ride — mark offline immediately
-                await redis.hset(userOnlineKey, {
-                  isOnline: "false",
-                  status: "OFFLINE",
-                })
+                await locationTrackingService.setUserStatus(userId, "OFFLINE")
+                await locationTrackingService.setUserOffline(userId)
                 console.log(
                   `User ${userId} auto-marked OFFLINE due to disconnect`,
                 )
@@ -875,22 +869,13 @@ class RideSocket {
 
           console.log(`User ${userId} is closing app`)
 
-          // Check if user has active rides
-          const activeRide = await prisma.ride.findFirst({
-            where: {
-              userId,
-              status: { in: ["ACCEPTED", "IN_PROGRESS"] },
-            },
-            select: { id: true },
-          })
+          // Try to gracefully go offline if possible
+          const userStatus =
+            await locationTrackingService.getUserStatus(userId)
 
-          // Only go offline if no active rides
-          if (!activeRide) {
-            const userOnlineKey = `user:online:${userId}`
-            await redis.hset(userOnlineKey, {
-              isOnline: "false",
-              status: "OFFLINE",
-            })
+          if (userStatus === "ONLINE") {
+            await locationTrackingService.setUserStatus(userId, "OFFLINE")
+            await locationTrackingService.setUserOffline(userId)
           }
         } catch (error) {
           console.error("Error handling user app close:", error)
