@@ -84,10 +84,33 @@ const savePersonalInfo = async (
     if (payload.lastName) userUpdateData.lastName = payload.lastName
     if (payload.profileImage) userUpdateData.profileImage = payload.profileImage
 
+    let updatedUser
     if (Object.keys(userUpdateData).length > 0) {
-      await tx.user.update({
+      updatedUser = await tx.user.update({
         where: { id: userId },
         data: userUpdateData,
+        select: {
+          id: true,
+          firstName: true,
+          middleName: true,
+          lastName: true,
+          email: true,
+          phoneNumber: true,
+          profileImage: true,
+        },
+      })
+    } else {
+      updatedUser = await tx.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          firstName: true,
+          middleName: true,
+          lastName: true,
+          email: true,
+          phoneNumber: true,
+          profileImage: true,
+        },
       })
     }
 
@@ -121,7 +144,7 @@ const savePersonalInfo = async (
       })
     }
 
-    return {personalInfo}
+    return { user: updatedUser, personalInfo }
   })
 
   return result
