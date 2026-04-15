@@ -105,7 +105,7 @@ const sendOtp = async (email: string, skipEmail: boolean = false) => {
   return otp
 }
 
-const sendOtpPhoneNumber = async (id: string,phoneNumber: string) => {
+const addPhoneNumber = async (id: string,phoneNumber: string) => {
   const user = await prisma.user.findUnique({ where: { id: id } });
 
 
@@ -115,6 +115,12 @@ const sendOtpPhoneNumber = async (id: string,phoneNumber: string) => {
       "Phone number must start with + and country code",
     );
   }
+
+  // update phone number
+  await prisma.user.update({
+    where: { id: id },
+    data: { phoneNumber: phoneNumber },
+  })
 
   const channel = "sms";
 
@@ -180,7 +186,7 @@ const verifyPhoneNumberOTP = async (
     }
     const updatedUser = await prisma.user.update({
       where: { id: user.id },
-      data: { phoneNumber },
+      data: { isPhoneVerified: true },
     });
 
     return {
@@ -397,7 +403,7 @@ const loginWithPhone = async (payload: { phoneNumber: string }) => {
   }
 
   // Send OTP via phone
-  await sendOtpPhoneNumber(user.id, payload.phoneNumber)
+  await addPhoneNumber(user.id, payload.phoneNumber)
 
   return { message: "OTP sent successfully" }
 }
@@ -453,6 +459,6 @@ export const AuthServices = {
   forgotPassword,
   resetPassword,
   verifyForgetPassword,
-  sendOtpPhoneNumber,
+  addPhoneNumber,
   verifyPhoneNumberOTP,
 }

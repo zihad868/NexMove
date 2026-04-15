@@ -19,7 +19,7 @@ router.post("/verify-forgot-password", AuthController.verifyForgetPassword)
 
 router.post("/send-otp", AuthController.sendOtp)
 
-router.post("/send-otp-phone-number", AuthController.sendOtpPhoneNumber)
+router.post("/add-phone-number", auth(), AuthController.addPhoneNumber)
 
 // user logout route
 router.post("/logout", AuthController.logoutUser)

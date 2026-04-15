@@ -19,6 +19,7 @@ model User {
   needsPasswordChange Boolean @default(false)
   customerId   String?    // Stripe Customer ID
   fcmToken     String?
+  isPhoneVerified Boolean @default(false)
 
   role         UserRole   @default(USER)
   status       UserStatus @default(ACTIVE)
