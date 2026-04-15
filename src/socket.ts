@@ -82,70 +82,6 @@ class RideSocket {
           }
         },
       )
-      
-      // ==================== USER ONLINE/OFFLINE ====================
-      /**
-       * User goes online
-       */
-      socket.on("user-go-online", async (data: { userId: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const { userId } = parsed
-
-          if (!userId) {
-            socket.emit("error", { message: "user-go-online requires userId" })
-            return
-          }
-
-          const userKey = `user:${userId}:presence`
-          await redis.hset(userKey, {
-            status: "online",
-            lastSeen: new Date().toISOString(),
-          })
-          await redis.expire(userKey, 86400) // 24 hours
-
-          socket.emit("user-online-success", {
-            userId,
-            status: "online",
-            timestamp: new Date().toISOString(),
-          })
-          console.log(`User ${userId} is now ONLINE`)
-        } catch (error) {
-          console.error("Error setting user online:", error)
-          socket.emit("error", { message: "Failed to set user online" })
-        }
-      })
-
-      /**
-       * User goes offline
-       */
-      socket.on("user-go-offline", async (data: { userId: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const { userId } = parsed
-
-          if (!userId) {
-            socket.emit("error", { message: "user-go-offline requires userId" })
-            return
-          }
-
-          const userKey = `user:${userId}:presence`
-          await redis.hset(userKey, {
-            status: "offline",
-            lastSeen: new Date().toISOString(),
-          })
-
-          socket.emit("user-offline-success", {
-            userId,
-            status: "offline",
-            timestamp: new Date().toISOString(),
-          })
-          console.log(`User ${userId} is now OFFLINE`)
-        } catch (error) {
-          console.error("Error setting user offline:", error)
-          socket.emit("error", { message: "Failed to set user offline" })
-        }
-      })
 
       // ==================== DRIVER ONLINE/OFFLINE ====================
       /**
@@ -273,6 +209,157 @@ class RideSocket {
           console.error("Error setting driver offline:", error)
           socket.emit("error", {
             message: "Failed to set driver offline",
+          })
+        }
+      })
+
+      // ==================== USER ONLINE/OFFLINE ====================
+      /**
+       * User goes online with initial location
+       */
+      socket.on(
+        "user-go-online",
+        async (data: { userId: string; lat: number; lng: number }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data
+            const { userId, lat, lng } = parsed
+
+            const numLat = Number(lat)
+            const numLng = Number(lng)
+
+            if (
+              !userId ||
+              Number.isNaN(numLat) ||
+              Number.isNaN(numLng) ||
+              numLat < -90 ||
+              numLat > 90 ||
+              numLng < -180 ||
+              numLng > 180
+            ) {
+              socket.emit("error", {
+                message:
+                  "user-go-online requires userId and valid lat/lng coordinates",
+              })
+              return
+            }
+
+            // Verify user exists
+            const user = await prisma.user.findUnique({
+              where: { id: userId },
+              select: { id: true, status: true },
+            })
+
+            if (!user) {
+              socket.emit("error", {
+                message: "User not found",
+              })
+              return
+            }
+
+            if (user.status === "BLOCKED") {
+              socket.emit("error", {
+                message: "Your account has been blocked. Cannot go online.",
+              })
+              return
+            }
+
+            // Store user online status and location in Redis
+            const userOnlineKey = `user:online:${userId}`
+            const timestamp = new Date().toISOString()
+
+            await Promise.all([
+              redis.hset(userOnlineKey, {
+                lat: numLat.toString(),
+                lng: numLng.toString(),
+                lastUpdated: timestamp,
+                isOnline: "true",
+                status: "ONLINE",
+              }),
+              redis.expire(userOnlineKey, 3600), // 1 hour TTL
+            ])
+
+            // Confirm to user
+            socket.emit("user-online-success", {
+              userId,
+              status: "ONLINE",
+              location: { lat: numLat, lng: numLng },
+              timestamp,
+            })
+
+            console.log(`User ${userId} is now ONLINE`)
+          } catch (error) {
+            console.error("Error setting user online:", error)
+            socket.emit("error", {
+              message: "Failed to set user online",
+            })
+          }
+        },
+      )
+
+      /**
+       * User goes offline
+       */
+      socket.on("user-go-offline", async (data: { userId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          const { userId } = parsed
+
+          if (!userId) {
+            socket.emit("error", {
+              message: "user-go-offline requires userId",
+            })
+            return
+          }
+
+          // Verify user exists
+          const user = await prisma.user.findUnique({
+            where: { id: userId },
+            select: { id: true },
+          })
+
+          if (!user) {
+            socket.emit("error", {
+              message: "User not found",
+            })
+            return
+          }
+
+          // Check if user has active rides/services before going offline
+          const activeRide = await prisma.ride.findFirst({
+            where: {
+              userId,
+              status: { in: ["ACCEPTED", "IN_PROGRESS"] },
+            },
+            select: { id: true },
+          })
+
+          if (activeRide) {
+            socket.emit("error", {
+              message:
+                "Cannot go offline while in an active ride. Complete or cancel the ride first.",
+            })
+            return
+          }
+
+          // Set user offline in Redis
+          const userOnlineKey = `user:online:${userId}`
+          await redis.hset(userOnlineKey, {
+            isOnline: "false",
+            status: "OFFLINE",
+          })
+
+          // Confirm to user
+          socket.emit("user-offline-success", {
+            userId,
+            status: "OFFLINE",
+            timestamp: new Date().toISOString(),
+          })
+
+          console.log(`User ${userId} is now OFFLINE`)
+        } catch (error) {
+          console.error("Error setting user offline:", error)
+          socket.emit("error", {
+            message: "Failed to set user offline",
           })
         }
       })
@@ -626,21 +713,7 @@ class RideSocket {
       socket.on("disconnect", async () => {
         console.log(`User disconnected: ${socket.id}`)
 
-        // Update basic presence for any identified user
-        if (socket.data.userId) {
-          try {
-            const userId = socket.data.userId
-            const userKey = `user:${userId}:presence`
-            await redis.hset(userKey, {
-              status: "offline",
-              lastSeen: new Date().toISOString(),
-            })
-          } catch (error) {
-            console.error("Error updating basic presence on disconnect:", error)
-          }
-        }
-
-        // If it's a driver, handle automatic availability updates
+        // If it's a driver, handle automatic offline
         if (socket.data.role === "driver" && socket.data.userId) {
           try {
             const driverUserId = socket.data.userId
@@ -700,9 +773,76 @@ class RideSocket {
             console.error("Error handling driver disconnect:", error)
           }
         }
+
+        // If it's a user, handle automatic offline
+        if (socket.data.role === "user" && socket.data.userId) {
+          try {
+            const userId = socket.data.userId
+            const userOnlineKey = `user:online:${userId}`
+            const userStatus = await redis.hget(userOnlineKey, "status")
+
+            if (userStatus === "ONLINE") {
+              // Check if user has active rides before auto-offline
+              const activeRide = await prisma.ride.findFirst({
+                where: {
+                  userId,
+                  status: { in: ["ACCEPTED", "IN_PROGRESS"] },
+                },
+                select: { id: true },
+              })
+
+              if (activeRide) {
+                // User has active ride — preserve ONLINE status, set grace period
+                console.log(
+                  `User ${userId} disconnected but has active ride - status preserved for reconnection`,
+                )
+                setTimeout(
+                  async () => {
+                    try {
+                      const currentStatus = await redis.hget(userOnlineKey, "status")
+                      const lastUpdated = await redis.hget(userOnlineKey, "lastUpdated")
+
+                      if (currentStatus === "ONLINE" && lastUpdated) {
+                        const timeSinceUpdate =
+                          Date.now() - new Date(lastUpdated).getTime()
+
+                        if (timeSinceUpdate > 5 * 60 * 1000) {
+                          console.log(
+                            `User ${userId} hasn't reconnected in 5 mins - marking OFFLINE`,
+                          )
+                          await redis.hset(userOnlineKey, {
+                            isOnline: "false",
+                            status: "OFFLINE",
+                          })
+                        }
+                      }
+                    } catch (error) {
+                      console.error(
+                        `Error checking user ${userId} timeout:`,
+                        error,
+                      )
+                    }
+                  },
+                  5 * 60 * 1000,
+                ) // 5 minutes grace period
+              } else {
+                // No active ride — mark offline immediately
+                await redis.hset(userOnlineKey, {
+                  isOnline: "false",
+                  status: "OFFLINE",
+                })
+                console.log(
+                  `User ${userId} auto-marked OFFLINE due to disconnect`,
+                )
+              }
+            }
+          } catch (error) {
+            console.error("Error handling user disconnect:", error)
+          }
+        }
       })
 
-      // Handle app/browser closing explicitly
+      // Handle driver app/browser closing explicitly
       socket.on("driver-closing-app", async (data: { userId: string }) => {
         try {
           const parsed = typeof data === "string" ? JSON.parse(data) : data
@@ -721,10 +861,11 @@ class RideSocket {
             await locationTrackingService.setDriverOffline(userId)
           }
         } catch (error) {
-          console.error("Error handling app close:", error)
+          console.error("Error handling driver app close:", error)
         }
       })
 
+      // Handle user app/browser closing explicitly
       socket.on("user-closing-app", async (data: { userId: string }) => {
         try {
           const parsed = typeof data === "string" ? JSON.parse(data) : data
@@ -734,11 +875,23 @@ class RideSocket {
 
           console.log(`User ${userId} is closing app`)
 
-          const userKey = `user:${userId}:presence`
-          await redis.hset(userKey, {
-            status: "offline",
-            lastSeen: new Date().toISOString(),
+          // Check if user has active rides
+          const activeRide = await prisma.ride.findFirst({
+            where: {
+              userId,
+              status: { in: ["ACCEPTED", "IN_PROGRESS"] },
+            },
+            select: { id: true },
           })
+
+          // Only go offline if no active rides
+          if (!activeRide) {
+            const userOnlineKey = `user:online:${userId}`
+            await redis.hset(userOnlineKey, {
+              isOnline: "false",
+              status: "OFFLINE",
+            })
+          }
         } catch (error) {
           console.error("Error handling user app close:", error)
         }
