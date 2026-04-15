@@ -1,9 +1,27 @@
-import { Router } from "express"
+import { Router, Request, Response, NextFunction } from "express"
 import { DriverRegistrationController } from "./driverRegistration.controller"
 import auth from "../../middlewares/auth"
 import { UserRole } from "@prisma/client"
+import { upload } from "../../utils/multer"
 
 const router = Router()
+
+const parseBody = (req: Request, res: Response, next: NextFunction) => {
+  if (req.body.data && typeof req.body.data === "string") {
+    try {
+      req.body = JSON.parse(req.body.data)
+    } catch (err) {
+      // Ignore parse errors, validation will catch it
+    }
+  } else if (req.body.body && typeof req.body.body === "string") {
+    try {
+      req.body = JSON.parse(req.body.body)
+    } catch (err) {
+      // Ignore parse errors, validation will catch it
+    }
+  }
+  next()
+}
 
 // Initialize registration (User/Driver)
 router.post(
@@ -23,6 +41,8 @@ router.get(
 router.post(
   "/:registrationId/personal-info",
   auth(UserRole.USER, UserRole.USER),
+  upload.single("profileImage"),
+  parseBody,
   DriverRegistrationController.savePersonalInfo,
 )
 

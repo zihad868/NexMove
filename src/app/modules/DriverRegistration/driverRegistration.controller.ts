@@ -5,6 +5,7 @@ import { DriverRegistrationService } from "./driverRegistration.service"
 import ApiError from "../../../errors/ApiErrors"
 import prisma from "../../../shared/prisma"
 import { DriverRegistrationRole } from "@prisma/client"
+import { uploadImageToSpaces } from "../../utils/uploadImage"
 
 /**
  * Initialize driver registration
@@ -54,12 +55,34 @@ const initializeRegistration = catchAsync(
  * POST /driver-registration/:registrationId/personal-info
  */
 const savePersonalInfo = catchAsync(async (req: Request, res: Response) => {
+  const userId = req.user?.id
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
+
   const { registrationId } = req.params
   const payload = req.body
 
+  // Handle profileImage file upload to S3
+  const uploadedFile = req.file as Express.Multer.File | undefined
+
+  let profileImageUrl: string | undefined = payload.profileImage
+
+  if (uploadedFile) {
+    if (!uploadedFile.mimetype.startsWith("image/")) {
+      throw new ApiError(400, "Only image files are accepted for profileImage")
+    }
+    profileImageUrl = await uploadImageToSpaces(uploadedFile)
+  }
+
   const personalInfo = await DriverRegistrationService.savePersonalInfo(
     registrationId,
-    payload,
+    userId,
+    {
+      ...payload,
+      profileImage: profileImageUrl,
+    },
   )
 
   sendResponse(res, {

@@ -56,6 +56,7 @@ const initializeRegistration = async (
  */
 const savePersonalInfo = async (
   registrationId: string,
+  userId: string,
   payload: IPersonalInfoRequest,
 ) => {
   // Validate registration exists
@@ -74,37 +75,56 @@ const savePersonalInfo = async (
     throw new ApiError(400, "Driver must be at least 18 years old")
   }
 
-  // Create or update personal info
-  const personalInfo = await prisma.driverPersonalInfo.upsert({
-    where: { registrationId },
-    create: {
-      registrationId,
-      dateOfBirth: dob,
-      nationality: payload.nationality || "Nigeria",
-      fullAddress: payload.fullAddress,
-      city: payload.city,
-      postalCode: payload.postalCode,
-      country: payload.country || "Nigeria",
-    },
-    update: {
-      dateOfBirth: dob,
-      nationality: payload.nationality || "Nigeria",
-      fullAddress: payload.fullAddress,
-      city: payload.city,
-      postalCode: payload.postalCode,
-      country: payload.country || "Nigeria",
-    },
+  // Use transaction to update User model and DriverPersonalInfo atomically
+  const result = await prisma.$transaction(async (tx) => {
+    // 1. Update User model with name fields and profileImage
+    const userUpdateData: Record<string, any> = {}
+    if (payload.firstName) userUpdateData.firstName = payload.firstName
+    if (payload.middleName !== undefined) userUpdateData.middleName = payload.middleName
+    if (payload.lastName) userUpdateData.lastName = payload.lastName
+    if (payload.profileImage) userUpdateData.profileImage = payload.profileImage
+
+    if (Object.keys(userUpdateData).length > 0) {
+      await tx.user.update({
+        where: { id: userId },
+        data: userUpdateData,
+      })
+    }
+
+    // 2. Create or update DriverPersonalInfo
+    const personalInfo = await tx.driverPersonalInfo.upsert({
+      where: { registrationId },
+      create: {
+        registrationId,
+        dateOfBirth: dob,
+        nationality: payload.nationality || "Nigeria",
+        fullAddress: payload.fullAddress,
+        city: payload.city,
+        postalCode: payload.postalCode,
+        country: payload.country || "Nigeria",
+      },
+      update: {
+        dateOfBirth: dob,
+        nationality: payload.nationality || "Nigeria",
+        fullAddress: payload.fullAddress,
+        city: payload.city,
+        postalCode: payload.postalCode,
+        country: payload.country || "Nigeria",
+      },
+    })
+
+    // 3. Update registration step if it's still on this step
+    if (registration.currentStep === RegistrationStep.PERSONAL_INFO) {
+      await tx.driverRegistration.update({
+        where: { id: registrationId },
+        data: { currentStep: RegistrationStep.DOCUMENT_VERIFICATION },
+      })
+    }
+
+    return {personalInfo}
   })
 
-  // Update registration step if it's still on this step
-  if (registration.currentStep === RegistrationStep.PERSONAL_INFO) {
-    await prisma.driverRegistration.update({
-      where: { id: registrationId },
-      data: { currentStep: RegistrationStep.DOCUMENT_VERIFICATION },
-    })
-  }
-
-  return personalInfo
+  return result
 }
 
 /**
