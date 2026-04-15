@@ -295,13 +295,13 @@ export class CourierService {
         where: { id: deliveryId },
         include: {
           user: {
-            select: { id: true, name: true, profileImage: true },
+            select: { id: true, firstName: true, lastName: true, profileImage: true },
           },
           courier: {
             select: { id: true },
             include: {
               user: {
-                select: { phoneNumber: true, profileImage: true, name: true, email: true},
+                select: { phoneNumber: true, profileImage: true, firstName: true, lastName: true, email: true},
               },
             },
           },
@@ -477,7 +477,7 @@ export class CourierService {
           courier: {
             select: {
               id: true,
-              user: { select: { phoneNumber: true, name: true } },
+              user: { select: { phoneNumber: true, firstName: true, lastName: true } },
             },
           },
           stops: {
@@ -511,7 +511,8 @@ export class CourierService {
             : undefined, // 30 minutes estimate
         courier: delivery.courier
           ? {
-              name: delivery.courier.user?.name,
+              firstName: delivery.courier.user?.firstName,
+              lastName: delivery.courier.user?.lastName,
               phone: delivery.courier.user?.phoneNumber,
               rating: delivery.rating?.rating,
             }
@@ -656,7 +657,7 @@ export class CourierService {
               select: {
                 id: true,
                 user: {
-                  select: { name: true, email: true, phoneNumber: true, profileImage: true }
+                  select: { firstName: true, lastName: true, email: true, phoneNumber: true, profileImage: true }
                 }
               },
             },
@@ -694,7 +695,7 @@ export class CourierService {
           status: { in: ["ACCEPTED", "IN_PROGRESS"] },
         },
         include: {
-          user: { select: { name: true, phoneNumber: true } },
+          user: { select: { firstName: true, lastName: true, phoneNumber: true } },
           stops: { orderBy: { sequence: "asc" } },
         },
       })

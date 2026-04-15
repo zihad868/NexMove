@@ -113,7 +113,8 @@ const createRide = async (payload: ICreateRideRequest) => {
       user: {
         select: {
           id: true,
-          name: true,
+          firstName: true,
+          lastName: true,
           phoneNumber: true,
         },
       },
@@ -197,7 +198,8 @@ const createRide = async (payload: ICreateRideRequest) => {
         offeredPrice: ride.offeredPrice,
         basePriceGenerated: ride.basePriceGenerated,
         paymentMethod: ride.paymentMethod,
-        userName: ride.user.name,
+        firstName: ride.user.firstName,
+        lastName: ride.user.lastName,
       },
     )
   }
@@ -268,7 +270,8 @@ const getAvailableRidesForDriver = async (driverId: string) => {
       user: {
         select: {
           id: true,
-          name: true,
+          firstName: true,
+          lastName: true,
           phoneNumber: true,
         },
       },
@@ -378,7 +381,8 @@ const makeCounterOffer = async (payload: ICounterOfferRequest) => {
           user: {
             select: {
               id: true,
-              name: true,
+              firstName: true,
+              lastName: true,
               phoneNumber: true,
             },
           },
@@ -399,7 +403,7 @@ const makeCounterOffer = async (payload: ICounterOfferRequest) => {
     ride.userId,
     {
       title: "New Offer Received",
-      body: `${driver.user.name} offered ₹${offeredPrice} for your ride`,
+      body: `${driver.user.firstName } offered ₹${offeredPrice} for your ride`,
       rideId,
     },
   )
@@ -493,7 +497,7 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
       offer.driver.userId,
       {
         title: "Offer Accepted",
-        body: `${updatedRide.user.name} has accepted your offer`,
+        body: `${updatedRide.user.firstName} ${updatedRide.user.lastName} has accepted your offer`,
         rideId,
       },
     )
@@ -506,7 +510,7 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
       // Notify user with driver's location
       await NotificationService.sendSingleNotification("system", ride.userId, {
         title: "Driver Accepted Your Offer",
-        body: `${updatedRide.driver.user.name} has accepted and is heading to your pickup location`,
+        body: `${updatedRide.driver.user.firstName} ${updatedRide.driver.user.lastName} has accepted and is heading to your pickup location`,
         rideId,
       })
     }
@@ -581,7 +585,8 @@ const acceptRideDirectly = async (payload: IAcceptRideRequest) => {
           user: {
             select: {
               id: true,
-              name: true,
+              firstName: true,
+              lastName: true,
               phoneNumber: true,
             },
           },
@@ -604,7 +609,7 @@ const acceptRideDirectly = async (payload: IAcceptRideRequest) => {
     ride.userId,
     {
       title: "Driver Accepted Your Ride",
-      body: `${driver.user.name} is ready to take your ride at ₦${offer.offeredPrice}`,
+      body: `${driver.user.firstName} ${driver.user.lastName} is ready to take your ride at ₦${offer.offeredPrice}`,
       rideId,
     },
   )
@@ -622,7 +627,8 @@ const getRideById = async (rideId: string, requesterId: string) => {
       user: {
         select: {
           id: true,
-          name: true,
+          firstName: true,
+          lastName: true,
           phoneNumber: true,
         },
       },
@@ -631,7 +637,8 @@ const getRideById = async (rideId: string, requesterId: string) => {
           user: {
             select: {
               id: true,
-              name: true,
+              firstName: true,
+              lastName: true,
               phoneNumber: true,
             },
           },
@@ -649,7 +656,8 @@ const getRideById = async (rideId: string, requesterId: string) => {
               user: {
                 select: {
                   id: true,
-                  name: true,
+                  firstName: true,
+                  lastName: true,
                 },
               },
             },
@@ -714,7 +722,8 @@ const getUserRides = async (userId: string, query: any) => {
           user: {
             select: {
               id: true,
-              name: true,
+              firstName: true,
+              lastName: true,
               phoneNumber: true,
             },
           },
@@ -732,7 +741,8 @@ const getUserRides = async (userId: string, query: any) => {
               user: {
                 select: {
                   id: true,
-                  name: true,
+                  firstName: true,
+                  lastName: true,
                 },
               },
             },
@@ -763,7 +773,8 @@ const getDriverRides = async (driverId: string) => {
       user: {
         select: {
           id: true,
-          name: true,
+          firstName: true,
+          lastName: true,
           phoneNumber: true,
         },
       },
@@ -834,7 +845,7 @@ const updateRideStatus = async (
     if (ride.driver) {
       await NotificationService.sendSingleNotification("system", ride.userId, {
         title: "Ride Started",
-        body: `${ride.driver.user.name} has started your ride. ETA: 15 minutes`,
+        body: `${ride.driver.user.firstName} ${ride.driver.user.lastName} has started your ride. ETA: 15 minutes`,
         rideId,
       })
     }
@@ -981,7 +992,8 @@ const toggleAutoAccept = async (
       user: {
         select: {
           id: true,
-          name: true,
+          firstName: true,
+          lastName: true,
           phoneNumber: true,
         },
       },
@@ -990,7 +1002,8 @@ const toggleAutoAccept = async (
           user: {
             select: {
               id: true,
-              name: true,
+              firstName: true,
+              lastName: true,
               phoneNumber: true,
             },
           },
@@ -1144,7 +1157,8 @@ const userCounterOffer = async (payload: IUserCounterOfferRequest) => {
     notifiedDrivers: drivers.length,
     drivers: drivers.map((d) => ({
       id: d.id,
-      name: d.user.name,
+      firstName: d.user.firstName,
+      lastName: d.user.lastName,
       phoneNumber: d.user.phoneNumber,
     })),
   }
@@ -1273,7 +1287,7 @@ const selectDriver = async (payload: ISelectDriverRequest) => {
     driver.userId,
     {
       title: "You Got the Ride!",
-      body: `${ride.user.name} selected you for the ride at ₦${driverOffer.offeredPrice}`,
+      body: `${ride.user.firstName} ${ride.user.lastName} selected you for the ride at ₦${driverOffer.offeredPrice}`,
       rideId,
     },
   )

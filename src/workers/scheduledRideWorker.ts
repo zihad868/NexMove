@@ -99,7 +99,8 @@ const scheduledRideWorker = new Worker(
           offeredPrice: activatedRide.offeredPrice,
           basePriceGenerated: activatedRide.basePriceGenerated,
           paymentMethod: activatedRide.paymentMethod,
-          userName: activatedRide.user.name,
+          firstName: activatedRide.user.firstName,
+          lastName: activatedRide.user.lastName,
         },
       )
     }

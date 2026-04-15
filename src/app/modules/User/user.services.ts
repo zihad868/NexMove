@@ -44,7 +44,8 @@ const createUserIntoDb = async (
     data: { ...payload },
     select: {
       id: true,
-      name: true,
+      firstName: true,
+      lastName: true,
       email: true,
       phoneNumber: true,
       profileImage: true,
@@ -154,14 +155,15 @@ const updateProfile = async (user: User, payload: User) => {
       email: userInfo.email,
     },
     data: {
-      name: payload.name || userInfo.name,
+      firstName: payload.firstName || userInfo.firstName,
+      lastName: payload.lastName || userInfo.lastName,
       profileImage: payload.profileImage || userInfo.profileImage,
       ...(payload.password && { password: password }),
     },
     select: {
       id: true,
-      name: true,
-
+      firstName: true,
+      lastName: true,
       email: true,
       profileImage: true,
       phoneNumber: true,
@@ -196,7 +198,8 @@ const updateUserIntoDb = async (payload: User, id: string) => {
     data: payload,
     select: {
       id: true,
-      name: true,
+      firstName: true,
+      lastName: true,
       email: true,
       profileImage: true,
       role: true,

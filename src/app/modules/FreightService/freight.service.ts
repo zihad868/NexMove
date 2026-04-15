@@ -245,9 +245,9 @@ export class FreightService {
       const freight = await prisma.freightDelivery.findUnique({
         where: { id: freightId },
         include: {
-          user: { select: { id: true, name: true, profileImage: true } },
+          user: { select: { id: true, firstName: true, lastName: true, profileImage: true } },
           driver: {
-            select: { id: true, user: { select: { name: true, email: true } } },
+            select: { id: true, user: { select: { firstName: true, lastName: true, email: true } } },
             include: {
               user: { select: { phoneNumber: true, profileImage: true } },
             },
@@ -503,7 +503,7 @@ export class FreightService {
           driver: {
             select: {
               id: true,
-              user: { select: { phoneNumber: true, name: true, email: true } },
+              user: { select: { phoneNumber: true, firstName: true, lastName: true, email: true } },
             },
           },
           stops: { orderBy: { sequence: "asc" } },
@@ -531,7 +531,8 @@ export class FreightService {
             : undefined,
         driver: freight.driver
           ? {
-              name: freight.driver.user?.name,
+              firstName: freight.driver.user?.firstName,
+              lastName: freight.driver.user?.lastName,
               phone: freight.driver.user?.phoneNumber,
             }
           : undefined,

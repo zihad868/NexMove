@@ -86,7 +86,7 @@ const sendOtp = async (email: string, skipEmail: boolean = false) => {
   if (!skipEmail) {
     const messageTemplate = `
     <div style="font-family: Arial, sans-serif; line-height: 1.6;">
-      <p>Dear ${user.name},</p>
+      <p>Dear ${user.firstName},</p>
 
       <p>Your OTP for email verification is:</p>
 
@@ -256,7 +256,8 @@ const getMyProfile = async (userId: string) => {
     },
     select: {
       id: true,
-      name: true,
+      firstName: true,
+      lastName: true,
       email: true,
       profileImage: true,
       role: true,
@@ -317,7 +318,7 @@ const forgotPassword = async (payload: { email: string }) => {
 
   const resetMessageTemplate = `
     <div style="font-family: Arial, sans-serif; line-height: 1.6;">
-      <p>Dear ${userData.name},</p>
+      <p>Dear ${userData.firstName},</p>
 
       <p>We received a request to reset your password. Please use the following OTP to reset your password:</p>
 

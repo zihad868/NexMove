@@ -115,7 +115,7 @@ const getAvailableHirings = async (
         },
         include: {
           user: {
-            select: { id: true, name: true, profileImage: true },
+            select: { id: true, firstName: true, lastName: true, profileImage: true },
           },
           userVehicle: true,
           stops: {
@@ -310,13 +310,13 @@ const getHiringDetails = async (hiringId: string, userId: string) => {
       where: { id: hiringId },
       include: {
         user: {
-          select: { id: true, name: true, profileImage: true },
+          select: { id: true, firstName: true, lastName: true, profileImage: true },
         },
         hiredDriver: {
           select: {
             id: true,
             user: {
-              select: { phoneNumber: true, profileImage: true, name: true, email: true },
+              select: { phoneNumber: true, profileImage: true, firstName: true, lastName: true, email: true },
             },
           },
         },
@@ -516,7 +516,7 @@ const getHiringTracking = async (hiringId: string, userId: string) => {
         hiredDriver: {
           select: {
             id: true,
-            user: { select: { phoneNumber: true, name: true } },
+            user: { select: { phoneNumber: true, firstName: true, lastName: true } },
           },
         },
         stops: {
@@ -553,10 +553,11 @@ const getHiringTracking = async (hiringId: string, userId: string) => {
         : undefined,
       driver: hiring.hiredDriver
         ? {
-            name: hiring.hiredDriver.user?.name,
-            phone: hiring.hiredDriver.user?.phoneNumber,
-            rating: hiring.rating?.rating,
-          }
+          firstName: hiring.hiredDriver.user?.firstName,
+          lastName: hiring.hiredDriver.user?.lastName,
+          phone: hiring.hiredDriver.user?.phoneNumber,
+          rating: hiring.rating?.rating,
+        }
         : undefined,
       stops: hiring.stops,
       startDateTime: hiring.startDateTime,
@@ -633,7 +634,7 @@ const getUserHiringHistory = async (
       prisma.driverHiring.findMany({
         where: { userId },
         include: {
-          hiredDriver: { select: { id: true, user: { select: { name: true } } } },
+          hiredDriver: { select: { id: true, user: { select: { firstName: true, lastName: true } } } },
           rating: true,
           userVehicle: true,
         },
@@ -666,7 +667,7 @@ const getDriverActiveHirings = async (driverId: string) => {
         status: { in: ["ACCEPTED", "IN_PROGRESS"] },
       },
       include: {
-        user: { select: { name: true, phoneNumber: true } },
+        user: { select: { firstName: true, lastName: true, phoneNumber: true } },
         stops: { orderBy: { sequence: "asc" } },
         userVehicle: true,
       },

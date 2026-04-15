@@ -54,7 +54,8 @@ const getDriverById = async (id: string) => {
     include: {
       user: {
         select: {
-          name: true,
+          firstName: true,
+          lastName: true,
           email: true,
           phoneNumber: true,
           profileImage: true,
@@ -105,7 +106,8 @@ const getDriverById = async (id: string) => {
   return {
     id: driver.id,
     userId: driver.userId,
-    name: driver.user?.name,
+    firstName: driver.user?.firstName,
+    lastName: driver.user?.lastName,
     email: driver.user?.email,
     phoneNumber: driver.user?.phoneNumber,
     profileImage: driver.user?.profileImage,
@@ -249,7 +251,7 @@ const findNearbyDrivers = async (params: {
 
         const driver = await prisma.driver.findFirst({
           where: { id: driverId },
-          include: { user: { select: { name: true } } },
+          include: { user: { select: { firstName: true, lastName: true } } },
         })
 
         if (!driver) return null
@@ -261,7 +263,8 @@ const findNearbyDrivers = async (params: {
             : "unknown",
           latitude: item[2] ? parseFloat(item[2][1]) : 0,
           longitude: item[2] ? parseFloat(item[2][0]) : 0,
-          name: driver.user?.name || "Unknown",
+          firstName: driver.user?.firstName || "Unknown",
+          lastName: driver.user?.lastName || "Unknown",
           vehicleDetails: driver.vehicleDetails ?? undefined,
           licenseNumber: driver.licenseNumber ?? undefined,
         }

@@ -441,7 +441,8 @@ class RideSocket {
                 include: {
                   user: {
                     select: {
-                      name: true,
+                      firstName: true,
+                      lastName: true,
                       phoneNumber: true,
                       profileImage: true,
                     },
@@ -450,7 +451,8 @@ class RideSocket {
               },
               user: {
                 select: {
-                  name: true,
+                  firstName: true,
+                  lastName: true,
                   phoneNumber: true,
                   profileImage: true,
                 },
@@ -499,7 +501,8 @@ class RideSocket {
             driver: ride.driver
               ? {
                   id: ride.driver.id,
-                  name: ride.driver.user?.name,
+                firstName: ride.driver.user?.firstName,
+                  lastName: ride.driver.user?.lastName,
                   phoneNumber: ride.driver.user?.phoneNumber,
                   profileImage: ride.driver.user?.profileImage,
                   vehicleDetails: ride.driver.vehicleDetails,
@@ -508,7 +511,8 @@ class RideSocket {
                 }
               : null,
             user: {
-              name: ride.user.name,
+              firstName: ride.user.firstName,
+              lastName: ride.user.lastName,
               phoneNumber: ride.user.phoneNumber,
               profileImage: ride.user.profileImage,
             },

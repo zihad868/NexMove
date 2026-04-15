@@ -36,7 +36,7 @@ const sendMessage = async (payload: {
       freightId: context.freightId,
     },
     include: {
-      sender: { select: { id: true, name: true, profileImage: true } },
+      sender: { select: { id: true, firstName: true, lastName: true, profileImage: true } },
     },
   })
 
@@ -75,7 +75,7 @@ const getConversation = async (params: {
     prisma.message.findMany({
       where,
       include: {
-        sender: { select: { id: true, name: true, profileImage: true } },
+        sender: { select: { id: true, firstName: true, lastName: true, profileImage: true } },
       },
       orderBy: { createdAt: "asc" },
       skip,
@@ -109,8 +109,8 @@ const getMyConversations = async (userId: string) => {
       OR: [{ senderId: userId }, { receiverId: userId }],
     },
     include: {
-      sender: { select: { id: true, name: true, profileImage: true } },
-      receiver: { select: { id: true, name: true, profileImage: true } },
+      sender: { select: { id: true, firstName: true, lastName: true, profileImage: true } },
+      receiver: { select: { id: true, firstName: true, lastName: true, profileImage: true } },
     },
     orderBy: { createdAt: "desc" },
   })
