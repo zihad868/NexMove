@@ -11,6 +11,7 @@ export interface IPersonalInfoRequest {
   firstName: string
   middleName?: string
   lastName: string
+  profileImage?: string
   dateOfBirth: string | Date
   nationality?: string
   fullAddress: string

@@ -35,10 +35,7 @@ const initializeRegistration = async (
   })
 
   if (existingRegistration) {
-    throw new ApiError(
-      400,
-      "Registration already exists for this driver. Use update endpoints instead.",
-    )
+    return existingRegistration;
   }
 
   // Create new registration
@@ -82,9 +79,6 @@ const savePersonalInfo = async (
     where: { registrationId },
     create: {
       registrationId,
-      firstName: payload.firstName,
-      middleName: payload.middleName,
-      lastName: payload.lastName,
       dateOfBirth: dob,
       nationality: payload.nationality || "Nigeria",
       fullAddress: payload.fullAddress,
@@ -93,9 +87,6 @@ const savePersonalInfo = async (
       country: payload.country || "Nigeria",
     },
     update: {
-      firstName: payload.firstName,
-      middleName: payload.middleName,
-      lastName: payload.lastName,
       dateOfBirth: dob,
       nationality: payload.nationality || "Nigeria",
       fullAddress: payload.fullAddress,
