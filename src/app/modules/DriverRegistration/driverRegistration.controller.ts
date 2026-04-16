@@ -326,9 +326,10 @@ const submitRegistration = catchAsync(async (req: Request, res: Response) => {
  */
 const approveRegistration = catchAsync(async (req: Request, res: Response) => {
   const { registrationId } = req.params
+  const { note } = req.body
 
   const registration =
-    await DriverRegistrationService.approveRegistration(registrationId)
+    await DriverRegistrationService.approveRegistration(registrationId, note)
 
   sendResponse(res, {
     statusCode: 200,
@@ -343,15 +344,16 @@ const approveRegistration = catchAsync(async (req: Request, res: Response) => {
  */
 const rejectRegistration = catchAsync(async (req: Request, res: Response) => {
   const { registrationId } = req.params
-  const { rejectionReason } = req.body
+  const { reason, note } = req.body
 
-  if (!rejectionReason) {
+  if (!reason) {
     throw new ApiError(400, "Rejection reason is required")
   }
 
   const registration = await DriverRegistrationService.rejectRegistration(
     registrationId,
-    rejectionReason,
+    reason,
+    note,
   )
 
   sendResponse(res, {

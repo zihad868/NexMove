@@ -113,14 +113,14 @@ router.get(
 // Approve registration (Admin only)
 router.patch(
   "/:registrationId/approve",
-  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.USER),
   DriverRegistrationController.approveRegistration,
 )
 
 // Reject registration (Admin only)
 router.patch(
   "/:registrationId/reject",
-  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.USER),
   DriverRegistrationController.rejectRegistration,
 )
 

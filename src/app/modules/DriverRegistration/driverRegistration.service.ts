@@ -442,7 +442,7 @@ const submitRegistration = async (registrationId: string) => {
 /**
  * Approve registration (admin action)
  */
-const approveRegistration = async (registrationId: string) => {
+const approveRegistration = async (registrationId: string, note?: string) => {
   const registration = await prisma.driverRegistration.findUnique({
     where: { id: registrationId },
     include: { driver: true },
@@ -457,6 +457,7 @@ const approveRegistration = async (registrationId: string) => {
     where: { id: registrationId },
     data: {
       status: RegistrationStatus.APPROVED,
+      note: note,
     },
   })
 
@@ -474,7 +475,8 @@ const approveRegistration = async (registrationId: string) => {
  */
 const rejectRegistration = async (
   registrationId: string,
-  rejectionReason: string,
+  reason: string,
+  note: string,
 ) => {
   const registration = await prisma.driverRegistration.findUnique({
     where: { id: registrationId },
@@ -488,7 +490,8 @@ const rejectRegistration = async (
     where: { id: registrationId },
     data: {
       status: RegistrationStatus.REJECTED,
-      rejectionReason,
+      rejectionReason: reason,
+      note: note,
     },
   })
 
