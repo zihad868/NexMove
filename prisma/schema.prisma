@@ -562,6 +562,8 @@ enum VehicleType {
 
 enum FreightVehicleSize {
   SMALL_TRUCK
+  MEDIUM
+  LARGE
   VAN
   BOX_TRUCK
 }
