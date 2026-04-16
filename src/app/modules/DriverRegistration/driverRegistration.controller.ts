@@ -101,6 +101,29 @@ const saveDocumentVerification = catchAsync(
     const { registrationId } = req.params
     const payload = req.body
 
+    // Handle file uploads to S3
+    const files = req.files as
+      | { [fieldname: string]: Express.Multer.File[] }
+      | undefined
+
+    if (files) {
+      if (files["passportPhotoUrl"] && files["passportPhotoUrl"][0]) {
+        payload.passportPhotoUrl = await uploadImageToSpaces(
+          files["passportPhotoUrl"][0],
+        )
+      }
+      if (files["idCardFrontUrl"] && files["idCardFrontUrl"][0]) {
+        payload.idCardFrontUrl = await uploadImageToSpaces(
+          files["idCardFrontUrl"][0],
+        )
+      }
+      if (files["idCardBackUrl"] && files["idCardBackUrl"][0]) {
+        payload.idCardBackUrl = await uploadImageToSpaces(
+          files["idCardBackUrl"][0],
+        )
+      }
+    }
+
     const documentVerification =
       await DriverRegistrationService.saveDocumentVerification(
         registrationId,
@@ -123,6 +146,24 @@ const saveDriverLicense = catchAsync(async (req: Request, res: Response) => {
   const { registrationId } = req.params
   const payload = req.body
 
+  // Handle file uploads to S3
+  const files = req.files as
+    | { [fieldname: string]: Express.Multer.File[] }
+    | undefined
+
+  if (files) {
+    if (files["licensePhotoUrl"] && files["licensePhotoUrl"][0]) {
+      payload.licensePhotoUrl = await uploadImageToSpaces(
+        files["licensePhotoUrl"][0],
+      )
+    }
+    if (files["selfiePhotoUrl"] && files["selfiePhotoUrl"][0]) {
+      payload.selfiePhotoUrl = await uploadImageToSpaces(
+        files["selfiePhotoUrl"][0],
+      )
+    }
+  }
+
   const driverLicense = await DriverRegistrationService.saveDriverLicense(
     registrationId,
     payload,
@@ -143,6 +184,17 @@ const saveVehicleInformation = catchAsync(
   async (req: Request, res: Response) => {
     const { registrationId } = req.params
     const payload = req.body
+
+    // Handle multiple vehiclePhotos file uploads to S3
+    const uploadedFiles = req.files as Express.Multer.File[] | undefined
+
+    if (uploadedFiles && uploadedFiles.length > 0) {
+      const uploadPromises = uploadedFiles.map((file) =>
+        uploadImageToSpaces(file),
+      )
+      const vehiclePhotos = await Promise.all(uploadPromises)
+      payload.vehiclePhotos = vehiclePhotos
+    }
 
     const vehicleInformation =
       await DriverRegistrationService.saveVehicleInformation(
@@ -165,6 +217,27 @@ const saveVehicleInformation = catchAsync(
 const saveVehicleDocuments = catchAsync(async (req: Request, res: Response) => {
   const { registrationId } = req.params
   const payload = req.body
+
+  // Handle file uploads to S3
+  const files = req.files as
+    | { [fieldname: string]: Express.Multer.File[] }
+    | undefined
+
+  if (files) {
+    if (
+      files["vehicleRegistrationUrl"] &&
+      files["vehicleRegistrationUrl"][0]
+    ) {
+      payload.vehicleRegistrationUrl = await uploadImageToSpaces(
+        files["vehicleRegistrationUrl"][0],
+      )
+    }
+    if (files["roadworthinessCertUrl"] && files["roadworthinessCertUrl"][0]) {
+      payload.roadworthinessCertUrl = await uploadImageToSpaces(
+        files["roadworthinessCertUrl"][0],
+      )
+    }
+  }
 
   const vehicleDocuments = await DriverRegistrationService.saveVehicleDocuments(
     registrationId,

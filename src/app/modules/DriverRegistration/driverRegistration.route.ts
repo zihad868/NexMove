@@ -50,6 +50,12 @@ router.post(
 router.post(
   "/:registrationId/document-verification",
   auth(UserRole.USER, UserRole.USER),
+  upload.fields([
+    { name: "passportPhotoUrl", maxCount: 1 },
+    { name: "idCardFrontUrl", maxCount: 1 },
+    { name: "idCardBackUrl", maxCount: 1 },
+  ]),
+  parseBody,
   DriverRegistrationController.saveDocumentVerification,
 )
 
@@ -57,6 +63,11 @@ router.post(
 router.post(
   "/:registrationId/driver-license",
   auth(UserRole.USER, UserRole.USER),
+  upload.fields([
+    { name: "licensePhotoUrl", maxCount: 1 },
+    { name: "selfiePhotoUrl", maxCount: 1 },
+  ]),
+  parseBody,
   DriverRegistrationController.saveDriverLicense,
 )
 
@@ -64,6 +75,8 @@ router.post(
 router.post(
   "/:registrationId/vehicle-information",
   auth(UserRole.USER, UserRole.USER),
+  upload.array("vehiclePhotos", 10),
+  parseBody,
   DriverRegistrationController.saveVehicleInformation,
 )
 
@@ -71,6 +84,11 @@ router.post(
 router.post(
   "/:registrationId/vehicle-documents",
   auth(UserRole.USER, UserRole.USER),
+  upload.fields([
+    { name: "vehicleRegistrationUrl", maxCount: 1 },
+    { name: "roadworthinessCertUrl", maxCount: 1 },
+  ]),
+  parseBody,
   DriverRegistrationController.saveVehicleDocuments,
 )
 
