@@ -25,6 +25,7 @@ export interface IDocumentVerificationRequest {
   issuingCountry?: string
   documentType: DocumentType
   nin?: string
+  ssn?: string
   passportPhotoUrl?: string
   idCardFrontUrl?: string
   idCardBackUrl?: string

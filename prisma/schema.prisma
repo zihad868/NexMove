@@ -147,6 +147,7 @@ model DriverDocumentVerification {
   
   // NIN fields
   nin               String?
+  ssn               String?
   
   // Passport fields
   passportPhotoUrl  String?
