@@ -28,7 +28,7 @@ export interface IDocumentVerificationRequest {
   passportPhotoUrl?: string
   idCardFrontUrl?: string
   idCardBackUrl?: string
-  privacyPolicyAccepted: boolean
+  privacyPolicyAccepted?: boolean
 }
 
 // Driver's License

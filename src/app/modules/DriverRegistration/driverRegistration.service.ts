@@ -165,23 +165,8 @@ const saveDocumentVerification = async (
     throw new ApiError(404, "Registration not found")
   }
 
-  // Validate document type specific fields
-  if (payload.documentType === "NIN" && !payload.nin) {
-    throw new ApiError(400, "NIN is required for NIN document type")
-  }
 
-  if (payload.documentType === "PASSPORT" && !payload.passportPhotoUrl) {
-    throw new ApiError(400, "Passport photo URL is required")
-  }
-
-  if (
-    payload.documentType === "ID_CARD" &&
-    (!payload.idCardFrontUrl || !payload.idCardBackUrl)
-  ) {
-    throw new ApiError(400, "Both front and back ID card photos are required")
-  }
-
-  if (!payload.privacyPolicyAccepted) {
+  if (payload?.privacyPolicyAccepted === false) {
     throw new ApiError(400, "Privacy policy must be accepted")
   }
 
@@ -195,7 +180,7 @@ const saveDocumentVerification = async (
       passportPhotoUrl: payload.passportPhotoUrl,
       idCardFrontUrl: payload.idCardFrontUrl,
       idCardBackUrl: payload.idCardBackUrl,
-      privacyPolicyAccepted: payload.privacyPolicyAccepted,
+      privacyPolicyAccepted: payload?.privacyPolicyAccepted,
     },
     update: {
       issuingCountry: payload.issuingCountry || "Nigeria",
@@ -204,7 +189,7 @@ const saveDocumentVerification = async (
       passportPhotoUrl: payload.passportPhotoUrl,
       idCardFrontUrl: payload.idCardFrontUrl,
       idCardBackUrl: payload.idCardBackUrl,
-      privacyPolicyAccepted: payload.privacyPolicyAccepted,
+      privacyPolicyAccepted: payload?.privacyPolicyAccepted || false,
     },
   })
 

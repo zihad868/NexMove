@@ -9,15 +9,19 @@ const router = Router()
 const parseBody = (req: Request, res: Response, next: NextFunction) => {
   if (req.body.data && typeof req.body.data === "string") {
     try {
-      req.body = JSON.parse(req.body.data)
+      const parsedData = JSON.parse(req.body.data)
+      req.body = { ...req.body, ...parsedData }
+      delete req.body.data
     } catch (err) {
-      // Ignore parse errors, validation will catch it
+      // Ignore parse errors
     }
   } else if (req.body.body && typeof req.body.body === "string") {
     try {
-      req.body = JSON.parse(req.body.body)
+      const parsedData = JSON.parse(req.body.body)
+      req.body = { ...req.body, ...parsedData }
+      delete req.body.body
     } catch (err) {
-      // Ignore parse errors, validation will catch it
+      // Ignore parse errors
     }
   }
   next()
