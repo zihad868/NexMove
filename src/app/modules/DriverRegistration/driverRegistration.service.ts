@@ -360,7 +360,7 @@ const getRegistrationDetails = async (registrationId: string) => {
       driverLicense: true,
       vehicleInformation: true,
       vehicleDocuments: true,
-      bankAccount: true
+      bankAccounts: true,
     },
   })
 
