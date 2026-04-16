@@ -55,6 +55,12 @@ export interface IVehicleDocumentsRequest {
   roadworthinessCertUrl?: string
 }
 
+// Bank Account
+export interface IBankAccountRequest {
+  bankName: string
+  accountNumber: string
+}
+
 // Complete Registration Request (all steps combined)
 export interface ICompleteRegistrationRequest {
   registrationRole: DriverRegistrationRole
@@ -84,6 +90,7 @@ export interface IRegistrationResponse {
   driverLicense?: any
   vehicleInformation?: any
   vehicleDocuments?: any
+  bankAccounts?: any[]
   rejectionReason?: string
   createdAt: Date
   updatedAt: Date

@@ -96,6 +96,25 @@ router.post(
   DriverRegistrationController.saveVehicleDocuments,
 )
 
+// Bank accounts
+router.post(
+  "/:registrationId/bank-account",
+  auth(UserRole.USER, UserRole.USER),
+  DriverRegistrationController.saveBankAccount,
+)
+
+router.patch(
+  "/bank-account/:bankAccountId",
+  auth(UserRole.USER, UserRole.USER),
+  DriverRegistrationController.updateBankAccount,
+)
+
+router.delete(
+  "/bank-account/:bankAccountId",
+  auth(UserRole.USER, UserRole.USER),
+  DriverRegistrationController.deleteBankAccount,
+)
+
 // Submit registration for approval (User/Driver)
 router.post(
   "/:registrationId/submit",

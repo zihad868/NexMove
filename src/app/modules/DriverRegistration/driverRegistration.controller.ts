@@ -252,6 +252,64 @@ const saveVehicleDocuments = catchAsync(async (req: Request, res: Response) => {
 })
 
 /**
+ * Save bank account
+ * POST /driver-registration/:registrationId/bank-account
+ */
+const saveBankAccount = catchAsync(async (req: Request, res: Response) => {
+  const { registrationId } = req.params
+  const payload = req.body
+
+  const bankAccount = await DriverRegistrationService.saveBankAccount(
+    registrationId,
+    payload,
+  )
+
+  sendResponse(res, {
+    statusCode: 201,
+    message: "Bank account saved successfully",
+    data: bankAccount,
+  })
+})
+
+/**
+ * Update bank account
+ * PATCH /driver-registration/bank-account/:bankAccountId
+ */
+const updateBankAccount = catchAsync(async (req: Request, res: Response) => {
+  const { bankAccountId } = req.params
+  const payload = req.body
+
+  const bankAccount = await DriverRegistrationService.updateBankAccount(
+    bankAccountId,
+    payload,
+  )
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Bank account updated successfully",
+    data: bankAccount,
+  })
+})
+
+/**
+ * Delete bank account
+ * DELETE /driver-registration/bank-account/:bankAccountId
+ */
+const deleteBankAccount = catchAsync(async (req: Request, res: Response) => {
+  const { bankAccountId } = req.params
+
+  const bankAccount = await DriverRegistrationService.deleteBankAccount(
+    bankAccountId,
+  )
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Bank account deleted successfully",
+    data: bankAccount,
+  })
+})
+
+/**
  * Get registration details
  * GET /driver-registration/:registrationId
  */
@@ -370,6 +428,9 @@ export const DriverRegistrationController = {
   saveDriverLicense,
   saveVehicleInformation,
   saveVehicleDocuments,
+  saveBankAccount,
+  updateBankAccount,
+  deleteBankAccount,
   getRegistrationDetails,
   getMyRegistration,
   submitRegistration,

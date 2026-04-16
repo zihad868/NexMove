@@ -6,6 +6,7 @@ import {
   IDriverLicenseRequest,
   IVehicleInformationRequest,
   IVehicleDocumentsRequest,
+  IBankAccountRequest,
 } from "./driverRegistration.interface"
 import {
   RegistrationStep,
@@ -349,6 +350,74 @@ const saveVehicleDocuments = async (
 }
 
 /**
+ * Save bank account information
+ */
+const saveBankAccount = async (
+  registrationId: string,
+  payload: IBankAccountRequest,
+) => {
+  const registration = await prisma.driverRegistration.findUnique({
+    where: { id: registrationId },
+  })
+
+  if (!registration) {
+    throw new ApiError(404, "Registration not found")
+  }
+
+  const bankAccount = await prisma.bankAccount.create({
+    data: {
+      registrationId,
+      bankName: payload.bankName,
+      accountNumber: payload.accountNumber,
+    },
+  })
+
+  return bankAccount
+}
+
+/**
+ * Update bank account information
+ */
+const updateBankAccount = async (
+  bankAccountId: string,
+  payload: Partial<IBankAccountRequest>,
+) => {
+  const bankAccount = await prisma.bankAccount.findUnique({
+    where: { id: bankAccountId },
+  })
+
+  if (!bankAccount) {
+    throw new ApiError(404, "Bank account not found")
+  }
+
+  const updatedBankAccount = await prisma.bankAccount.update({
+    where: { id: bankAccountId },
+    data: payload,
+  })
+
+  return updatedBankAccount
+}
+
+/**
+ * Delete bank account information
+ */
+const deleteBankAccount = async (bankAccountId: string) => {
+  const bankAccount = await prisma.bankAccount.findUnique({
+    where: { id: bankAccountId },
+  })
+
+  if (!bankAccount) {
+    throw new ApiError(404, "Bank account not found")
+  }
+
+  await prisma.bankAccount.delete({
+    where: { id: bankAccountId },
+  })
+
+  return bankAccount
+}
+
+/**
  * Get registration details
  */
 const getRegistrationDetails = async (registrationId: string) => {
@@ -383,6 +452,7 @@ const getRegistrationByDriverId = async (driverId: string) => {
       driverLicense: true,
       vehicleInformation: true,
       vehicleDocuments: true,
+      bankAccounts: true,
     },
   })
 
@@ -401,6 +471,7 @@ const submitRegistration = async (registrationId: string) => {
       driverLicense: true,
       vehicleInformation: true,
       vehicleDocuments: true,
+      bankAccounts: true,
     },
   })
 
@@ -427,6 +498,10 @@ const submitRegistration = async (registrationId: string) => {
 
   if (!registration.vehicleDocuments) {
     throw new ApiError(400, "Vehicle documents are missing")
+  }
+
+  if (!registration.bankAccounts || registration.bankAccounts.length === 0) {
+    throw new ApiError(400, "At least one bank account is required")
   }
 
   // Update registration status
@@ -506,6 +581,9 @@ export const DriverRegistrationService = {
   saveDriverLicense,
   saveVehicleInformation,
   saveVehicleDocuments,
+  saveBankAccount,
+  updateBankAccount,
+  deleteBankAccount,
   getRegistrationDetails,
   getRegistrationByDriverId,
   submitRegistration,
