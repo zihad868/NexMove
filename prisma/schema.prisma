@@ -103,6 +103,9 @@ model DriverRegistration {
   
   // Vehicle Documents Step
   vehicleDocuments VehicleDocuments?
+
+  // Bank Account Step
+  bankAccount BankAccount?
   
   rejectionReason String?
   note            String?
@@ -211,6 +214,22 @@ model VehicleDocuments {
   registration DriverRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
   
   @@map("VehicleDocuments")
+}
+
+model BankAccount {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  registrationId    String   @map("registration_id") @db.ObjectId @unique
+  
+  bankName          String
+  accountNumber     String
+  accountName       String
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  
+  registration DriverRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  
+  @@map("BankAccounts")
 }
 
 
