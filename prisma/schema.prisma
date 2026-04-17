@@ -128,6 +128,7 @@ model DriverPersonalInfo {
   fullAddress       String
   city              String
   postalCode        String
+  experience        String?
   country           String   @default("Nigeria")
   
   createdAt         DateTime @default(now())
