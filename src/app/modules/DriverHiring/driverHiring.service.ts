@@ -9,7 +9,7 @@ import {
   IRateHiringRequest,
 } from "./driverHiring.interface";
 import { NotificationService } from "../Notification/notification.service";
-import { emitToUser } from "../../helpers/socketHelper";
+import { emitToDriver, emitToUser } from "../../helpers/socketHelper";
 
 const createHiring = async (
   payload: ICreateHiringRequest,
@@ -800,6 +800,232 @@ const raiseFare = async (
   }
 };
 
+const driverArrived = async (
+  hiringId: string,
+  driverId: string,
+): Promise<DriverHiring> => {
+  try {
+    const hiring = await prisma.driverHiring.findUnique({
+      where: { id: hiringId },
+    });
+
+    if (!hiring) {
+      throw new ApiError(404, "Hiring request not found");
+    }
+
+    if (hiring.hiredDriverId !== driverId) {
+      throw new ApiError(403, "Unauthorized to modify this hiring");
+    }
+
+    if (hiring.requestStatus !== "ACCEPTED") {
+      throw new ApiError(400, "Can only mark as arrived for accepted hirings");
+    }
+
+    const updatedHiring = await prisma.driverHiring.update({
+      where: { id: hiringId },
+      data: {
+        driverRideStatus: "ARRIVED",
+      },
+    });
+
+    // PUSH real-time socket event to the User
+      emitToUser(hiring.userId, "driver-arrived", {
+        success: true,
+        message: `Driver has arrived at the pickup location.`,  
+      });
+
+    return updatedHiring;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(
+      400,
+      `Failed to mark as arrived: ${(error as Error).message}`,
+    );
+  }
+};
+
+const startRide = async (
+  hiringId: string,
+  driverId: string,
+): Promise<DriverHiring> => {
+  try {
+    const hiring = await prisma.driverHiring.findUnique({
+      where: { id: hiringId },
+    });
+
+    if (!hiring) {
+      throw new ApiError(404, "Hiring request not found");
+    }
+
+    if (hiring.hiredDriverId !== driverId) {
+      throw new ApiError(403, "Unauthorized to modify this hiring");
+    }
+
+    if (hiring.requestStatus !== "ACCEPTED") {
+      throw new ApiError(400, "Can only start hiring for accepted hirings");
+    }
+
+    const updatedHiring = await prisma.driverHiring.update({
+      where: { id: hiringId },
+      data: {
+        driverRideStatus: "IN_RIDE",
+      },
+    });
+
+    // PUSH real-time socket event to the User
+      emitToUser(hiring.userId, "driver-started", {
+        success: true,
+        message: `Driver has started the ride.`,
+      });
+
+    return updatedHiring;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(
+      400,
+      `Failed to start hiring: ${(error as Error).message}`,
+    );
+  }
+};
+
+
+const driverCompleteRide = async (
+  hiringId: string,
+  driverId: string,
+): Promise<DriverHiring> => {
+  try {
+    const hiring = await prisma.driverHiring.findUnique({
+      where: { id: hiringId },
+    });
+
+    if (!hiring) {
+      throw new ApiError(404, "Hiring request not found");
+    }
+
+    if (hiring.hiredDriverId !== driverId) {
+      throw new ApiError(403, "Unauthorized to modify this hiring");
+    }
+
+    if (hiring.requestStatus !== "ACCEPTED") {
+      throw new ApiError(400, "Can only complete hiring for accepted hirings");
+    }
+
+    const updatedHiring = await prisma.driverHiring.update({
+      where: { id: hiringId },
+      data: {
+        driverRideStatus: "COMPLETED",
+      },
+    });
+
+    // PUSH real-time socket event to the User
+      emitToUser(hiring.userId, "driver-completed", {
+        success: true,
+        message: `Driver has completed the ride.`,
+      });
+
+    return updatedHiring;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(
+      400,
+      `Failed to complete hiring: ${(error as Error).message}`,
+    );
+  }
+};
+
+const userCompleteRide = async (
+  hiringId: string,
+  userId: string,
+): Promise<DriverHiring> => {
+  try {
+    const hiring = await prisma.driverHiring.findUnique({
+      where: { id: hiringId },
+    });
+
+    if (!hiring) {
+      throw new ApiError(404, "Hiring request not found");
+    }
+
+    if (hiring.userId !== userId) {
+      throw new ApiError(403, "Unauthorized to modify this hiring");
+    }
+
+    if (hiring.requestStatus !== "ACCEPTED") {
+      throw new ApiError(400, "Can only complete hiring for accepted hirings");
+    }
+
+    const updatedHiring = await prisma.driverHiring.update({
+      where: { id: hiringId },
+      data: {
+        driverRideStatus: "COMPLETED",
+      },
+    });
+
+    // PUSH real-time socket event to the Driver
+      emitToDriver(hiring.hiredDriverId || "", "user-completed", {
+        success: true,
+        "payment-status": "PENDING",
+        message: `User has completed the ride.`,
+      });
+
+
+    return updatedHiring;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(
+      400,
+      `Failed to complete hiring: ${(error as Error).message}`,
+    );
+  }
+};
+
+
+const paymentCompleted = async (
+  hiringId: string,
+  driverId: string,
+): Promise<DriverHiring> => {
+  try {
+    const hiring = await prisma.driverHiring.findUnique({
+      where: { id: hiringId },
+    });
+
+    if (!hiring) {
+      throw new ApiError(404, "Hiring request not found");
+    }
+
+    if (hiring.hiredDriverId !== driverId) {
+      throw new ApiError(403, "Unauthorized to modify this hiring");
+    }
+
+    if (hiring.requestStatus !== "ACCEPTED") {
+      throw new ApiError(400, "Can only complete hiring for accepted hirings");
+    }
+
+    const updatedHiring = await prisma.driverHiring.update({
+      where: { id: hiringId },
+      data: {
+        driverRideStatus: "COMPLETED",
+      },
+    });
+
+    // PUSH real-time socket event to the User
+      emitToUser(hiring.userId, "driver-completed", {
+        success: true,
+        message: `Driver has completed the ride.`,
+      });
+
+    return updatedHiring;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(
+      400,
+      `Failed to complete hiring: ${(error as Error).message}`,
+    );
+  }
+};
+
+
+
 export const DriverHiringService = {
   createHiring,
   getAvailableHirings,
@@ -814,4 +1040,10 @@ export const DriverHiringService = {
   getUserHiringHistory,
   getDriverActiveHirings,
   raiseFare,
+  driverArrived,
+  startRide,
+  userCompleteRide,
+  driverCompleteRide,
+  paymentCompleted,
+  
 };

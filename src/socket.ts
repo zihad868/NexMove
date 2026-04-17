@@ -778,7 +778,151 @@ class RideSocket {
       })
 
 
-    
+      socket.on("driver-arrived", async (data: { hiringId: string, driverId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          
+          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
+          const offer = await DriverHiringService.driverArrived(parsed.hiringId, parsed.driverId)
+
+          // 2. Confirm success back to the Driver
+          socket.emit("driver-arrived-success", { 
+            message: "Driver arrived successfully",
+            offerId: offer
+          })
+
+          console.log(`Driver ${parsed.driverId} arrived on Hiring ${parsed.hiringId}`)
+        } catch (error: any) {
+          console.error("Error driver arrived via socket:", error)
+          socket.emit("error", { 
+            message: error.message || "Failed to driver arrived" 
+          })
+        }
+      })
+
+
+      socket.on("start-ride", async (data: { hiringId: string, driverId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          
+          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
+          const offer = await DriverHiringService.startRide(parsed.hiringId, parsed.driverId)
+
+          // 2. Confirm success back to the Driver
+          socket.emit("start-ride-success", { 
+            message: "Ride started successfully",
+            offerId: offer
+          })
+
+          console.log(`Driver ${parsed.driverId} started ride on Hiring ${parsed.hiringId}`)
+        } catch (error: any) {
+          console.error("Error starting ride via socket:", error)
+          socket.emit("error", { 
+            message: error.message || "Failed to start ride" 
+          })
+        }
+      })
+
+      socket.on("driver-complete-ride", async (data: { hiringId: string, driverId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          
+          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
+          const offer = await DriverHiringService.driverCompleteRide(parsed.hiringId, parsed.driverId)
+
+          // 2. Confirm success back to the Driver
+          socket.emit("driver-complete-ride-success", { 
+            message: "Ride completed successfully",
+            CHECK_PAYMENT: true,
+            offerId: offer
+          })
+
+          console.log(`Driver ${parsed.driverId} completed ride on Hiring ${parsed.hiringId}`)
+        } catch (error: any) {
+          console.error("Error completing ride via socket:", error)
+          socket.emit("error", { 
+            message: error.message || "Failed to complete ride" 
+          })
+        }
+      })
+
+      
+
+      socket.on("payment-completed", async (data: { hiringId: string, driverId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          
+          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
+          const offer = await DriverHiringService.paymentCompleted(parsed.hiringId, parsed.driverId)
+
+          // 2. Confirm success back to the Driver
+          socket.emit("payment-completed-success", { 
+            message: "Payment completed successfully",
+            offerId: offer
+          })
+
+          console.log(`Driver ${parsed.driverId} completed payment on Hiring ${parsed.hiringId}`)
+        } catch (error: any) {
+          console.error("Error completing payment via socket:", error)
+          socket.emit("error", { 
+            message: error.message || "Failed to complete payment" 
+          })
+        }
+      })
+
+      socket.on("user-complete-ride", async (data: { hiringId: string, userId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          
+          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
+          const offer = await DriverHiringService.userCompleteRide(parsed.hiringId, parsed.userId)
+
+          // 2. Confirm success back to the Driver
+          socket.emit("user-complete-ride-success", { 
+            message: "Ride completed successfully",
+            feedback: "provide_feedback",
+            offerId: offer
+          })
+
+          console.log(`User ${parsed.userId} completed ride on Hiring ${parsed.hiringId}`)
+        } catch (error: any) {
+          console.error("Error completing ride via socket:", error)
+          socket.emit("error", { 
+            message: error.message || "Failed to complete ride" 
+          })
+        }
+      })
+
+      socket.on("provide-feedback", async (data: { hiringId: string, userId: string, rating: number, feedback: string, tags: string[]}) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          
+          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
+          const rating = await DriverHiringService.rateHiring(
+                             {
+                               hiringId: parsed.hiringId,
+                               rating: parsed.rating,
+                               feedback: parsed.feedback,
+                               tags: parsed.tags,
+                             },
+                             parsed.userId
+                           )
+
+          // 2. Confirm success back to the Driver
+          socket.emit("provide-feedback-success", { 
+            message: "Feedback provided successfully",
+            offerId: rating
+          })
+
+          console.log(`Driver ${parsed.driverId} provided feedback on Hiring ${parsed.hiringId}`)
+        } catch (error: any) {
+          console.error("Error providing feedback via socket:", error)
+          socket.emit("error", { 
+            message: error.message || "Failed to provide feedback" 
+          })
+        }
+      })
+
 
       // ==================== CONNECTION MANAGEMENT ====================
       socket.on("disconnect", async () => {

@@ -26,6 +26,15 @@ export const emitToUser = (userId: string, event: string, data: any) => {
 }
 
 /**
+ * Send notification via Socket.IO to a specific driver
+ */
+export const emitToDriver = (driverId: string, event: string, data: any) => {
+  if (socketIO) {
+    socketIO.to(`driver:${driverId}`).emit(event, data)
+  }
+}
+
+/**
  * Broadcast to all users watching a specific ride
  */
 export const emitToRide = (rideId: string, event: string, data: any) => {

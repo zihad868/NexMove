@@ -336,6 +336,8 @@ enum RideStatus {
   COMPLETED
   CANCELLED
   SCHEDULED
+  ARRIVED
+  IN_RIDE
 }
 
 enum StopStatus {
@@ -712,6 +714,13 @@ model FreightRating {
 
 // ============ DRIVER HIRING SERVICE MODELS ============
 
+enum PaymentStatus {
+  PENDING
+  PAID
+  UNPAID
+}
+
+
 model DriverHiring {
   id                 String             @id @default(auto()) @map("_id") @db.ObjectId
   userId             String             @map("user_id") @db.ObjectId
@@ -765,6 +774,11 @@ model DriverHiring {
   
   // Status & Metadata
   requestStatus             HiringStatus       @default(PENDING)
+
+  // 
+  driverRideStatus             RideStatus        @default(PENDING)
+  userRideStatus               RideStatus        @default(PENDING)
+  paymentStatus                PaymentStatus     @default(PENDING)
 
   
   // Timestamps
