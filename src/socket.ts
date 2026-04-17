@@ -6,6 +6,7 @@ import { locationTrackingService } from "./app/modules/Location/location-trackin
 import { NotificationService } from "./app/modules/Notification/notification.service"
 import prisma from "./shared/prisma"
 import { ChatService } from "./app/modules/Chat/chat.service"
+import { DriverHiringService } from "./app/modules/DriverHiring/driverHiring.service"
 
 class RideSocket {
   private io: SocketIOServer
@@ -705,6 +706,52 @@ class RideSocket {
           }
         },
       )
+
+      // ==================== Available Hiring ====================
+      socket.on("available-hiring", async (data: { driverId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          const { driverId } = parsed
+
+          if (!driverId) {
+            socket.emit("error", { message: "available-hiring requires driverId" })
+            return
+          }
+
+          // Fetch driver and their associated userId
+          const driver = await prisma.driver.findUnique({
+            where: { id: driverId },
+            select: { id: true, userId: true },
+          })
+
+          if (!driver) {
+            socket.emit("error", { message: "Driver profile not found" })
+            return
+          }
+
+          // 1. Set driver status to ONLINE_AVAILABLE in Redis/DB
+          await locationTrackingService.setDriverStatus(driver.id, "ONLINE_AVAILABLE")
+
+          // 2. Fetch actually available hiring requests from the service
+          // This returns pending hirings that haven't been assigned yet
+          const availableHirings = await DriverHiringService.getAvailableHirings(driver.id)
+
+          // 3. PUSH the data back to the driver immediately
+          socket.emit("available-hiring-list", {
+            success: true,
+            status: "ONLINE_AVAILABLE",
+            data: availableHirings.hirings,
+            total: availableHirings.total
+          })
+
+          console.log(`Driver ${driver.userId} is ONLINE and received ${availableHirings.total} hiring offers`)
+        } catch (error) {
+          console.error("Error in available-hiring push:", error)
+          socket.emit("error", { message: "Failed to sync available hirings" })
+        }
+      })
+
+    
 
       // ==================== CONNECTION MANAGEMENT ====================
       socket.on("disconnect", async () => {
