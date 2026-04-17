@@ -4,7 +4,7 @@ import { jwtHelpers } from "../../../helpers/jwtHelpers"
 import prisma from "../../../shared/prisma"
 import * as bcrypt from "bcrypt"
 import ApiError from "../../../errors/ApiErrors"
-import { UserStatus } from "@prisma/client"
+import { UserStatus, UserRole } from "@prisma/client"
 import httpStatus from "http-status"
 import { sendEmail } from "../../utils/sendEmail"
 import Twilio from "twilio";
@@ -448,6 +448,42 @@ const verifyPhoneLogin = async (payload: { phoneNumber: string; otp: string }) =
   return { token: accessToken }
 }
 
+const googleLogin = async (payload: {
+  email: string
+  firstName?: string
+  lastName?: string
+  profileImage?: string
+}) => {
+  let user = await prisma.user.findUnique({
+    where: { email: payload.email },
+  })
+
+  if (!user) {
+    user = await prisma.user.create({
+      data: {
+        email: payload.email,
+        firstName: payload.firstName,
+        lastName: payload.lastName,
+        profileImage: payload.profileImage,
+        isVerified: true,
+        role: UserRole.USER,
+      },
+    })
+  }
+
+  const accessToken = jwtHelpers.generateToken(
+    {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+    },
+    config.jwt.jwt_secret as Secret,
+    config.jwt.expires_in as string,
+  )
+
+  return { token: accessToken }
+}
+
 export const AuthServices = {
   loginUser,
   loginWithPhone,
@@ -461,4 +497,5 @@ export const AuthServices = {
   verifyForgetPassword,
   addPhoneNumber,
   verifyPhoneNumberOTP,
+  googleLogin,
 }

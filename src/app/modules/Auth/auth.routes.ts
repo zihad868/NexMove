@@ -10,6 +10,7 @@ const router = express.Router()
 router.post("/login", AuthController.loginUser)
 router.post("/continue-mobile-number", AuthController.loginWithPhone)
 router.post("/verify-mobile-number", AuthController.verifyPhoneLogin)
+router.post("/google-login", AuthController.googleLogin)
 
 router.post("/forgot-password", AuthController.forgotPassword)
 

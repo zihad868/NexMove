@@ -148,6 +148,18 @@ export const verifyForgetPassword = catchAsync(
   }
 )
 
+const googleLogin = catchAsync(async (req: Request, res: Response) => {
+  const result = await AuthServices.googleLogin(req.body)
+
+  res.cookie("token", result.token, { httpOnly: true })
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Login successful",
+    data: result,
+  })
+})
+
 export const AuthController = {
   loginUser,
   loginWithPhone,
@@ -161,4 +173,5 @@ export const AuthController = {
   addPhoneNumber,
   verifyForgetPassword,
   verifyPhoneNumberOTP,
+  googleLogin,
 }
