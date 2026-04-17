@@ -9,6 +9,7 @@ import {
   IRateHiringRequest,
 } from "./driverHiring.interface";
 import { NotificationService } from "../Notification/notification.service";
+import { emitToUser } from "../../helpers/socketHelper";
 
 const createHiring = async (
   payload: ICreateHiringRequest,
@@ -64,8 +65,8 @@ const createHiring = async (
               requestedTransmission: payload.requestedTransmission,
             }
           : {}),
-        dailyRate: 0,
-        totalEstimatedCost: 0,
+        dailyRate: baseDailyRate,
+        totalEstimatedCost: totalEstimatedCost,
         offeredPrice: payload.offeredPrice || totalEstimatedCost,
         autoAcceptEnabled: payload.autoAcceptEnabled || false,
         autoAcceptPrice: payload.autoAcceptPrice,
@@ -253,10 +254,11 @@ const makeOffer = async (
       );
     }
 
-    if (payload.dailyRate < hiring.dailyRate * 0.7) {
+    const referenceRate = hiring.dailyRate || 30000;
+    if (payload.dailyRate < referenceRate * 0.7) {
       throw new ApiError(
         400,
-        "Offered daily rate is too low (must be at least 70% of base rate)",
+        `Offered daily rate is too low (must be at least 70% of base rate: ₦${referenceRate * 0.7})`,
       );
     }
 
@@ -283,6 +285,14 @@ const makeOffer = async (
         userId: hiring.userId,
       });
     } else {
+      // PUSH real-time socket event to the User
+      emitToUser(hiring.userId, "new-hiring-offer", {
+        success: true,
+        offer: offer,
+        message: `New offer received: ₦${payload.dailyRate}/day`,
+        hiringId: payload.hiringId,
+      });
+
       await NotificationService.sendSingleNotification(
         payload.driverId,
         hiring.userId,

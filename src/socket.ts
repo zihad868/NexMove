@@ -751,6 +751,33 @@ class RideSocket {
         }
       })
 
+      /**
+       * Make Hiring Offer 
+       * Payload: { hiringId, driverId, dailyRate, totalPrice, message?, ... }
+       */
+      socket.on("make-hiring-offer", async (data: { hiringId: string, driverId: string, dailyRate: number, totalPrice: number, message?: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          
+          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
+          const offer = await DriverHiringService.makeOffer(parsed)
+
+          // 2. Confirm success back to the Driver
+          socket.emit("make-offer-success", { 
+            message: "Offer submitted successfully",
+            offerId: offer
+          })
+
+          console.log(`Driver ${parsed.driverId} made an offer on Hiring ${parsed.hiringId}`)
+        } catch (error: any) {
+          console.error("Error making hiring offer via socket:", error)
+          socket.emit("error", { 
+            message: error.message || "Failed to submit offer" 
+          })
+        }
+      })
+
+
     
 
       // ==================== CONNECTION MANAGEMENT ====================
