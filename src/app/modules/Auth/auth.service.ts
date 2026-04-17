@@ -357,14 +357,24 @@ const verifyForgetPassword = async (payload: {
 
   await checkOtp(payload.email, payload.otp)
 
-  await prisma.user.update({
+  const userData = await prisma.user.update({
     where: { id: user.id },
     data: {
       needsPasswordChange: true,
     },
   })
 
-  return { message: "OTP is valid" }
+  const accessToken = jwtHelpers.generateToken(
+    {
+      id: userData.id,
+      email: userData.email,
+      role: userData.role,
+    },
+    config.jwt.jwt_secret as Secret,
+    config.jwt.expires_in as string,
+  )
+
+  return { token: accessToken }
 }
 
 // reset password
