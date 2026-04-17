@@ -714,7 +714,8 @@ model FreightRating {
 model DriverHiring {
   id                 String             @id @default(auto()) @map("_id") @db.ObjectId
   userId             String             @map("user_id") @db.ObjectId
-  hiredDriverId      String?             @map("hired_driver_id") @db.ObjectId
+  hiredDriverId      String?            @map("hired_driver_id") @db.ObjectId
+  type               String             @default("HIRE_DRIVER")
   
   // Hiring Duration
   startDateTime      DateTime           // When hiring starts

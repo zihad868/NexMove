@@ -708,10 +708,10 @@ class RideSocket {
       )
 
       // ==================== Available Hiring ====================
-      socket.on("available-hiring", async (data: { driverId: string }) => {
+      socket.on("available-request", async (data: { driverId: string, page: number, limit: number }) => {
         try {
           const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const { driverId } = parsed
+          const { driverId, page, limit } = parsed
 
           if (!driverId) {
             socket.emit("error", { message: "available-hiring requires driverId" })
@@ -734,7 +734,7 @@ class RideSocket {
 
           // 2. Fetch actually available hiring requests from the service
           // This returns pending hirings that haven't been assigned yet
-          const availableHirings = await DriverHiringService.getAvailableHirings(driver.id)
+          const availableHirings = await DriverHiringService.getAvailableHirings(driver.id, page, limit)
 
           // 3. PUSH the data back to the driver immediately
           socket.emit("available-hiring-list", {
