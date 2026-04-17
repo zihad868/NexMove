@@ -17,6 +17,7 @@ export interface IPersonalInfoRequest {
   fullAddress: string
   city: string
   postalCode: string
+  experience?: string
   country?: string
 }
 

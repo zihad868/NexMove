@@ -125,6 +125,7 @@ const savePersonalInfo = async (
         fullAddress: payload.fullAddress,
         city: payload.city,
         postalCode: payload.postalCode,
+        experience: payload.experience,
         country: payload.country || "Nigeria",
       },
       update: {
@@ -133,6 +134,7 @@ const savePersonalInfo = async (
         fullAddress: payload.fullAddress,
         city: payload.city,
         postalCode: payload.postalCode,
+        experience: payload.experience,
         country: payload.country || "Nigeria",
       },
     })

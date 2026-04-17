@@ -285,56 +285,10 @@ const makeOffer = async (
         userId: hiring.userId,
       });
     } else {
-      // Fetch driver details to calculate optimal rating and experience
-      const driverDetails = await prisma.driver.findUnique({
-        where: { id: payload.driverId },
-        include: {
-          user: {
-            select: {
-              firstName: true,
-              middleName: true,
-              lastName: true,
-              profileImage: true,
-              createdAt: true,
-            },
-          },
-          rideRatings: { select: { rating: true } },
-          hiringRatings: { select: { rating: true } },
-          deliveryRatings: { select: { rating: true } },
-          freightRatings: { select: { rating: true } },
-        },
-      });
-
-      let averageRating = 0;
-
-      if (driverDetails) {
-        const allRatings = [
-          ...driverDetails.rideRatings.map((r) => r.rating),
-          ...driverDetails.hiringRatings.map((r) => r.rating),
-          ...driverDetails.deliveryRatings.map((r) => r.rating),
-          ...driverDetails.freightRatings.map((r) => r.rating),
-        ];
-
-        averageRating =
-          allRatings.length > 0
-            ? parseFloat(
-                (allRatings.reduce((sum, val) => sum + val, 0) / allRatings.length).toFixed(1)
-              )
-            : 0; // Default if no ratings
-
-      }
-
       // PUSH real-time socket event to the User
       emitToUser(hiring.userId, "new-hiring-offer", {
         success: true,
         offer: offer,
-        driver: driverDetails ? {
-          firstName: driverDetails.user?.firstName,
-          middleName: driverDetails.user?.middleName,
-          lastName: driverDetails.user?.lastName,
-          profileImage: driverDetails.user?.profileImage,
-          averageRating,
-        } : null,
         message: `New offer received: ₦${payload.dailyRate}/day`,
         hiringId: payload.hiringId,
       });
