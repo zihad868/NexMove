@@ -764,7 +764,8 @@ model DriverHiring {
   specialRequests    String?            // Luggage assistance, etc.
   
   // Status & Metadata
-  status             HiringStatus       @default(PENDING)
+  requestStatus             HiringStatus       @default(PENDING)
+
   
   // Timestamps
   acceptedAt         DateTime?

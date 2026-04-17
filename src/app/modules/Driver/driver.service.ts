@@ -372,7 +372,7 @@ const getDriverPerformance = async (
   const hirings = await prisma.driverHiring.findMany({
     where: {
       hiredDriverId: driver.id,
-      status: "COMPLETED",
+      requestStatus: "COMPLETED",
       completedAt: {
         gte: startDate,
         lte: endDate,
@@ -819,7 +819,7 @@ const getDriverEarnings = async (
   const hirings = await prisma.driverHiring.findMany({
     where: {
       hiredDriverId: driver.id,
-      status: "COMPLETED",
+      requestStatus: "COMPLETED",
       completedAt: {
         gte: startDate,
         lte: endDate,

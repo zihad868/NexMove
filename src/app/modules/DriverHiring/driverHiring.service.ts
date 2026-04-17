@@ -72,7 +72,7 @@ const createHiring = async (
         autoAcceptPrice: payload.autoAcceptPrice,
         paymentMethod: payload.paymentMethod,
         specialRequests: payload.specialRequests,
-        status: "PENDING",
+        requestStatus: "PENDING",
         ...(payload.stops && payload.stops.length > 0
           ? {
               stops: {
@@ -112,7 +112,7 @@ const getAvailableHirings = async (
     const [hirings, total] = await Promise.all([
       prisma.driverHiring.findMany({
         where: {
-          status: "PENDING"
+          requestStatus: "PENDING"
         },
         include: {
           user: {
@@ -132,7 +132,7 @@ const getAvailableHirings = async (
       }),
       prisma.driverHiring.count({
         where: {
-          status: "PENDING",
+          requestStatus: "PENDING",
           // hiredDriverId: null,
         },
       }),
@@ -176,7 +176,7 @@ const acceptOffer = async (
       throw new ApiError(403, "Unauthorized to accept this offer");
     }
 
-    if (hiring.status !== "PENDING") {
+    if (hiring.requestStatus !== "PENDING") {
       throw new ApiError(400, "Hiring request is no longer available");
     }
 
@@ -184,7 +184,7 @@ const acceptOffer = async (
       where: { id: offer.hiringId },
       data: {
         hiredDriverId: offer.driverId,
-        status: "ACCEPTED",
+        requestStatus: "ACCEPTED",
         finalPrice: offer.totalPrice,
         dailyRate: offer.dailyRate,
         acceptedAt: new Date(),
@@ -236,7 +236,7 @@ const makeOffer = async (
       throw new ApiError(404, "Hiring request not found");
     }
 
-    if (hiring.status !== "PENDING") {
+    if (hiring.requestStatus !== "PENDING") {
       throw new ApiError(400, "Hiring request is no longer available");
     }
 
@@ -449,14 +449,14 @@ const startHiring = async (
       throw new ApiError(403, "Unauthorized - driver mismatch");
     }
 
-    if (hiring.status !== "ACCEPTED") {
+    if (hiring.requestStatus !== "ACCEPTED") {
       throw new ApiError(400, "Hiring must be accepted before starting");
     }
 
     const startedHiring = await prisma.driverHiring.update({
       where: { id: hiringId },
       data: {
-        status: "IN_PROGRESS",
+        requestStatus: "IN_PROGRESS",
         startedAt: new Date(),
       },
     });
@@ -493,14 +493,14 @@ const completeHiring = async (
       throw new ApiError(403, "Unauthorized - only the user can complete");
     }
 
-    if (hiring.status !== "IN_PROGRESS") {
+    if (hiring.requestStatus !== "IN_PROGRESS") {
       throw new ApiError(400, "Hiring is not in progress");
     }
 
     const completedHiring = await prisma.driverHiring.update({
       where: { id: payload.hiringId },
       data: {
-        status: "COMPLETED",
+        requestStatus: "COMPLETED",
         completedAt: new Date(),
       },
     });
@@ -538,7 +538,7 @@ const rateHiring = async (
       throw new ApiError(403, "Unauthorized - only the user can rate");
     }
 
-    if (hiring.status !== "COMPLETED") {
+    if (hiring.requestStatus !== "COMPLETED") {
       throw new ApiError(400, "Hiring must be completed to rate");
     }
 
@@ -617,7 +617,7 @@ const getHiringTracking = async (hiringId: string, userId: string) => {
 
     return {
       id: hiring.id,
-      status: hiring.status,
+      status: hiring.requestStatus,
       currentLocation: hiring.hiredDriverId
         ? {
             lat: hiring.pickupLat,
@@ -665,14 +665,14 @@ const cancelHiring = async (
       throw new ApiError(403, "Unauthorized to cancel this hiring");
     }
 
-    if (!["PENDING", "ACCEPTED"].includes(hiring.status)) {
+    if (!["PENDING", "ACCEPTED"].includes(hiring.requestStatus)) {
       throw new ApiError(400, "Cannot cancel hiring in this status");
     }
 
     const cancelledHiring = await prisma.driverHiring.update({
       where: { id: hiringId },
       data: {
-        status: "CANCELLED",
+        requestStatus: "CANCELLED",
         cancelledAt: new Date(),
         cancelReason: reason,
       },
@@ -737,7 +737,7 @@ const getDriverActiveHirings = async (driverId: string) => {
     const hirings = await prisma.driverHiring.findMany({
       where: {
         hiredDriverId: driverId,
-        status: { in: ["ACCEPTED", "IN_PROGRESS"] },
+        requestStatus: { in: ["ACCEPTED", "IN_PROGRESS"] },
       },
       include: {
         user: { select: { firstName: true, lastName: true, phoneNumber: true } },
@@ -773,7 +773,7 @@ const raiseFare = async (
       throw new ApiError(403, "Unauthorized to modify this hiring");
     }
 
-    if (hiring.status !== "PENDING") {
+    if (hiring.requestStatus !== "PENDING") {
       throw new ApiError(400, "Can only raise fare for pending hirings");
     }
 

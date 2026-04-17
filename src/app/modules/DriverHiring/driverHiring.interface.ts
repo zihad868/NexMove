@@ -80,7 +80,7 @@ export interface IHiringResponse {
   offeredPrice?: number;
   finalPrice?: number;
 
-  status: string;
+  requestStatus: string;
 
   acceptedAt?: Date;
   startedAt?: Date;
@@ -109,7 +109,7 @@ export interface IHiringOfferResponse {
   message?: string;
   driverProvidesVehicle: boolean;
   vehicleDetails?: string;
-  status: string;
+  requestStatus: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -149,7 +149,7 @@ export interface IHiringListResponse {
 
 export interface IHiringTrackingResponse {
   id: string;
-  status: string;
+  requestStatus: string;
   currentLocation?: {
     lat: number;
     lng: number;
