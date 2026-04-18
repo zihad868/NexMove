@@ -551,9 +551,9 @@ const rateHiring = async (
       throw new ApiError(403, "Unauthorized - only the user can rate");
     }
 
-    if (hiring.requestStatus !== "COMPLETED") {
-      throw new ApiError(400, "Hiring must be completed to rate");
-    }
+    // if (hiring.requestStatus !== "COMPLETED") {
+    //   throw new ApiError(400, "Hiring must be completed to rate");
+    // }
 
     if (payload.rating < 1 || payload.rating > 5) {
       throw new ApiError(400, "Rating must be between 1 and 5");
