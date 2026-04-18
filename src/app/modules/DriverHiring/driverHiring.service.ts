@@ -204,6 +204,18 @@ const acceptOffer = async (
       data: { status: "ACCEPTED" },
     });
 
+    emitToUser(hiring.userId, "offer-accepted", {
+      success: true,
+      message: "Offer accepted successfully",
+      hiringId: hiring.id,
+    });
+
+    emitToDriver(offer.driverId, "offer-accepted", {
+      success: true,
+      message: "Offer accepted successfully",
+      hiringId: hiring.id,
+    });
+
     await NotificationService.sendSingleNotification(
       payload.userId,
       offer.driverId,
