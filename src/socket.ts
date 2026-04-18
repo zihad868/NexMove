@@ -778,29 +778,6 @@ class RideSocket {
       })
 
 
-      socket.on("driver-arrived", async (data: { hiringId: string, driverId: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          
-          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
-          const offer = await DriverHiringService.driverArrived(parsed.hiringId, parsed.driverId)
-
-          // 2. Confirm success back to the Driver
-          socket.emit("driver-arrived-success", { 
-            message: "Driver arrived successfully",
-            offerId: offer
-          })
-
-          console.log(`Driver ${parsed.driverId} arrived on Hiring ${parsed.hiringId}`)
-        } catch (error: any) {
-          console.error("Error driver arrived via socket:", error)
-          socket.emit("error", { 
-            message: error.message || "Failed to driver arrived" 
-          })
-        }
-      })
-
-
       socket.on("start-ride", async (data: { hiringId: string, driverId: string }) => {
         try {
           const parsed = typeof data === "string" ? JSON.parse(data) : data
@@ -819,6 +796,28 @@ class RideSocket {
           console.error("Error starting ride via socket:", error)
           socket.emit("error", { 
             message: error.message || "Failed to start ride" 
+          })
+        }
+      })
+
+      socket.on("driver-arrived", async (data: { hiringId: string, driverId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          
+          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
+          const offer = await DriverHiringService.driverArrived(parsed.hiringId, parsed.driverId)
+
+          // 2. Confirm success back to the Driver
+          socket.emit("driver-arrived-success", { 
+            message: "Driver arrived successfully",
+            offerId: offer
+          })
+
+          console.log(`Driver ${parsed.driverId} arrived on Hiring ${parsed.hiringId}`)
+        } catch (error: any) {
+          console.error("Error driver arrived via socket:", error)
+          socket.emit("error", { 
+            message: error.message || "Failed to driver arrived" 
           })
         }
       })
@@ -845,8 +844,6 @@ class RideSocket {
           })
         }
       })
-
-      
 
       socket.on("payment-completed", async (data: { hiringId: string, driverId: string }) => {
         try {

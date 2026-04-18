@@ -260,10 +260,11 @@ const makeOffer = async (
     });
 
     if (existingOffer) {
-      throw new ApiError(
-        400,
-        "You have already made an offer on this hiring request",
-      );
+      // throw new ApiError(
+      //   400,
+      //   "You have already made an offer on this hiring request",
+      // );
+      return existingOffer;
     }
 
     const referenceRate = hiring.dailyRate || 30000;
@@ -817,6 +818,8 @@ const driverArrived = async (
   driverId: string,
 ): Promise<DriverHiring> => {
   try {
+    if (!hiringId || !driverId) throw new ApiError(400, "hiringId and driverId are required");
+
     const hiring = await prisma.driverHiring.findUnique({
       where: { id: hiringId },
     });
@@ -861,6 +864,12 @@ const startRide = async (
   driverId: string,
 ): Promise<DriverHiring> => {
   try {
+
+    console.log("hiringId", hiringId);
+    console.log("driverId", driverId);
+
+    if (!hiringId || !driverId) throw new ApiError(400, "hiringId and driverId are required");
+
     const hiring = await prisma.driverHiring.findUnique({
       where: { id: hiringId },
     });
@@ -881,6 +890,7 @@ const startRide = async (
       where: { id: hiringId },
       data: {
         driverRideStatus: "IN_RIDE",
+        startedAt: new Date(),
       },
     });
 
@@ -906,6 +916,8 @@ const driverCompleteRide = async (
   driverId: string,
 ): Promise<DriverHiring> => {
   try {
+    if (!hiringId || !driverId) throw new ApiError(400, "hiringId and driverId are required");
+
     const hiring = await prisma.driverHiring.findUnique({
       where: { id: hiringId },
     });
@@ -950,6 +962,8 @@ const userCompleteRide = async (
   userId: string,
 ): Promise<DriverHiring> => {
   try {
+    if (!hiringId || !userId) throw new ApiError(400, "hiringId and userId are required");
+
     const hiring = await prisma.driverHiring.findUnique({
       where: { id: hiringId },
     });
@@ -997,6 +1011,8 @@ const paymentCompleted = async (
   driverId: string,
 ): Promise<DriverHiring> => {
   try {
+    if (!hiringId || !driverId) throw new ApiError(400, "hiringId and driverId are required");
+
     const hiring = await prisma.driverHiring.findUnique({
       where: { id: hiringId },
     });
