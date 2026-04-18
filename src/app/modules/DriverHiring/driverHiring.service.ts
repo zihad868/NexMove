@@ -564,7 +564,7 @@ const rateHiring = async (
     });
 
     if (existingRating) {
-      throw new ApiError(400, "Hiring already rated");
+      return existingRating;
     }
 
     const rating = await prisma.hiringRating.create({
