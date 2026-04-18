@@ -895,7 +895,7 @@ const startRide = async (
     });
 
     // PUSH real-time socket event to the User
-      emitToUser(hiring.userId, "driver-started", {
+      emitToUser(hiring.userId, "ride-started", {
         success: true,
         message: `Driver has started the ride.`,
       });
@@ -942,8 +942,9 @@ const driverCompleteRide = async (
     });
 
     // PUSH real-time socket event to the User
-      emitToUser(hiring.userId, "driver-completed", {
+      emitToUser(hiring.userId, "ride-completed", {
         success: true,
+        "ride-status": true,
         message: `Driver has completed the ride.`,
       });
 
@@ -988,9 +989,10 @@ const userCompleteRide = async (
     });
 
     // PUSH real-time socket event to the Driver
-      emitToDriver(hiring.hiredDriverId || "", "user-completed", {
+      emitToDriver(hiring.hiredDriverId || "", "ride-completed", {
         success: true,
-        "payment-status": "PENDING",
+        "ride-status": true,
+        "payment-status": hiring.paymentStatus,
         message: `User has completed the ride.`,
       });
 

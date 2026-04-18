@@ -890,7 +890,7 @@ class RideSocket {
         }
       })
 
-      socket.on("provide-feedback", async (data: { hiringId: string, userId: string, rating: number, feedback: string, tags: string[]}) => {
+      socket.on("hiring-feedback", async (data: { hiringId: string, userId: string, rating: number, feedback: string, tags: string[]}) => {
         try {
           const parsed = typeof data === "string" ? JSON.parse(data) : data
           
@@ -906,7 +906,7 @@ class RideSocket {
                            )
 
           // 2. Confirm success back to the Driver
-          socket.emit("provide-feedback-success", { 
+          socket.emit("hiring-feedback-success", { 
             message: "Feedback provided successfully",
             offerId: rating
           })
