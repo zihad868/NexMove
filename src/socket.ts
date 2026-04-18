@@ -708,7 +708,7 @@ class RideSocket {
       )
 
       // ==================== Available Hiring ====================
-      socket.on("available-request", async (data: { driverId: string, page: number, limit: number }) => {
+      socket.on("available-hiring", async (data: { driverId: string, page: number, limit: number }) => {
         try {
           const parsed = typeof data === "string" ? JSON.parse(data) : data
           const { driverId, page, limit } = parsed
