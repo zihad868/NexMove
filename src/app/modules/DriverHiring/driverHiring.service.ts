@@ -772,6 +772,9 @@ const raiseFare = async (
   hiringId: string,
   userId: string,
   offeredPrice: number,
+  paymentMethod: "CASH" | "CARD" | "BANK_TRANSFER",
+  autoAcceptEnabled: boolean,
+  autoAcceptPrice: number,
 ): Promise<DriverHiring> => {
   try {
     const hiring = await prisma.driverHiring.findUnique({
@@ -790,16 +793,19 @@ const raiseFare = async (
       throw new ApiError(400, "Can only raise fare for pending hirings");
     }
 
-    // const newTotalCost =
-    //   hiring.durationDays * newDailyRate +
-    //   hiring.durationHours * (newDailyRate / 24);
+    const newTotalCost =
+      hiring.durationDays * offeredPrice +
+      hiring.durationHours * (offeredPrice / 24);
 
     const updatedHiring = await prisma.driverHiring.update({
       where: { id: hiringId },
       data: {
-        // dailyRate: newDailyRate,
-        // totalEstimatedCost: newTotalCost,
+        dailyRate: offeredPrice,
+        totalEstimatedCost: newTotalCost,
         offeredPrice: offeredPrice,
+        paymentMethod: paymentMethod,
+        autoAcceptPrice: autoAcceptPrice,
+        autoAcceptEnabled: autoAcceptEnabled,
       },
     });
 

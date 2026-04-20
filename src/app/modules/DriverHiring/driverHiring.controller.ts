@@ -281,13 +281,16 @@ const getDriverActiveHirings = catchAsync(
 const raiseFare = catchAsync(async (req: Request, res: Response) => {
   const userId = req.user?.userId;
   const { hiringId } = req.params;
-  const { offeredPrice } = req.body;
+  const { offeredPrice, paymentMethod, autoAcceptEnabled, autoAcceptPrice } = req.body;
 
 
   const result = await DriverHiringService.raiseFare(
     hiringId,
     userId,
     offeredPrice,
+    paymentMethod,
+    autoAcceptEnabled,
+    autoAcceptPrice,
   );
 
   sendResponse(res, {
