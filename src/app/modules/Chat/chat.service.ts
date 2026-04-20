@@ -77,7 +77,7 @@ const getConversation = async (params: {
       include: {
         sender: { select: { id: true, firstName: true, lastName: true, profileImage: true } },
       },
-      orderBy: { createdAt: "asc" },
+      orderBy: { createdAt: "desc" },
       skip,
       take: limit,
     }),
