@@ -33,9 +33,6 @@ const createArtisan = async (
   return artisan;
 };
 
-
-
-
 /**
  * Delete artisan profile
  */
@@ -100,8 +97,15 @@ const createArtisanAvailability = async (
     throw new ApiError(404, "Artisan not found");
   }
 
-  const availability = await prisma.artisanAvailability.create({
-    data: payload,
+  const availability = await prisma.artisanAvailability.upsert({
+    where: {
+      artisanId_day: {
+        artisanId: payload.artisanId,
+        day: payload.day,
+      },
+    },
+    create: payload,
+    update: payload,
   });
 
   return availability;
