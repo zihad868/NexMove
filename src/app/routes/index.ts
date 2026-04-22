@@ -1,18 +1,19 @@
-import express from "express"
-import { userRoutes } from "../modules/User/user.route"
-import { AuthRoutes } from "../modules/Auth/auth.routes"
-import { DriverRoutes } from "../modules/Driver/driver.route"
-import { RideRoutes } from "../modules/Ride/ride.route"
-import { notificationRoutes } from "../modules/Notification/notification.route"
-import { locationRoutes } from "../modules/Location/location.route"
-import { PricingRoutes } from "../modules/Pricing/pricing.route"
-import { DriverRegistrationRoutes } from "../modules/DriverRegistration/driverRegistration.route"
-import { courierRoutes } from "../modules/CourierService/courier.route"
-import { freightRoutes } from "../modules/FreightService/freight.route"
-import { DriverHiringRoutes } from "../modules/DriverHiring/driverHiring.route"
-import { ChatRoutes } from "../modules/Chat/chat.route"
+import express from "express";
+import { userRoutes } from "../modules/User/user.route";
+import { AuthRoutes } from "../modules/Auth/auth.routes";
+import { DriverRoutes } from "../modules/Driver/driver.route";
+import { RideRoutes } from "../modules/Ride/ride.route";
+import { notificationRoutes } from "../modules/Notification/notification.route";
+import { locationRoutes } from "../modules/Location/location.route";
+import { PricingRoutes } from "../modules/Pricing/pricing.route";
+import { DriverRegistrationRoutes } from "../modules/DriverRegistration/driverRegistration.route";
+import { courierRoutes } from "../modules/CourierService/courier.route";
+import { freightRoutes } from "../modules/FreightService/freight.route";
+import { DriverHiringRoutes } from "../modules/DriverHiring/driverHiring.route";
+import { ChatRoutes } from "../modules/Chat/chat.route";
+import { ArtisanRoutes } from "../modules/Artisan/artisan.route";
 
-const router = express.Router()
+const router = express.Router();
 
 const moduleRoutes = [
   {
@@ -48,6 +49,10 @@ const moduleRoutes = [
     route: DriverHiringRoutes,
   },
   {
+    path: "/artisan",
+    route: ArtisanRoutes,
+  },
+  {
     path: "/notifications",
     route: notificationRoutes,
   },
@@ -63,8 +68,8 @@ const moduleRoutes = [
     path: "/chat",
     route: ChatRoutes,
   },
-]
+];
 
-moduleRoutes.forEach((route) => router.use(route.path, route.route))
+moduleRoutes.forEach((route) => router.use(route.path, route.route));
 
-export default router
+export default router;

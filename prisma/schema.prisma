@@ -107,6 +107,9 @@ model DriverRegistration {
   // Bank Account Step
   bankAccounts BankAccount[]
   
+  // Artisan Information (for ARTISAN role)
+  artisan Artisan?
+  
   rejectionReason String?
   note            String?
   createdAt DateTime @default(now())
@@ -905,6 +908,42 @@ enum HiringStatus {
 enum VehicleOwnership {
   USER_PROVIDES
   DRIVER_PROVIDES
+}
+
+// ============ ARTISAN SERVICE MODELS ============
+
+model Artisan {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  registrationId String   @map("registration_id") @db.ObjectId @unique
+  
+  craft         String
+  teamSize      Int?
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  registration  DriverRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  availabilities ArtisanAvailability[]
+  
+  @@map("Artisans")
+}
+
+model ArtisanAvailability {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  artisanId     String   @map("artisan_id") @db.ObjectId
+  
+  day           String   @unique // Unique day per artisan
+  openingHour   String   @default("06:01 AM")
+  closingHour   String   @default("08:01 PM")
+  available     Boolean  @default(true)
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  artisan       Artisan  @relation(fields: [artisanId], references: [id], onDelete: Cascade)
+  
+  @@unique([artisanId, day]) // Ensure one availability per day per artisan
+  @@map("ArtisanAvailabilities")
 }
 
 // ============ RIDE RATING MODEL ============
