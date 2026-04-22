@@ -43,10 +43,11 @@ export interface IDriverLicenseRequest {
 
 // Vehicle Information
 export interface IVehicleInformationRequest {
-  carBrand: string
-  carModel: string
+  carBrand?: string
+  motorCycleBrand?: string
+  carModel?: string
   licensePlateNumber: string
-  carColor: string
+  carColor?: string
   vehicleSize?: FreightVehicleSize
   vehiclePhotos?: string[]
 }

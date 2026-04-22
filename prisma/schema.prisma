@@ -188,12 +188,15 @@ model VehicleInformation {
   id                String   @id @default(auto()) @map("_id") @db.ObjectId
   registrationId    String   @map("registration_id") @db.ObjectId @unique
   
-  carBrand          String
-  carModel          String
+  carBrand          String?
+  motorCycleBrand   String?
+  carModel          String?
   licensePlateNumber String
-  carColor          String
+  carColor          String?
   vehicleSize       FreightVehicleSize?
   vehiclePhotos     String[] @default([])
+
+
   
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
