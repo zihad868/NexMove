@@ -1,7 +1,7 @@
 export interface ICreateArtisanRequest {
   registrationId: string;
   craft: string;
-  teamSize?: number;
+  teamSize?: string;
   businessName?: string;
   businessEmail?: string;
 }

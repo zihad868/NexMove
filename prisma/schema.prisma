@@ -917,7 +917,7 @@ model Artisan {
   registrationId String   @map("registration_id") @db.ObjectId @unique
   
   craft         String
-  teamSize      Int?
+  teamSize      String?
   businessName   String?
   businessEmail   String?
   
