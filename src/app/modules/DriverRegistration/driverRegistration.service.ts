@@ -303,6 +303,7 @@ const saveVehicleInformation = async (
       carColor: payload.carColor,
       vehicleSize: payload.vehicleSize,
       vehiclePhotos: payload.vehiclePhotos || [],
+      motorCycleBrand: payload.motorCycleBrand,
     },
   });
 
