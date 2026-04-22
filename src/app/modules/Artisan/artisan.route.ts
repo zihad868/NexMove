@@ -85,7 +85,7 @@ router.delete(
  */
 router.post(
   "/availability",
-  authMiddleware(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.DRIVER),
+  authMiddleware(),
   validateRequest(createAvailabilitySchema),
   ArtisanController.createArtisanAvailability,
 );
