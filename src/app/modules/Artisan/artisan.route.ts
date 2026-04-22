@@ -55,18 +55,7 @@ router.post(
   ArtisanController.createArtisan,
 );
 
-/**
- * GET /artisan
- * Get all artisans with pagination and filters
- * Query params: page, limit, craft, available
- */
-router.get("/", ArtisanController.getAllArtisans);
 
-/**
- * GET /artisan/:id
- * Get single artisan by ID
- */
-router.get("/:id", ArtisanController.getSingleArtisan);
 
 /**
  * GET /artisan/registration/:registrationId
@@ -77,16 +66,6 @@ router.get(
   ArtisanController.getArtisanByRegistrationId,
 );
 
-/**
- * PATCH /artisan/:id
- * Update artisan profile
- */
-router.patch(
-  "/:id",
-  authMiddleware(UserRole.ADMIN, UserRole.SUPER_ADMIN),
-  validateRequest(updateArtisanSchema),
-  ArtisanController.updateArtisan,
-);
 
 /**
  * DELETE /artisan/:id

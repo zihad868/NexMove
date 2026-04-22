@@ -17,37 +17,8 @@ export const createArtisan = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-/**
- * GET /artisan
- * Get all artisans with pagination and filters
- */
-export const getAllArtisans = catchAsync(
-  async (req: Request, res: Response) => {
-    const result = await ArtisanServices.getAllArtisans(req.query);
 
-    sendResponse(res, {
-      statusCode: 200,
-      message: "Artisans retrieved successfully",
-      data: result,
-    });
-  },
-);
 
-/**
- * GET /artisan/:id
- * Get single artisan by ID
- */
-export const getSingleArtisan = catchAsync(
-  async (req: Request, res: Response) => {
-    const artisan = await ArtisanServices.getSingleArtisan(req.params.id);
-
-    sendResponse(res, {
-      statusCode: 200,
-      message: "Artisan retrieved successfully",
-      data: artisan,
-    });
-  },
-);
 
 /**
  * GET /artisan/registration/:registrationId
@@ -67,19 +38,6 @@ export const getArtisanByRegistrationId = catchAsync(
   },
 );
 
-/**
- * PATCH /artisan/:id
- * Update artisan profile
- */
-export const updateArtisan = catchAsync(async (req: Request, res: Response) => {
-  const artisan = await ArtisanServices.updateArtisan(req.params.id, req.body);
-
-  sendResponse(res, {
-    statusCode: 200,
-    message: "Artisan profile updated successfully",
-    data: artisan,
-  });
-});
 
 /**
  * DELETE /artisan/:id
@@ -170,10 +128,7 @@ export const deleteArtisanAvailability = catchAsync(
 
 export const ArtisanController = {
   createArtisan,
-  getAllArtisans,
-  getSingleArtisan,
   getArtisanByRegistrationId,
-  updateArtisan,
   deleteArtisan,
   createArtisanAvailability,
   getArtisanAvailabilities,
