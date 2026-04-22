@@ -768,6 +768,7 @@ model DriverHiring {
   finalPrice         Float?             // Final agreed price
   autoAcceptEnabled  Boolean            @default(false)
   autoAcceptPrice    Float?
+  journeyTimeEstimate Int?               // Estimated journey time in minutes
   
   // Payment
   paymentMethod      PaymentMethod      @default(CASH)
