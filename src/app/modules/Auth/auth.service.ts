@@ -271,6 +271,7 @@ const getMyProfile = async (userId: string) => {
       phoneNumber: true,
       createdAt: true,
       updatedAt: true,
+      Driver: true
     },
   })
 

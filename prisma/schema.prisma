@@ -932,7 +932,7 @@ model ArtisanAvailability {
   id            String   @id @default(auto()) @map("_id") @db.ObjectId
   artisanId     String   @map("artisan_id") @db.ObjectId
   
-  day           String   @unique // Unique day per artisan
+  day           String   // Unique day per artisan (enforced by @@unique below)
   openingHour   String   @default("06:01 AM")
   closingHour   String   @default("08:01 PM")
   available     Boolean  @default(true)
