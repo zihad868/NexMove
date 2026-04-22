@@ -10,6 +10,7 @@ import {
 } from "./driverHiring.interface";
 import { NotificationService } from "../Notification/notification.service";
 import { emitToDriver, emitToUser } from "../../helpers/socketHelper";
+import { calculateJourneyTimeEstimate } from "../../utils/googleMaps";
 
 const createHiring = async (
   payload: ICreateHiringRequest,
@@ -27,6 +28,17 @@ const createHiring = async (
     const totalEstimatedCost =
       diffDays * baseDailyRate + diffHours * (baseDailyRate / 24);
 
+    let journeyTimeEstimate = null;
+    if (payload.pickupLat && payload.pickupLng && payload.destinationLat && payload.destinationLng) {
+      journeyTimeEstimate = await calculateJourneyTimeEstimate(
+        payload.pickupLat,
+        payload.pickupLng,
+        payload.destinationLat,
+        payload.destinationLng,
+        payload.stops
+      );
+    }
+
     const hiring = await prisma.driverHiring.create({
       data: {
         userId: payload.userId,
@@ -40,6 +52,7 @@ const createHiring = async (
         destinationLat: payload.destinationLat,
         destinationLng: payload.destinationLng,
         destinationAddress: payload.destinationAddress,
+        journeyTimeEstimate: journeyTimeEstimate ?? null,
         vehicleOwnership: payload.vehicleOwnership,
         ...(payload.vehicleOwnership === "USER_PROVIDES" &&
         payload.userVehicle

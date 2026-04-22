@@ -40,4 +40,6 @@ export default {
   DO_SECRET_ACCESS_KEY: process.env.AWS_SECRET_ACCESS_KEY,
   DO_SPACES_BUCKET: process.env.AWS_BUCKET_NAME,
   DO_SPACES_REGION: process.env.AWS_REGION,
+  
+  google_maps_api_key: process.env.GOOGLE_MAPS_API_KEY,
 }
