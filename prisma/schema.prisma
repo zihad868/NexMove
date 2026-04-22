@@ -918,6 +918,8 @@ model Artisan {
   
   craft         String
   teamSize      Int?
+  businessName   String?
+  businessEmail   String?
   
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

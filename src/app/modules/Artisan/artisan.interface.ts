@@ -2,11 +2,15 @@ export interface ICreateArtisanRequest {
   registrationId: string;
   craft: string;
   teamSize?: number;
+  businessName?: string;
+  businessEmail?: string;
 }
 
 export interface IUpdateArtisanRequest {
   craft?: string;
   teamSize?: number;
+  businessName?: string;
+  businessEmail?: string;
 }
 
 export interface ICreateArtisanAvailabilityRequest {

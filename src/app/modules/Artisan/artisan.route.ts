@@ -105,7 +105,7 @@ router.get(
  */
 router.patch(
   "/:artisanId/availability/:day",
-  authMiddleware(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.DRIVER),
+  authMiddleware(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.update DRIVER),
   validateRequest(updateAvailabilitySchema),
   ArtisanController.updateArtisanAvailability,
 );
