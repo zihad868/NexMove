@@ -124,7 +124,7 @@ model DriverPersonalInfo {
   id                String   @id @default(auto()) @map("_id") @db.ObjectId
   registrationId    String   @map("registration_id") @db.ObjectId @unique
   
-  dateOfBirth       DateTime
+  dateOfBirth       DateTime?
   nationality       String   @default("Nigeria")
   
   // Address
