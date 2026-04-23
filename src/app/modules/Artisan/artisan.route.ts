@@ -12,15 +12,19 @@ const router = express.Router();
 const createArtisanSchema = z.object({
   body: z.object({
     registrationId: z.string(),
-    craft: z.string().min(1, "Craft is required"),
-    teamSize: z.number().int().min(1).optional(),
+    craftId: z.string().min(1, "Craft is required"),
+    teamSize: z.string(),
+    businessName: z.string().optional(),
+    businessEmail: z.string().email().optional(),
   }),
 });
 
 const updateArtisanSchema = z.object({
   body: z.object({
-    craft: z.string().min(1).optional(),
-    teamSize: z.number().int().min(1).optional(),
+    craftId: z.string().min(1).optional(),
+    teamSize: z.string().optional(),
+    businessName: z.string().optional(),
+    businessEmail: z.string().email().optional(),
   }),
 });
 
