@@ -3,6 +3,7 @@ import validateRequest from "../../middlewares/validateRequest"
 import { userController } from "./user.controller"
 import auth from "../../middlewares/auth"
 import { UserRole } from "@prisma/client"
+import { upload } from "../../utils/multer"
 
 const router = express.Router()
 
@@ -19,6 +20,14 @@ router.get(
 
 // *!profile user
 router.put("/profile", auth(), userController.updateProfile)
+
+// *!update profile image only
+router.patch(
+  "/update-profile-image",
+  auth(),
+  upload.single("image"),
+  userController.updateProfileImage
+)
 
 // *!update  user
 router.put(

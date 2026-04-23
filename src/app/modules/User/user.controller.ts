@@ -3,6 +3,8 @@ import catchAsync from "../../../shared/catchAsync";
 import sendResponse from "../../../shared/sendResponse";
 import { userService } from "./user.services";
 import { Request, Response } from "express";
+import { uploadImageToSpaces } from "../../utils/uploadImage";
+import ApiError from "../../../errors/ApiErrors";
 
 const createUser = catchAsync(async (req: Request, res: Response) => {
   const result = await userService.createUserIntoDb(req.body);
@@ -50,6 +52,26 @@ const updateProfile = catchAsync(
   },
 );
 
+// *! update my profile image only
+const updateProfileImage = catchAsync(
+  async (req: Request & { user?: any }, res: Response) => {
+    const userId = req?.user?.id;
+
+    if (!req.file) {
+      throw new ApiError(httpStatus.BAD_REQUEST, "Profile image is required");
+    }
+
+    const imageUrl = await uploadImageToSpaces(req.file);
+    const result = await userService.updateProfileImage(userId, imageUrl);
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      message: "Profile image updated successfully!",
+      data: result,
+    });
+  },
+);
+
 // *! update user role and account status
 const updateUser = catchAsync(async (req: Request, res: Response) => {
   const id = req.params.id;
@@ -65,6 +87,7 @@ export const userController = {
   createUser,
   getUsers,
   updateProfile,
+  updateProfileImage,
   updateUser,
   verifyOtpAndRegister,
 };

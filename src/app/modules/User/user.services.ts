@@ -181,6 +181,39 @@ const updateProfile = async (user: User, payload: User) => {
   return result
 }
 
+const updateProfileImage = async (userId:string, profileImage: string) => {
+  const userInfo = await prisma.user.findUnique({
+    where: {
+      id: userId,
+    },
+  })
+
+  if (!userInfo) {
+    throw new ApiError(httpStatus.NOT_FOUND, "User not found")
+  }
+
+  const result = await prisma.user.update({
+    where: {
+      id: userInfo.id,
+    },
+    data: {
+      profileImage: profileImage,
+    },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      profileImage: true,
+      phoneNumber: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  })
+
+  return result
+}
+
 // update user data into database by id fir admin
 const updateUserIntoDb = async (payload: User, id: string) => {
   const userInfo = await prisma.user.findUniqueOrThrow({
@@ -222,5 +255,6 @@ export const userService = {
   verifyOtpAndRegister,
   getUsersFromDb,
   updateProfile,
+  updateProfileImage,
   updateUserIntoDb,
 }
