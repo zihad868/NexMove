@@ -8,15 +8,15 @@ import {
 
 // Personal Information
 export interface IPersonalInfoRequest {
-  firstName: string
+  firstName?: string
   middleName?: string
-  lastName: string
+  lastName?: string
   profileImage?: string
-  dateOfBirth: string | Date
+  dateOfBirth?: string | Date
   nationality?: string
-  fullAddress: string
-  city: string
-  postalCode: string
+  fullAddress?: string
+  city?: string
+  postalCode?: string
   experience?: string
   country?: string
 }

@@ -65,15 +65,19 @@ const savePersonalInfo = async (
     where: { id: registrationId },
   });
 
+  let dob: any;
+
   if (!registration) {
     throw new ApiError(404, "Registration not found");
   }
 
   // Validate date of birth
-  const dob = new Date(payload.dateOfBirth);
-  const age = new Date().getFullYear() - dob.getFullYear();
-  if (age < 18) {
-    throw new ApiError(400, "Driver must be at least 18 years old");
+  if (payload.dateOfBirth) {
+    dob = new Date(payload.dateOfBirth);
+    const age = new Date().getFullYear() - dob.getFullYear();
+    if (age < 18) {
+      throw new ApiError(400, "Driver must be at least 18 years old");
+    }
   }
 
   // Use transaction to update User model and DriverPersonalInfo atomically

@@ -128,9 +128,9 @@ model DriverPersonalInfo {
   nationality       String   @default("Nigeria")
   
   // Address
-  fullAddress       String
-  city              String
-  postalCode        String
+  fullAddress       String?
+  city              String?
+  postalCode        String?
   experience        String?
   country           String   @default("Nigeria")
   
