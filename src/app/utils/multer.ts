@@ -6,7 +6,6 @@ export const upload = multer({
   limits: { fileSize: 50 * 1024 * 1024 }, // Limit file size to 5 MB
 })
 
-export const uploadSingle = upload.single("image")
 
 export const uploadMiddleware = upload.fields([
   { name: "invoice", maxCount: 1 }, // Single invoice field

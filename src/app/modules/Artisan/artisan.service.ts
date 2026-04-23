@@ -22,13 +22,13 @@ const createArtisan = async (
     throw new ApiError(404, "Driver registration not found");
   }
 
-  const { registrationId, craft, teamSize, businessName, businessEmail } =
+  const { registrationId, craftId, teamSize, businessName, businessEmail } =
     payload;
 
   const artisan = await prisma.artisan.upsert({
     where: { registrationId },
-    create: { registrationId, craft, teamSize, businessName, businessEmail },
-    update: { craft, teamSize, businessName, businessEmail },
+    create: { registrationId, craftId, teamSize, businessName, businessEmail },
+    update: { craftId, teamSize, businessName, businessEmail },
   });
 
   return artisan;

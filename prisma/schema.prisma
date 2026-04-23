@@ -916,13 +916,15 @@ model Artisan {
   id            String   @id @default(auto()) @map("_id") @db.ObjectId
   registrationId String   @map("registration_id") @db.ObjectId @unique
   
-  craft         String
+  craftId       String   @map("craft_id") @db.ObjectId
   teamSize      String?
   businessName   String?
   businessEmail   String?
   
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+
+  craft         Craft @relation(fields: [craftId], references: [id], onDelete: Cascade)
   
   registration  DriverRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
   availabilities ArtisanAvailability[]
@@ -993,4 +995,21 @@ model Message {
   ride       Ride?    @relation(fields: [rideId], references: [id])
 
   @@map("Messages")
+}
+
+// ============ CRAFT MODEL ============
+
+model Craft {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  image     String
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  artisans Artisan[]
+  
+  @@index([name])
+  @@index([createdAt])
+  @@map("Crafts")
 }
