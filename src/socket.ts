@@ -75,6 +75,11 @@ class RideSocket {
 
             // Join role-specific room
             socket.join(`${parsed.role}s`)
+
+
+            socket.emit("user-identified", {
+              message: "User identified successfully",
+            })
           } catch (error) {
             console.error("Error identifying socket user:", error)
             socket.emit("error", {
