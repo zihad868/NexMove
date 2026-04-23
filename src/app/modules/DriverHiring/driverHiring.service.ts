@@ -9,7 +9,7 @@ import {
   IRateHiringRequest,
 } from "./driverHiring.interface";
 import { NotificationService } from "../Notification/notification.service";
-import { emitToDriver, emitToUser, getSocketIO } from "../../helpers/socketHelper";
+import { emitToDriver, emitToUser } from "../../helpers/socketHelper";
 import { calculateJourneyTimeEstimate } from "../../utils/googleMaps";
 
 const createHiring = async (
@@ -1097,7 +1097,7 @@ const incrementViewRequest = async (hiringId: string) => {
       select: { id: true, viewRequests: true, userId: true },
     });
 
-    emitToUser(updatedHiring.userId, "view-request", {
+    emitToUser(existingHiring.userId, "new-view-request", {
       hiringId: updatedHiring.id,
       viewRequests: updatedHiring.viewRequests,
     });

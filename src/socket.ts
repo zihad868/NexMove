@@ -714,8 +714,10 @@ class RideSocket {
 
       // ==================== View Request ====================
       /**
-       * Driver views a hiring request
-       * Emit: view-request { hiringId }
+       * Driver views a hiring request — increments viewRequests on DriverHiring.
+       * Emit:   view-request          { hiringId }                      — from driver
+       * Receive: view-request-success  { success, hiringId, viewRequests } — to driver (confirmation)
+       * Receive: new-view-request      { hiringId, viewRequests }         — to owner (user who created hiring)
        */
       socket.on("view-request", async (data: { hiringId: string }) => {
         try {
@@ -727,16 +729,17 @@ class RideSocket {
             return
           }
 
-          const updatedHiring = await DriverHiringService.incrementViewRequest(hiringId);
+          // Increment count in DB and emit 'new-view-request' to the owner via service
+          const updatedHiring = await DriverHiringService.incrementViewRequest(hiringId)
 
-          // Confirm to the driver who clicked
-          socket.emit("view-request", {
+          // Confirm success back to the driver who triggered the view
+          socket.emit("view-request-success", {
             success: true,
             hiringId: updatedHiring.id,
             viewRequests: updatedHiring.viewRequests,
           })
-          
-          console.log(`Hiring request ${hiringId} viewed. Total views: ${updatedHiring.viewRequests}`)
+
+          console.log(`Hiring ${hiringId} viewed. Total views: ${updatedHiring.viewRequests}`)
         } catch (error) {
           console.error("Error in view-request:", error)
           socket.emit("error", { message: "Failed to update view requests" })
