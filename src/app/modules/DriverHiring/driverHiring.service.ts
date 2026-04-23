@@ -9,7 +9,7 @@ import {
   IRateHiringRequest,
 } from "./driverHiring.interface";
 import { NotificationService } from "../Notification/notification.service";
-import { emitToDriver, emitToUser } from "../../helpers/socketHelper";
+import { emitToDriver, emitToUser, getSocketIO } from "../../helpers/socketHelper";
 import { calculateJourneyTimeEstimate } from "../../utils/googleMaps";
 
 const createHiring = async (
@@ -1075,6 +1075,43 @@ const paymentCompleted = async (
 
 
 
+const incrementViewRequest = async (hiringId: string) => {
+  try {
+    const existingHiring = await prisma.driverHiring.findUnique({
+      where: { id: hiringId },
+      select: { viewRequests: true, userId: true },
+    });
+
+    if (!existingHiring) {
+      throw new ApiError(404, "Hiring request not found");
+    }
+
+    const currentViews = existingHiring.viewRequests || 0;
+    const newViews = currentViews + 1;
+
+    const updatedHiring = await prisma.driverHiring.update({
+      where: { id: hiringId },
+      data: {
+        viewRequests: newViews,
+      },
+      select: { id: true, viewRequests: true, userId: true },
+    });
+
+    emitToUser(updatedHiring.userId, "view-request", {
+      hiringId: updatedHiring.id,
+      viewRequests: updatedHiring.viewRequests,
+    });
+
+    return updatedHiring;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(
+      400,
+      `Failed to update view request: ${(error as Error).message}`,
+    );
+  }
+};
+
 export const DriverHiringService = {
   createHiring,
   getAvailableHirings,
@@ -1094,5 +1131,5 @@ export const DriverHiringService = {
   userCompleteRide,
   driverCompleteRide,
   paymentCompleted,
-  
+  incrementViewRequest,
 };

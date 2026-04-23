@@ -738,6 +738,7 @@ model DriverHiring {
   endDateTime        DateTime           // When hiring ends
   durationDays       Int                // Total days
   durationHours      Int                // Additional hours
+  viewRequests      Int                @default(0)
   
   // Route & Stops
   pickupLat          Float

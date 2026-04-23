@@ -712,6 +712,37 @@ class RideSocket {
         },
       )
 
+      // ==================== View Request ====================
+      /**
+       * Driver views a hiring request
+       * Emit: view-request { hiringId }
+       */
+      socket.on("view-request", async (data: { hiringId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          const { hiringId } = parsed
+
+          if (!hiringId) {
+            socket.emit("error", { message: "view-request requires hiringId" })
+            return
+          }
+
+          const updatedHiring = await DriverHiringService.incrementViewRequest(hiringId);
+
+          // Confirm to the driver who clicked
+          socket.emit("view-request", {
+            success: true,
+            hiringId: updatedHiring.id,
+            viewRequests: updatedHiring.viewRequests,
+          })
+          
+          console.log(`Hiring request ${hiringId} viewed. Total views: ${updatedHiring.viewRequests}`)
+        } catch (error) {
+          console.error("Error in view-request:", error)
+          socket.emit("error", { message: "Failed to update view requests" })
+        }
+      })
+
       // ==================== Available Hiring ====================
       socket.on("available-hiring", async (data: { driverId: string, page: number, limit: number }) => {
         try {
