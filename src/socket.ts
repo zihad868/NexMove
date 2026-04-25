@@ -7,6 +7,7 @@ import { NotificationService } from "./app/modules/Notification/notification.ser
 import prisma from "./shared/prisma"
 import { ChatService } from "./app/modules/Chat/chat.service"
 import { DriverHiringService } from "./app/modules/DriverHiring/driverHiring.service"
+import { RideServices } from "./app/modules/Ride/ride.service"
 
 class RideSocket {
   private io: SocketIOServer
@@ -959,6 +960,101 @@ class RideSocket {
         }
       })
 
+
+      // ==================== Ride Management Section ====================
+
+      socket.on("available-ride", async (data: { driverId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          const { driverId } = parsed
+          if (!driverId) {
+            socket.emit("error", { message: "available-ride requires driverId" })
+            return
+          }
+          const rides = await RideServices.getAvailableRidesForDriver(driverId)
+          socket.emit("available-ride-list", { success: true, data: rides })
+        } catch (error: any) {
+          console.error("Error in available-ride:", error)
+          socket.emit("error", { message: error.message || "Failed to fetch available rides" })
+        }
+      })
+
+      socket.on("make-offer", async (data: { rideId: string, driverId: string, offeredPrice: number, message?: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          const offer = await RideServices.makeCounterOffer(parsed)
+          socket.emit("make-offer-success", { success: true, data: offer })
+        } catch (error: any) {
+          console.error("Error in make-offer:", error)
+          socket.emit("error", { message: error.message || "Failed to make offer" })
+        }
+      })
+
+      socket.on("ride-accept-offer", async (data: { userId: string, rideId: string, offerId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          const ride = await RideServices.acceptCounterOffer(parsed)
+          socket.emit("ride-accept-offer-success", { success: true, data: ride })
+        } catch (error: any) {
+          console.error("Error in ride-accept-offer:", error)
+          socket.emit("error", { message: error.message || "Failed to accept offer" })
+        }
+      })
+
+      socket.on("ride-driver-arrived", async (data: { rideId: string, driverId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          await RideServices.driverArrived(parsed.rideId, parsed.driverId)
+          socket.emit("ride-driver-arrived-success", { success: true, message: "Marked as arrived" })
+        } catch (error: any) {
+          console.error("Error in ride-driver-arrived:", error)
+          socket.emit("error", { message: error.message || "Failed to mark as arrived" })
+        }
+      })
+
+      socket.on("ride-start", async (data: { rideId: string, driverId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          await RideServices.startRide(parsed.rideId, parsed.driverId)
+          socket.emit("ride-start-success", { success: true, message: "Ride started" })
+        } catch (error: any) {
+          console.error("Error in ride-start:", error)
+          socket.emit("error", { message: error.message || "Failed to start ride" })
+        }
+      })
+
+      socket.on("ride-complete", async (data: { rideId: string, driverId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          await RideServices.driverCompleteRide(parsed.rideId, parsed.driverId)
+          socket.emit("ride-complete-success", { success: true, message: "Ride completed" })
+        } catch (error: any) {
+          console.error("Error in ride-complete:", error)
+          socket.emit("error", { message: error.message || "Failed to complete ride" })
+        }
+      })
+
+      socket.on("ride-user-complete", async (data: { rideId: string, userId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          await RideServices.userCompleteRide(parsed.rideId, parsed.userId)
+          socket.emit("ride-user-complete-success", { success: true, message: "Ride completed by user" })
+        } catch (error: any) {
+          console.error("Error in ride-user-complete:", error)
+          socket.emit("error", { message: error.message || "Failed to complete ride" })
+        }
+      })
+
+      socket.on("ride-payment-completed", async (data: { rideId: string, driverId: string }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          await RideServices.paymentCompleted(parsed.rideId, parsed.driverId)
+          socket.emit("ride-payment-completed-success", { success: true, message: "Payment completed" })
+        } catch (error: any) {
+          console.error("Error in ride-payment-completed:", error)
+          socket.emit("error", { message: error.message || "Failed to mark payment as completed" })
+        }
+      })
 
       // ==================== CONNECTION MANAGEMENT ====================
       socket.on("disconnect", async () => {

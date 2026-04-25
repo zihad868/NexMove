@@ -20,6 +20,7 @@ import { locationTrackingService } from "../Location/location-tracking.service"
 import { pricingHelper } from "../../utils/pricingHelper"
 import { NotificationService } from "../Notification/notification.service"
 import rideTimeoutQueue, { rideScheduleQueue } from "../../../queues/rideQueue"
+import { emitToDriver, emitToUser } from "../../helpers/socketHelper"
 
 /**
  * User creates a ride request
@@ -409,6 +410,20 @@ const makeCounterOffer = async (payload: ICounterOfferRequest) => {
     },
   )
 
+  // Socket notification
+  emitToUser(ride.userId, "new-ride-offer", {
+    success: true,
+    offer: {
+      ...offer,
+      driver: {
+        firstName: driver.user.firstName,
+        lastName: driver.user.lastName,
+        profileImage: driver.user.profileImage,
+      }
+    },
+    rideId,
+  })
+
   return offer
 }
 
@@ -515,6 +530,20 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
         rideId,
       })
     }
+
+    // Socket notification
+    emitToUser(ride.userId, "offer-accepted", {
+      success: true,
+      message: "Offer accepted successfully",
+      rideId,
+      ride: updatedRide,
+    })
+
+    emitToDriver(offer.driverId, "offer-accepted", {
+      success: true,
+      message: "Offer accepted successfully",
+      rideId,
+    })
   }
 
   return updatedRide
@@ -614,6 +643,20 @@ const acceptRideDirectly = async (payload: IAcceptRideRequest) => {
       rideId,
     },
   )
+
+  // Socket notification
+  emitToUser(ride.userId, "ride-accepted", {
+    success: true,
+    offer: {
+      ...offer,
+      driver: {
+        firstName: driver.user.firstName,
+        lastName: driver.user.lastName,
+        profileImage: driver.user.profileImage,
+      }
+    },
+    rideId,
+  })
 
   return offer
 }
@@ -850,6 +893,7 @@ const updateRideStatus = async (
         rideId,
       })
     }
+    emitToUser(ride.userId, "ride-started", { success: true, rideId })
   } else if (status === RideStatus.COMPLETED) {
     // Ride completed
     updateData.completedAt = new Date()
@@ -877,6 +921,10 @@ const updateRideStatus = async (
         },
       )
     }
+    emitToUser(ride.userId, "ride-completed", { success: true, rideId })
+    if (ride.driver) {
+      emitToDriver(ride.driverId!, "ride-completed", { success: true, rideId })
+    }
   } else if (status === RideStatus.CANCELLED) {
     // Ride cancelled
     updateData.cancelledAt = new Date()
@@ -901,6 +949,19 @@ const updateRideStatus = async (
         },
       )
     }
+    emitToUser(ride.userId, "ride-cancelled", { success: true, rideId, cancelledBy })
+    if (ride.driver) {
+      emitToDriver(ride.driverId!, "ride-cancelled", { success: true, rideId, cancelledBy })
+    }
+  } else if (status === RideStatus.ARRIVED) {
+    if (ride.driver) {
+      await NotificationService.sendSingleNotification("system", ride.userId, {
+        title: "Driver Arrived",
+        body: `${ride.driver.user.firstName} ${ride.driver.user.lastName} has arrived at your pickup location`,
+        rideId,
+      })
+    }
+    emitToUser(ride.userId, "driver-arrived", { success: true, rideId })
   }
 
   const updatedRide = await prisma.ride.update({
@@ -922,6 +983,108 @@ const updateRideStatus = async (
   })
 
   return updatedRide
+}
+
+/**
+ * Driver arrived at pickup location
+ */
+const driverArrived = async (rideId: string, driverId: string) => {
+  const ride = await prisma.ride.findUnique({
+    where: { id: rideId },
+  })
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found")
+  }
+
+  if (ride.driverId !== driverId) {
+    throw new ApiError(403, "Not authorized")
+  }
+
+  return await updateRideStatus(rideId, RideStatus.ARRIVED, ride.userId)
+}
+
+/**
+ * Start the ride trip
+ */
+const startRide = async (rideId: string, driverId: string) => {
+  const ride = await prisma.ride.findUnique({
+    where: { id: rideId },
+  })
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found")
+  }
+
+  if (ride.driverId !== driverId) {
+    throw new ApiError(403, "Not authorized")
+  }
+
+  return await updateRideStatus(rideId, RideStatus.IN_PROGRESS, ride.userId)
+}
+
+/**
+ * Driver completes the ride
+ */
+const driverCompleteRide = async (rideId: string, driverId: string) => {
+  const ride = await prisma.ride.findUnique({
+    where: { id: rideId },
+  })
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found")
+  }
+
+  if (ride.driverId !== driverId) {
+    throw new ApiError(403, "Not authorized")
+  }
+
+  return await updateRideStatus(rideId, RideStatus.COMPLETED, ride.userId)
+}
+
+/**
+ * User completes the ride
+ */
+const userCompleteRide = async (rideId: string, userId: string) => {
+  const ride = await prisma.ride.findUnique({
+    where: { id: rideId },
+  })
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found")
+  }
+
+  if (ride.userId !== userId) {
+    throw new ApiError(403, "Not authorized")
+  }
+
+  return await updateRideStatus(rideId, RideStatus.COMPLETED, userId)
+}
+
+/**
+ * Payment completed for the ride
+ */
+const paymentCompleted = async (rideId: string, driverId: string) => {
+  const ride = await prisma.ride.findUnique({
+    where: { id: rideId },
+  })
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found")
+  }
+
+  if (ride.driverId !== driverId) {
+    throw new ApiError(403, "Not authorized")
+  }
+
+  // If status is not COMPLETED yet, mark it as completed
+  if (ride.status !== RideStatus.COMPLETED) {
+    await updateRideStatus(rideId, RideStatus.COMPLETED, ride.userId)
+  }
+
+  emitToUser(ride.userId, "payment-completed", { success: true, rideId })
+  
+  return { success: true }
 }
 
 // Helper: Calculate distance between two coordinates (Haversine formula)
@@ -1456,4 +1619,9 @@ export const RideServices = {
   toggleAutoAccept,
   rateRide,
   updateRide,
+  driverArrived,
+  startRide,
+  driverCompleteRide,
+  userCompleteRide,
+  paymentCompleted,
 }
