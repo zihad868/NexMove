@@ -642,9 +642,9 @@ const rateHiring = async (
       throw new ApiError(404, "Hiring request not found");
     }
 
-    if (hiring.userId !== userId) {
-      throw new ApiError(403, "Unauthorized - only the user can rate");
-    }
+    // if (hiring.userId !== userId) {
+    //   throw new ApiError(403, "Unauthorized - only the user can rate");
+    // }
 
     // if (hiring.requestStatus !== "COMPLETED") {
     //   throw new ApiError(400, "Hiring must be completed to rate");
@@ -662,18 +662,22 @@ const rateHiring = async (
       return existingRating;
     }
 
+    if (!hiring.hiredDriverId) {
+      throw new ApiError(400, "Cannot rate a hiring that has no driver assigned");
+    }
+
     const rating = await prisma.hiringRating.create({
       data: {
         hiringId: payload.hiringId,
         userId: hiring.userId,
-        driverId: hiring.hiredDriverId!,
+        driverId: hiring.hiredDriverId,
         rating: payload.rating,
         feedback: payload.feedback,
         tags: payload.tags || [],
       },
     });
 
-    await NotificationService.sendSingleNotification(userId, hiring.hiredDriverId!, {
+    await NotificationService.sendSingleNotification(userId, hiring.hiredDriverId, {
       title: "Service Rated",
       body: `You received a ${payload.rating}-star rating for a hiring service`,
       hiringId: hiring.id,

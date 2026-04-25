@@ -930,28 +930,60 @@ class RideSocket {
         }
       })
 
-      socket.on("hiring-feedback", async (data: { hiringId: string, userId: string, rating: number, feedback: string, tags: string[]}) => {
+      /**
+       * User provides feedback/rating for a hiring service
+       * Emit: provide-hiring-feedback { hiringId, userId, rating, feedback, tags? }
+       */
+      socket.on("provide-hiring-feedback", async (data: { hiringId: string, userId: string, rating: number, feedback: string, tags?: string[]}) => {
         try {
           const parsed = typeof data === "string" ? JSON.parse(data) : data
-          
-          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
-          const rating = await DriverHiringService.rateHiring(
-                             {
-                               hiringId: parsed.hiringId,
-                               rating: parsed.rating,
-                               feedback: parsed.feedback,
-                               tags: parsed.tags,
-                             },
-                             parsed.userId
-                           )
+          const { hiringId } = parsed
 
-          // 2. Confirm success back to the Driver
-          socket.emit("hiring-feedback-success", { 
-            message: "Feedback provided successfully",
-            offerId: rating
+          if (!hiringId) {
+            socket.emit("error", { message: "provide-hiring-feedback requires hiringId" })
+            return
+          }
+
+          // 1. Check if hiring exists and get its rating status
+          const hiring = await prisma.driverHiring.findUnique({
+            where: { id: hiringId },
+            include: { rating: true }
           })
 
-          console.log(`Driver ${parsed.driverId} provided feedback on Hiring ${parsed.hiringId}`)
+          if (!hiring) {
+            socket.emit("error", { message: "Hiring request not found" })
+            return
+          }
+
+          // 2. If already rated, just emit success and return
+          if (hiring.rating) {
+            socket.emit("hiring-feedback-success", { 
+              success: true,
+              message: "Feedback already provided",
+              data: hiring.rating
+            })
+            return
+          }
+          
+          // 3. Execute the business logic via Service
+          const rating = await DriverHiringService.rateHiring(
+            {
+              hiringId: parsed.hiringId,
+              rating: Number(parsed.rating),
+              feedback: parsed.feedback,
+              tags: parsed.tags || [],
+            },
+            parsed.userId
+          )
+
+          // 4. Confirm success back to the User
+          socket.emit("hiring-feedback-success", { 
+            success: true,
+            message: "Feedback provided successfully",
+            data: rating
+          })
+
+          console.log(`User ${parsed.userId} provided feedback on Hiring ${parsed.hiringId}`)
         } catch (error: any) {
           console.error("Error providing feedback via socket:", error)
           socket.emit("error", { 
