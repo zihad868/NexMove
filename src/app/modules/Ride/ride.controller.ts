@@ -361,6 +361,31 @@ const selectDriver = catchAsync(async (req: Request, res: Response) => {
   })
 })
 
+/**
+ * User raises the fare for a ride
+ * PATCH /rides/raise-fare/:id
+ */
+const raiseFare = catchAsync(async (req: Request, res: Response) => {
+  const userId = req.user?.id
+  const { id: rideId } = req.params
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized")
+  }
+
+  const result = await RideServices.raiseFare({
+    ...req.body,
+    rideId,
+    userId,
+  })
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Fare raised successfully",
+    data: result,
+  })
+})
+
 export const RideController = {
   createRide,
   getAvailableRides,
@@ -375,4 +400,5 @@ export const RideController = {
   rateRide,
   userCounterOffer,
   selectDriver,
+  raiseFare,
 }

@@ -53,3 +53,11 @@ export interface ISelectDriverRequest {
   rideId: string
   driverId: string // Selected driver who will get the ride
 }
+export interface IRaiseFareRequest {
+  rideId: string
+  userId: string
+  offeredPrice: number
+  paymentMethod?: PaymentMethod
+  autoAcceptEnabled?: boolean
+  autoAcceptPrice?: number
+}

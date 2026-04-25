@@ -14,6 +14,7 @@ import {
   IAcceptRideRequest,
   IUserCounterOfferRequest,
   ISelectDriverRequest,
+  IRaiseFareRequest,
 } from "./ride.interface"
 import { locationTrackingService } from "../Location/location-tracking.service"
 import { pricingHelper } from "../../utils/pricingHelper"
@@ -1323,6 +1324,123 @@ const selectDriver = async (payload: ISelectDriverRequest) => {
   return updatedRide
 }
 
+/**
+ * User raises the fare for a ride
+ */
+const raiseFare = async (payload: IRaiseFareRequest) => {
+  const {
+    rideId,
+    userId,
+    offeredPrice,
+    paymentMethod,
+    autoAcceptEnabled,
+    autoAcceptPrice,
+  } = payload
+
+  // Validate ride ownership
+  const ride = await prisma.ride.findFirst({
+    where: {
+      id: rideId,
+      userId,
+    },
+    include: {
+      user: true,
+    },
+  })
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found or unauthorized")
+  }
+
+  // Only allow raising fare for PENDING or NEGOTIATING rides
+  if (
+    ride.status !== RideStatus.PENDING &&
+    ride.status !== RideStatus.NEGOTIATING
+  ) {
+    throw new ApiError(
+      400,
+      "Can only raise fare for pending or negotiating rides",
+    )
+  }
+
+  if (offeredPrice <= 0) {
+    throw new ApiError(400, "Offered price must be greater than 0")
+  }
+
+  // Update ride
+  const updatedRide = await prisma.ride.update({
+    where: { id: rideId },
+    data: {
+      offeredPrice,
+      paymentMethod: paymentMethod || ride.paymentMethod,
+      autoAcceptEnabled:
+        autoAcceptEnabled !== undefined
+          ? autoAcceptEnabled
+          : ride.autoAcceptEnabled,
+      autoAcceptPrice:
+        autoAcceptEnabled === true
+          ? autoAcceptPrice
+          : autoAcceptEnabled === false
+            ? null
+            : ride.autoAcceptPrice,
+    },
+    include: {
+      user: true,
+      stops: {
+        orderBy: {
+          sequence: "asc",
+        },
+      },
+    },
+  })
+
+  // Find nearby drivers to notify them about the raised fare
+  const nearbyDrivers = await redis.georadius(
+    "drivers:live",
+    ride.pickupLng,
+    ride.pickupLat,
+    7000, // 7km radius
+    "m",
+    "WITHCOORD",
+    "WITHDIST",
+    "ASC",
+    "COUNT",
+    20,
+  )
+
+  const driverIds = nearbyDrivers.map((item: any) => item[0].split(":")[1])
+
+  const availableDriverIds = await Promise.all(
+    driverIds.map(async (driverId) => {
+      const isAvailable =
+        await locationTrackingService.isDriverAvailable(driverId)
+      return isAvailable ? driverId : null
+    }),
+  ).then((results) => results.filter((id): id is string => id !== null))
+
+  const availableDrivers = await prisma.driver.findMany({
+    where: { id: { in: availableDriverIds } },
+    select: { id: true, userId: true },
+  })
+
+  const availableUserIds = availableDrivers.map((driver) => driver.userId)
+
+  if (availableUserIds.length > 0) {
+    await NotificationService.sendNotificationToMultipleUsers(
+      userId,
+      availableUserIds,
+      {
+        title: "Fare Raised for Ride",
+        body: `A user has raised the fare to ₦${offeredPrice} for a nearby ride.`,
+        rideId: ride.id,
+        offeredPrice,
+      },
+    )
+  }
+
+  return updatedRide
+}
+
 export const RideServices = {
   createRide,
   getAvailableRidesForDriver,
@@ -1337,4 +1455,5 @@ export const RideServices = {
   updateRideStatus,
   toggleAutoAccept,
   rateRide,
+  raiseFare,
 }

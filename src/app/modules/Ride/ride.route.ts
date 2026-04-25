@@ -97,6 +97,13 @@ router.post(
   RideController.selectDriver,
 )
 
+// User raises fare for a ride
+router.patch(
+  "/raise-fare/:id",
+  auth(UserRole.USER),
+  RideController.raiseFare,
+)
+
 // Get ride by ID
 router.get(
   "/:id",
