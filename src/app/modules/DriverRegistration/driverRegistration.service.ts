@@ -502,9 +502,9 @@ const submitRegistration = async (registrationId: string) => {
     throw new ApiError(400, "Driver license information is missing");
   }
 
-  if (!registration.vehicleInformation) {
-    throw new ApiError(400, "Vehicle information is missing");
-  }
+  // if (!registration.vehicleInformation) {
+  //   throw new ApiError(400, "Vehicle information is missing");
+  // }
 
   if (!registration.vehicleDocuments) {
     throw new ApiError(400, "Vehicle documents are missing");
