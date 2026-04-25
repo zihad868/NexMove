@@ -14,7 +14,7 @@ import {
   IAcceptRideRequest,
   IUserCounterOfferRequest,
   ISelectDriverRequest,
-  IRaiseFareRequest,
+  IUpdateRideRequest,
 } from "./ride.interface"
 import { locationTrackingService } from "../Location/location-tracking.service"
 import { pricingHelper } from "../../utils/pricingHelper"
@@ -1325,9 +1325,9 @@ const selectDriver = async (payload: ISelectDriverRequest) => {
 }
 
 /**
- * User raises the fare for a ride
+ * User updates a ride
  */
-const raiseFare = async (payload: IRaiseFareRequest) => {
+const updateRide = async (payload: IUpdateRideRequest) => {
   const {
     rideId,
     userId,
@@ -1430,8 +1430,8 @@ const raiseFare = async (payload: IRaiseFareRequest) => {
       userId,
       availableUserIds,
       {
-        title: "Fare Raised for Ride",
-        body: `A user has raised the fare to ₦${offeredPrice} for a nearby ride.`,
+        title: "Ride Updated",
+        body: `A user has updated the ride details (New fare: ₦${offeredPrice})`,
         rideId: ride.id,
         offeredPrice,
       },
@@ -1455,5 +1455,5 @@ export const RideServices = {
   updateRideStatus,
   toggleAutoAccept,
   rateRide,
-  raiseFare,
+  updateRide,
 }
