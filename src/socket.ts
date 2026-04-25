@@ -1,6 +1,6 @@
 import { Server as HTTPServer } from "http"
 import { Server as SocketIOServer, Socket } from "socket.io"
-import { initializeSocketIO } from "./app/helpers/socketHelper"
+import { emitToDriver, emitToUser, initializeSocketIO } from "./app/helpers/socketHelper"
 import redis from "./redis"
 import { locationTrackingService } from "./app/modules/Location/location-tracking.service"
 import { NotificationService } from "./app/modules/Notification/notification.service"
@@ -958,6 +958,67 @@ class RideSocket {
             message: error.message || "Failed to provide feedback" 
           })
         }
+      })
+
+      // ==================== Hiring Real-time tracking ====================
+
+      /**
+       * Driver shares their real-time location for a hiring
+       * Emit: hiring-share-location { userId, hiringId, lat, lng }
+       */
+      socket.on("hiring-share-location", async (data: { userId: string, hiringId: string, lat: number, lng: number }) => {
+        try {
+          const parsed = typeof data === "string" ? JSON.parse(data) : data
+          const { userId, hiringId, lat, lng } = parsed
+
+          if (!hiringId || lat === undefined || lng === undefined) {
+            socket.emit("error", { message: "hiring-share-location requires hiringId, lat, and lng" })
+            return
+          }
+
+          const hiring = await prisma.driverHiring.findUnique({
+            where: { id: hiringId },
+          })
+
+          if (!hiring) {
+            socket.emit("error", { message: "Hiring not found" })
+            return
+          }
+
+
+          // emit to self
+          socket.emit("hiring-share-location", {
+            userId,
+            hiringId,
+            lat,
+            lng,
+            timestamp: new Date().toISOString()
+          })
+
+          
+          emitToUser(hiring.userId, "hiring-share-location", {
+            userId,
+            hiringId,
+            lat,
+            lng,
+            timestamp: new Date().toISOString()
+          })
+
+          
+          console.log(`Driver ${userId} sharing location for hiring ${hiringId}: ${lat}, ${lng}`)
+        } catch (error) {
+          console.error("Error in hiring-share-location:", error)
+          socket.emit("error", { message: "Failed to share hiring location" })
+        }
+      })
+
+
+      /**
+       * User stops watching a hiring's real-time location
+       */
+      socket.on("unwatch-hiring", (data: { hiringId: string }) => {
+        socket.leave(`hiring:${data.hiringId}`)
+        console.log(`Socket ${socket.id} stopped watching hiring ${data.hiringId}`)
       })
 
 
