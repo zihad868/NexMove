@@ -221,12 +221,14 @@ const acceptOffer = async (
       success: true,
       message: "Offer accepted successfully",
       hiringId: hiring.id,
+      status: updatedHiring.requestStatus,
     });
 
     emitToDriver(offer.driverId, "offer-accepted", {
       success: true,
       message: "Offer accepted successfully",
       hiringId: hiring.id,
+      status: updatedHiring.requestStatus,
     });
 
     await NotificationService.sendSingleNotification(
