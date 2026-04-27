@@ -30,9 +30,9 @@ export interface ICounterOfferRequest {
 }
 
 export interface IAcceptOfferRequest {
-  userId: string
-  rideId: string
   offerId: string
+  rideId: string
+  userId: string
 }
 
 export interface IAcceptRideRequest {

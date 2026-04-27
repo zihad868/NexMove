@@ -508,7 +508,7 @@ const makeCounterOffer = async (payload: ICounterOfferRequest) => {
  * User accepts a counter-offer from a driver
  */
 const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
-  const { userId, rideId, offerId } = payload;
+  const { userId,offerId, rideId } = payload;
 
   // Validate ride ownership
   const ride = await prisma.ride.findFirst({
@@ -532,9 +532,11 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
     throw new ApiError(404, "Offer not found");
   }
 
-  if (offer.status !== OfferStatus.PENDING) {
-    throw new ApiError(400, "Offer is no longer available");
-  }
+  console.log("offer.driverId", offer.driverId)
+
+  // if (offer.status !== OfferStatus.PENDING) {
+  //   throw new ApiError(400, "Offer is no longer available");
+  // }
 
   // Accept this offer and reject others
   await prisma.$transaction([

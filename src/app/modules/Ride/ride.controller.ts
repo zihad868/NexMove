@@ -106,14 +106,10 @@ const makeCounterOffer = catchAsync(async (req: Request, res: Response) => {
  * POST /rides/:id/accept-offer
  */
 const acceptCounterOffer = catchAsync(async (req: Request, res: Response) => {
-  const { id: rideId } = req.params;
-  const { offerId, userId } = req.body;
+  const { offerId, rideId } = req.body;
+  const userId = req.user.id;
 
-  const ride = await RideServices.acceptCounterOffer({
-    userId,
-    rideId,
-    offerId,
-  });
+  const ride = await RideServices.acceptCounterOffer({ userId, offerId, rideId });
 
   sendResponse(res, {
     statusCode: 200,

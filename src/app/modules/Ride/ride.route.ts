@@ -30,7 +30,7 @@ router.post(
 
 // User accepts counter-offer
 router.post(
-  "/:id/accept-offer",
+  "/accept-offer",
   auth(UserRole.USER),
   RideController.acceptCounterOffer,
 )
