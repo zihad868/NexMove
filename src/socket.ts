@@ -1186,7 +1186,7 @@ class RideSocket {
       );
 
       socket.on(
-        "make-offer",
+        "ride-make-offer",
         async (data: {
           rideId: string;
           driverId: string;
@@ -1196,9 +1196,12 @@ class RideSocket {
           try {
             const parsed = typeof data === "string" ? JSON.parse(data) : data;
             const offer = await RideServices.makeCounterOffer(parsed);
-            socket.emit("make-offer-success", { success: true, data: offer });
+            socket.emit("ride-make-offer", {
+              success: true,
+              data: offer,
+            });
           } catch (error: any) {
-            console.error("Error in make-offer:", error);
+            console.error("Error in ride-make-offer:", error);
             socket.emit("error", {
               message: error.message || "Failed to make offer",
             });
