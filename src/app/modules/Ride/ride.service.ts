@@ -368,25 +368,37 @@ const makeCounterOffer = async (payload: ICounterOfferRequest) => {
     throw new ApiError(404, "Ride not found");
   }
 
-  if (
-    ride.status === RideStatus.ACCEPTED ||
-    ride.status === RideStatus.IN_PROGRESS
-  ) {
-    throw new ApiError(400, "Ride is no longer available");
-  }
+  // if (
+  //   ride.status === RideStatus.ACCEPTED ||
+  //   ride.status === RideStatus.IN_PROGRESS ||
+  //   ride.status === RideStatus.COMPLETED ||
+  //   ride.status === RideStatus.CANCELLED
+  // ) {
+  //   throw new ApiError(400, "Ride is no longer available");
+  // }
 
   if (ride.driverId && ride.driverId !== driverId) {
     throw new ApiError(400, "Ride already assigned to another driver");
   }
 
-  // Validate driver
-  const driver = await prisma.driver.findUnique({
-    where: { id: driverId },
-    include: { user: true },
+  // Check if driver already made an offer on this ride
+  const existingOffer = await prisma.rideOffer.findFirst({
+    where: {
+      rideId,
+      driverId,
+    },
   });
 
-  if (!driver) {
-    throw new ApiError(404, "Driver not found");
+  if (existingOffer) {
+    return existingOffer;
+  }
+
+  const referencePrice = ride.basePriceGenerated || 0;
+  if (offeredPrice < referencePrice * 0.7) {
+    throw new ApiError(
+      400,
+      `Offered price is too low (must be at least 70% of base rate: ₦${(referencePrice * 0.7).toFixed(2)})`,
+    );
   }
 
   // Create counter offer
@@ -398,20 +410,6 @@ const makeCounterOffer = async (payload: ICounterOfferRequest) => {
       message,
       status: OfferStatus.PENDING,
     },
-    include: {
-      driver: {
-        include: {
-          user: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              phoneNumber: true,
-            },
-          },
-        },
-      },
-    },
   });
 
   // Update ride status to NEGOTIATING
@@ -420,13 +418,69 @@ const makeCounterOffer = async (payload: ICounterOfferRequest) => {
     data: { status: RideStatus.NEGOTIATING },
   });
 
+  // Fetch driver details to calculate optimal rating and experience
+  const driverDetails = await prisma.driver.findUnique({
+    where: { id: driverId },
+    include: {
+      user: {
+        select: {
+          id: true,
+          firstName: true,
+          middleName: true,
+          lastName: true,
+          profileImage: true,
+          createdAt: true,
+        },
+      },
+      registration: {
+        include: {
+          personalInfo: true,
+        },
+      },
+      rideRatings: { select: { rating: true } },
+      hiringRatings: { select: { rating: true } },
+      deliveryRatings: { select: { rating: true } },
+      freightRatings: { select: { rating: true } },
+    },
+  });
+
+  let averageRating = 0;
+  let experience = "Less than 1 year";
+
+  if (driverDetails) {
+    const allRatings = [
+      ...driverDetails.rideRatings.map((r) => r.rating),
+      ...driverDetails.hiringRatings.map((r) => r.rating),
+      ...driverDetails.deliveryRatings.map((r) => r.rating),
+      ...driverDetails.freightRatings.map((r) => r.rating),
+    ];
+
+    averageRating =
+      allRatings.length > 0
+        ? parseFloat(
+            (allRatings.reduce((sum, val) => sum + val, 0) / allRatings.length).toFixed(1)
+          )
+        : 0;
+
+    if (driverDetails.registration?.personalInfo?.experience) {
+      experience = driverDetails.registration.personalInfo.experience;
+    } else {
+      const joinedAt = driverDetails.user?.createdAt || driverDetails.createdAt;
+      const diffMs = new Date().getTime() - new Date(joinedAt).getTime();
+      const diffYears = Math.floor(diffMs / (1000 * 60 * 60 * 24 * 365));
+      if (diffYears > 0) {
+        experience = `${diffYears} year${diffYears > 1 ? "s" : ""}`;
+      }
+    }
+  }
+
   // Notify user about the offer
   await NotificationService.sendSingleNotification(
-    driver.user.id,
+    driverDetails?.user?.id || driverId,
     ride.userId,
     {
       title: "New Offer Received",
-      body: `${driver.user.firstName} offered ₹${offeredPrice} for your ride`,
+      body: `A driver offered ₦${offeredPrice} for your ride`,
       rideId,
     },
   );
@@ -434,14 +488,16 @@ const makeCounterOffer = async (payload: ICounterOfferRequest) => {
   // Socket notification
   emitToUser(ride.userId, "new-ride-offer", {
     success: true,
-    offer: {
-      ...offer,
-      driver: {
-        firstName: driver.user.firstName,
-        lastName: driver.user.lastName,
-        profileImage: driver.user.profileImage,
-      },
-    },
+    offer: offer,
+    driver: driverDetails ? {
+      firstName: driverDetails.user?.firstName,
+      middleName: driverDetails.user?.middleName,
+      lastName: driverDetails.user?.lastName,
+      profileImage: driverDetails.user?.profileImage,
+      averageRating,
+      experience,
+    } : null,
+    message: `New offer received: ₦${offeredPrice}`,
     rideId,
   });
 
