@@ -928,6 +928,7 @@ const updateRideStatus = async (
   rideId: string,
   status: RideStatus,
   userId: string,
+  cancelReason?: string,
 ) => {
   const ride = await prisma.ride.findUnique({
     where: { id: rideId },
@@ -978,7 +979,11 @@ const updateRideStatus = async (
         rideId,
       });
     }
-    emitToUser(ride.userId, "ride-started", { success: true, rideId });
+    emitToUser(ride.userId, "ride-progress", {
+      success: true,
+      rideId,
+      status: RideStatus.IN_PROGRESS,
+    });
   } else if (status === RideStatus.COMPLETED) {
     // Ride completed
     updateData.completedAt = new Date();
@@ -1081,6 +1086,23 @@ const updateRideStatus = async (
 /**
  * Driver arrived at pickup location
  */
+
+const driverInProgress = async (rideId: string, driverId: string) => {
+  const ride = await prisma.ride.findUnique({
+    where: { id: rideId },
+  });
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found");
+  }
+
+  if (ride.driverId !== driverId) {
+    throw new ApiError(403, "Not authorized");
+  }
+
+  return await updateRideStatus(rideId, RideStatus.ARRIVED, ride.userId);
+};
+
 const driverArrived = async (rideId: string, driverId: string) => {
   const ride = await prisma.ride.findUnique({
     where: { id: rideId },

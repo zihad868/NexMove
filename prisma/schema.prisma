@@ -261,6 +261,7 @@ model Ride {
   pickupLat          Float
   pickupLng          Float
   pickupAddress      String?
+  viewRequests       Int                @default(0)
   
   destinationLat     Float
   destinationLng     Float

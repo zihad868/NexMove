@@ -109,7 +109,11 @@ const acceptCounterOffer = catchAsync(async (req: Request, res: Response) => {
   const { offerId, rideId } = req.body;
   const userId = req.user.id;
 
-  const ride = await RideServices.acceptCounterOffer({ userId, offerId, rideId });
+  const ride = await RideServices.acceptCounterOffer({
+    userId,
+    offerId,
+    rideId,
+  });
 
   sendResponse(res, {
     statusCode: 200,
@@ -224,14 +228,19 @@ const getDriverRides = catchAsync(async (req: Request, res: Response) => {
  */
 const updateRideStatus = catchAsync(async (req: Request, res: Response) => {
   const { id: rideId } = req.params;
-  const { status } = req.body;
+  const { status, cancelReason } = req.body;
   const userId = req.user?.id;
 
   if (!userId) {
     throw new ApiError(401, "Unauthorized");
   }
 
-  const ride = await RideServices.updateRideStatus(rideId, status, userId);
+  const ride = await RideServices.updateRideStatus(
+    rideId,
+    status,
+    userId,
+    cancelReason,
+  );
 
   sendResponse(res, {
     statusCode: 200,
