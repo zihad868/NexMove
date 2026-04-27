@@ -611,14 +611,14 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
     }
 
     // Socket notification
-    emitToUser(ride.userId, "offer-accepted", {
+    emitToUser(ride.userId, "ride-offer-accepted", {
       success: true,
       message: "Offer accepted successfully",
       rideId,
       ride: updatedRide,
     });
 
-    emitToDriver(offer.driverId, "offer-accepted", {
+    emitToDriver(offer.driverId, "ride-offer-accepted", {
       success: true,
       message: "Offer accepted successfully",
       rideId,
