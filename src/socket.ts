@@ -1,16 +1,20 @@
-import { Server as HTTPServer } from "http"
-import { Server as SocketIOServer, Socket } from "socket.io"
-import { emitToDriver, emitToUser, initializeSocketIO } from "./app/helpers/socketHelper"
-import redis from "./redis"
-import { locationTrackingService } from "./app/modules/Location/location-tracking.service"
-import { NotificationService } from "./app/modules/Notification/notification.service"
-import prisma from "./shared/prisma"
-import { ChatService } from "./app/modules/Chat/chat.service"
-import { DriverHiringService } from "./app/modules/DriverHiring/driverHiring.service"
-import { RideServices } from "./app/modules/Ride/ride.service"
+import { Server as HTTPServer } from "http";
+import { Server as SocketIOServer, Socket } from "socket.io";
+import {
+  emitToDriver,
+  emitToUser,
+  initializeSocketIO,
+} from "./app/helpers/socketHelper";
+import redis from "./redis";
+import { locationTrackingService } from "./app/modules/Location/location-tracking.service";
+import { NotificationService } from "./app/modules/Notification/notification.service";
+import prisma from "./shared/prisma";
+import { ChatService } from "./app/modules/Chat/chat.service";
+import { DriverHiringService } from "./app/modules/DriverHiring/driverHiring.service";
+import { RideServices } from "./app/modules/Ride/ride.service";
 
 class RideSocket {
-  private io: SocketIOServer
+  private io: SocketIOServer;
 
   constructor(httpServer: HTTPServer) {
     this.io = new SocketIOServer(httpServer, {
@@ -19,7 +23,7 @@ class RideSocket {
         methods: ["GET", "POST"],
       },
       transports: ["websocket", "polling"],
-    })
+    });
 
     // Configure Redis adapter for horizontal scaling
     // This allows multiple server instances to communicate via Redis
@@ -28,27 +32,27 @@ class RideSocket {
     // const subClient = redis.duplicate()
     // this.io.adapter(createAdapter(pubClient, subClient))
 
-    this.setupConnections()
+    this.setupConnections();
 
     // Make Socket.IO available to services
-    initializeSocketIO(this.io)
+    initializeSocketIO(this.io);
   }
 
   private setupConnections() {
     const parsePayload = <T = any>(raw: any): T => {
       if (typeof raw === "string") {
         try {
-          return JSON.parse(raw) as T
+          return JSON.parse(raw) as T;
         } catch (error) {
-          console.error("Failed to parse socket payload", error)
-          return raw as T
+          console.error("Failed to parse socket payload", error);
+          return raw as T;
         }
       }
-      return raw as T
-    }
+      return raw as T;
+    };
 
     this.io.on("connection", (socket: Socket) => {
-      console.log(`User connected: ${socket.id}`)
+      console.log(`User connected: ${socket.id}`);
 
       // Handle user identification
       socket.on(
@@ -56,39 +60,38 @@ class RideSocket {
         (data: { userId: string; role: "user" | "driver" }) => {
           try {
             const parsed = parsePayload<{
-              userId: string
-              role: "user" | "driver"
-            }>(data)
+              userId: string;
+              role: "user" | "driver";
+            }>(data);
 
             if (!parsed?.userId || !parsed?.role) {
               socket.emit("error", {
                 message: "identify requires userId and role (user|driver)",
-              })
-              return
+              });
+              return;
             }
 
-            socket.data.userId = parsed.userId
-            socket.data.role = parsed.role
-            console.log(`User ${parsed.userId} (${parsed.role}) identified`)
+            socket.data.userId = parsed.userId;
+            socket.data.role = parsed.role;
+            console.log(`User ${parsed.userId} (${parsed.role}) identified`);
 
             // Join user-specific room for notifications
-            socket.join(`user:${parsed.userId}`)
+            socket.join(`user:${parsed.userId}`);
 
             // Join role-specific room
-            socket.join(`${parsed.role}s`)
-
+            socket.join(`${parsed.role}s`);
 
             socket.emit("user-identified", {
               message: "User identified successfully",
-            })
+            });
           } catch (error) {
-            console.error("Error identifying socket user:", error)
+            console.error("Error identifying socket user:", error);
             socket.emit("error", {
               message: "Invalid identify payload",
-            })
+            });
           }
         },
-      )
+      );
 
       // ==================== DRIVER ONLINE/OFFLINE ====================
       /**
@@ -98,11 +101,11 @@ class RideSocket {
         "driver-go-online",
         async (data: { userId: string; lat: number; lng: number }) => {
           try {
-            const parsed = typeof data === "string" ? JSON.parse(data) : data
-            const { userId, lat, lng } = parsed
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            const { userId, lat, lng } = parsed;
 
-            const numLat = Number(lat)
-            const numLng = Number(lng)
+            const numLat = Number(lat);
+            const numLng = Number(lng);
 
             if (
               !userId ||
@@ -116,20 +119,20 @@ class RideSocket {
               socket.emit("error", {
                 message:
                   "driver-go-online requires userId and valid lat/lng coordinates",
-              })
-              return
+              });
+              return;
             }
 
             const driver = await prisma.driver.findUnique({
               where: { userId },
               select: { id: true },
-            })
+            });
 
             if (!driver) {
               socket.emit("error", {
                 message: "Driver profile not found for this user",
-              })
-              return
+              });
+              return;
             }
 
             // Set driver location and status to ONLINE_AVAILABLE
@@ -137,11 +140,11 @@ class RideSocket {
               driver.id,
               numLat,
               numLng,
-            )
+            );
             await locationTrackingService.setDriverStatus(
               driver.id,
               "ONLINE_AVAILABLE",
-            )
+            );
 
             // Confirm to driver
             socket.emit("driver-online-success", {
@@ -149,76 +152,77 @@ class RideSocket {
               status: "ONLINE_AVAILABLE",
               location: { lat: numLat, lng: numLng },
               timestamp: new Date().toISOString(),
-            })
+            });
 
-            console.log(`Driver ${userId} is now ONLINE`)
+            console.log(`Driver ${userId} is now ONLINE`);
           } catch (error) {
-            console.error("Error setting driver online:", error)
+            console.error("Error setting driver online:", error);
             socket.emit("error", {
               message: "Failed to set driver online",
-            })
+            });
           }
         },
-      )
+      );
 
       /**
        * Driver goes offline
        */
       socket.on("driver-go-offline", async (data: { userId: string }) => {
         try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const { userId } = parsed
+          const parsed = typeof data === "string" ? JSON.parse(data) : data;
+          const { userId } = parsed;
 
           if (!userId) {
             socket.emit("error", {
               message: "driver-go-offline requires userId",
-            })
-            return
+            });
+            return;
           }
 
           const driver = await prisma.driver.findUnique({
             where: { userId },
             select: { id: true },
-          })
+          });
 
           if (!driver) {
             socket.emit("error", {
               message: "Driver profile not found for this user",
-            })
-            return
+            });
+            return;
           }
 
           // Check if driver is in active ride
-          const driverStatus =
-            await locationTrackingService.getDriverStatus(driver.id)
+          const driverStatus = await locationTrackingService.getDriverStatus(
+            driver.id,
+          );
 
           if (driverStatus === "IN_RIDE") {
             socket.emit("error", {
               message:
                 "Cannot go offline while in active ride. Complete or cancel the ride first.",
-            })
-            return
+            });
+            return;
           }
 
           // Set driver offline
-          await locationTrackingService.setDriverStatus(driver.id, "OFFLINE")
-          await locationTrackingService.setDriverOffline(driver.id)
+          await locationTrackingService.setDriverStatus(driver.id, "OFFLINE");
+          await locationTrackingService.setDriverOffline(driver.id);
 
           // Confirm to driver
           socket.emit("driver-offline-success", {
             userId,
             status: "OFFLINE",
             timestamp: new Date().toISOString(),
-          })
+          });
 
-          console.log(`Driver ${userId} is now OFFLINE`)
+          console.log(`Driver ${userId} is now OFFLINE`);
         } catch (error) {
-          console.error("Error setting driver offline:", error)
+          console.error("Error setting driver offline:", error);
           socket.emit("error", {
             message: "Failed to set driver offline",
-          })
+          });
         }
-      })
+      });
 
       // ==================== USER ONLINE/OFFLINE ====================
       /**
@@ -228,11 +232,11 @@ class RideSocket {
         "user-go-online",
         async (data: { userId: string; lat: number; lng: number }) => {
           try {
-            const parsed = typeof data === "string" ? JSON.parse(data) : data
-            const { userId, lat, lng } = parsed
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            const { userId, lat, lng } = parsed;
 
-            const numLat = Number(lat)
-            const numLng = Number(lng)
+            const numLat = Number(lat);
+            const numLng = Number(lng);
 
             if (
               !userId ||
@@ -246,28 +250,28 @@ class RideSocket {
               socket.emit("error", {
                 message:
                   "user-go-online requires userId and valid lat/lng coordinates",
-              })
-              return
+              });
+              return;
             }
 
             // Verify user exists
             const user = await prisma.user.findUnique({
               where: { id: userId },
               select: { id: true, status: true },
-            })
+            });
 
             if (!user) {
               socket.emit("error", {
                 message: "User not found",
-              })
-              return
+              });
+              return;
             }
 
             if (user.status === "BLOCKED") {
               socket.emit("error", {
                 message: "Your account has been blocked. Cannot go online.",
-              })
-              return
+              });
+              return;
             }
 
             // Set user location and status to ONLINE
@@ -275,11 +279,8 @@ class RideSocket {
               userId,
               numLat,
               numLng,
-            )
-            await locationTrackingService.setUserStatus(
-              userId,
-              "ONLINE",
-            )
+            );
+            await locationTrackingService.setUserStatus(userId, "ONLINE");
 
             // Confirm to user
             socket.emit("user-online-success", {
@@ -287,44 +288,44 @@ class RideSocket {
               status: "ONLINE",
               location: { lat: numLat, lng: numLng },
               timestamp: new Date().toISOString(),
-            })
+            });
 
-            console.log(`User ${userId} is now ONLINE`)
+            console.log(`User ${userId} is now ONLINE`);
           } catch (error) {
-            console.error("Error setting user online:", error)
+            console.error("Error setting user online:", error);
             socket.emit("error", {
               message: "Failed to set user online",
-            })
+            });
           }
         },
-      )
+      );
 
       /**
        * User goes offline
        */
       socket.on("user-go-offline", async (data: { userId: string }) => {
         try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const { userId } = parsed
+          const parsed = typeof data === "string" ? JSON.parse(data) : data;
+          const { userId } = parsed;
 
           if (!userId) {
             socket.emit("error", {
               message: "user-go-offline requires userId",
-            })
-            return
+            });
+            return;
           }
 
           // Verify user exists
           const user = await prisma.user.findUnique({
             where: { id: userId },
             select: { id: true },
-          })
+          });
 
           if (!user) {
             socket.emit("error", {
               message: "User not found",
-            })
-            return
+            });
+            return;
           }
 
           // Check if user has active rides/services before going offline
@@ -334,35 +335,35 @@ class RideSocket {
               status: { in: ["ACCEPTED", "IN_PROGRESS"] },
             },
             select: { id: true },
-          })
+          });
 
           if (activeRide) {
             socket.emit("error", {
               message:
                 "Cannot go offline while in an active ride. Complete or cancel the ride first.",
-            })
-            return
+            });
+            return;
           }
 
           // Set user offline
-          await locationTrackingService.setUserStatus(userId, "OFFLINE")
-          await locationTrackingService.setUserOffline(userId)
+          await locationTrackingService.setUserStatus(userId, "OFFLINE");
+          await locationTrackingService.setUserOffline(userId);
 
           // Confirm to user
           socket.emit("user-offline-success", {
             userId,
             status: "OFFLINE",
             timestamp: new Date().toISOString(),
-          })
+          });
 
-          console.log(`User ${userId} is now OFFLINE`)
+          console.log(`User ${userId} is now OFFLINE`);
         } catch (error) {
-          console.error("Error setting user offline:", error)
+          console.error("Error setting user offline:", error);
           socket.emit("error", {
             message: "Failed to set user offline",
-          })
+          });
         }
-      })
+      });
 
       // ==================== LOCATION TRACKING ====================
       /**
@@ -372,39 +373,39 @@ class RideSocket {
       socket.on(
         "driver-location",
         async (data: {
-          userId: string
-          rideId: string
-          lat: number
-          lng: number
+          userId: string;
+          rideId: string;
+          lat: number;
+          lng: number;
         }) => {
           try {
-            const parsed = typeof data === "string" ? JSON.parse(data) : data
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
 
-            const { userId, rideId, lat, lng } = parsed || {}
+            const { userId, rideId, lat, lng } = parsed || {};
 
-            const numLat = Number(lat)
-            const numLng = Number(lng)
+            const numLat = Number(lat);
+            const numLng = Number(lng);
             const missing =
-              !userId || Number.isNaN(numLat) || Number.isNaN(numLng)
+              !userId || Number.isNaN(numLat) || Number.isNaN(numLng);
 
             if (missing) {
               socket.emit("error", {
                 message:
                   "driver-location requires userId, lat, lng (numbers). rideId is optional.",
-              })
-              return
+              });
+              return;
             }
 
             const driver = await prisma.driver.findUnique({
               where: { userId },
               select: { id: true },
-            })
+            });
 
             if (!driver) {
               socket.emit("error", {
                 message: "Driver profile not found for this user",
-              })
-              return
+              });
+              return;
             }
 
             // Update location in Redis
@@ -413,7 +414,7 @@ class RideSocket {
               numLat,
               numLng,
               rideId,
-            )
+            );
 
             // Broadcast to all users watching this ride
             this.io.to(`ride:${rideId}`).emit("location-update", {
@@ -421,24 +422,26 @@ class RideSocket {
               lat: numLat,
               lng: numLng,
               timestamp: new Date().toISOString(),
-            })
+            });
 
             // Also broadcast to driver's own socket for confirmation
-            socket.emit("location-acked", { success: true })
+            socket.emit("location-acked", { success: true });
           } catch (error) {
-            console.error("Error updating driver location:", error)
-            socket.emit("error", { message: "Failed to update location" })
+            console.error("Error updating driver location:", error);
+            socket.emit("error", { message: "Failed to update location" });
           }
         },
-      )
+      );
 
       /**
        * User starts watching a ride's real-time location
        */
       socket.on("watch-ride", async (data: { rideId: string }) => {
         try {
-          socket.join(`ride:${data.rideId}`)
-          console.log(`User ${socket.data.userId} watching ride ${data.rideId}`)
+          socket.join(`ride:${data.rideId}`);
+          console.log(
+            `User ${socket.data.userId} watching ride ${data.rideId}`,
+          );
 
           // Fetch ride details with driver info
           const ride = await prisma.ride.findUnique({
@@ -465,26 +468,27 @@ class RideSocket {
                 },
               },
             },
-          })
+          });
 
           if (!ride) {
             socket.emit("error", {
               message: "Ride not found",
-            })
-            return
+            });
+            return;
           }
 
           // Get driver's current location from Redis (if driver assigned)
-          let driverLocation = null
+          let driverLocation = null;
           if (ride.driverId) {
-            const location =
-              await locationTrackingService.getDriverLocation(ride.driverId)
+            const location = await locationTrackingService.getDriverLocation(
+              ride.driverId,
+            );
             if (location) {
               driverLocation = {
                 lat: location.lat,
                 lng: location.lng,
                 lastUpdated: location.lastUpdated,
-              }
+              };
             }
           }
 
@@ -508,7 +512,7 @@ class RideSocket {
             driver: ride.driver
               ? {
                   id: ride.driver.id,
-                firstName: ride.driver.user?.firstName,
+                  firstName: ride.driver.user?.firstName,
                   lastName: ride.driver.user?.lastName,
                   phoneNumber: ride.driver.user?.phoneNumber,
                   profileImage: ride.driver.user?.profileImage,
@@ -523,24 +527,24 @@ class RideSocket {
               phoneNumber: ride.user.phoneNumber,
               profileImage: ride.user.profileImage,
             },
-          })
+          });
         } catch (error) {
-          console.error("Error watching ride:", error)
+          console.error("Error watching ride:", error);
           socket.emit("error", {
             message: "Failed to watch ride",
-          })
+          });
         }
-      })
+      });
 
       /**
        * User stops watching a ride
        */
       socket.on("unwatch-ride", (data: { rideId: string }) => {
-        socket.leave(`ride:${data.rideId}`)
+        socket.leave(`ride:${data.rideId}`);
         console.log(
           `User ${socket.data.userId} stopped watching ride ${data.rideId}`,
-        )
-      })
+        );
+      });
 
       // ==================== RIDE EVENTS ====================
       /**
@@ -549,25 +553,25 @@ class RideSocket {
       socket.on(
         "ride-status-changed",
         (data: {
-          rideId: string
-          status: string
-          userId: string
-          driverUserId: string
+          rideId: string;
+          status: string;
+          userId: string;
+          driverUserId: string;
         }) => {
           // Notify both user and driver
           this.io.to(`user:${data.userId}`).emit("ride-status-update", {
             rideId: data.rideId,
             status: data.status,
-          })
+          });
 
           if (data.driverUserId) {
             this.io.to(`user:${data.driverUserId}`).emit("ride-status-update", {
               rideId: data.rideId,
               status: data.status,
-            })
+            });
           }
         },
-      )
+      );
 
       // ==================== CHAT / MESSAGING ====================
 
@@ -578,43 +582,42 @@ class RideSocket {
       socket.on(
         "join-chat",
         (data: {
-          userId: string
-          otherUserId: string
-          rideId?: string
-          hiringId?: string
-          deliveryId?: string
-          freightId?: string
+          userId: string;
+          otherUserId: string;
+          rideId?: string;
+          hiringId?: string;
+          deliveryId?: string;
+          freightId?: string;
         }) => {
           try {
-            const parsed =
-              typeof data === "string" ? JSON.parse(data) : data
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
 
             const contextId =
               parsed.rideId ||
               parsed.hiringId ||
               parsed.deliveryId ||
-              parsed.freightId
+              parsed.freightId;
 
             if (!contextId) {
               socket.emit("error", {
                 message:
                   "join-chat requires at least one context id (rideId, hiringId, deliveryId, freightId)",
-              })
-              return
+              });
+              return;
             }
 
             // Sort user IDs so both parties join the same room
-            const roomId = `chat:${contextId}`
-            socket.join(roomId)
+            const roomId = `chat:${contextId}`;
+            socket.join(roomId);
 
-            socket.emit("chat-joined", { roomId, contextId })
-            console.log(`User ${parsed.userId} joined chat room ${roomId}`)
+            socket.emit("chat-joined", { roomId, contextId });
+            console.log(`User ${parsed.userId} joined chat room ${roomId}`);
           } catch (error) {
-            console.error("Error joining chat room:", error)
-            socket.emit("error", { message: "Failed to join chat room" })
+            console.error("Error joining chat room:", error);
+            socket.emit("error", { message: "Failed to join chat room" });
           }
         },
-      )
+      );
 
       /**
        * Send a real-time message
@@ -624,25 +627,24 @@ class RideSocket {
       socket.on(
         "send-message",
         async (data: {
-          senderId: string
-          receiverId: string
-          content: string
-          rideId?: string
-          hiringId?: string
-          deliveryId?: string
-          freightId?: string
+          senderId: string;
+          receiverId: string;
+          content: string;
+          rideId?: string;
+          hiringId?: string;
+          deliveryId?: string;
+          freightId?: string;
         }) => {
           try {
-            const parsed =
-              typeof data === "string" ? JSON.parse(data) : data
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
 
-            const { senderId, receiverId, content } = parsed
+            const { senderId, receiverId, content } = parsed;
 
             if (!senderId || !receiverId || !content?.trim()) {
               socket.emit("error", {
                 message: "send-message requires senderId, receiverId, content",
-              })
-              return
+              });
+              return;
             }
 
             // Persist message to database
@@ -656,19 +658,19 @@ class RideSocket {
                 deliveryId: parsed.deliveryId,
                 freightId: parsed.freightId,
               },
-            })
+            });
 
             // Deliver to receiver's personal room
-            this.io.to(`user:${receiverId}`).emit("chat-message", { message })
+            this.io.to(`user:${receiverId}`).emit("chat-message", { message });
 
             // Echo back to sender for confirmation
-            socket.emit("message-sent", { message })
+            socket.emit("message-sent", { message });
           } catch (error) {
-            console.error("Error sending message:", error)
-            socket.emit("error", { message: "Failed to send message" })
+            console.error("Error sending message:", error);
+            socket.emit("error", { message: "Failed to send message" });
           }
         },
-      )
+      );
 
       /**
        * Mark messages as read
@@ -677,24 +679,23 @@ class RideSocket {
       socket.on(
         "mark-read",
         async (data: {
-          userId: string
-          otherUserId: string
-          rideId?: string
-          hiringId?: string
-          deliveryId?: string
-          freightId?: string
+          userId: string;
+          otherUserId: string;
+          rideId?: string;
+          hiringId?: string;
+          deliveryId?: string;
+          freightId?: string;
         }) => {
           try {
-            const parsed =
-              typeof data === "string" ? JSON.parse(data) : data
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
 
-            const contextFilter: any = {}
-            if (parsed.rideId) contextFilter.rideId = parsed.rideId
-            else if (parsed.hiringId) contextFilter.hiringId = parsed.hiringId
+            const contextFilter: any = {};
+            if (parsed.rideId) contextFilter.rideId = parsed.rideId;
+            else if (parsed.hiringId) contextFilter.hiringId = parsed.hiringId;
             else if (parsed.deliveryId)
-              contextFilter.deliveryId = parsed.deliveryId
+              contextFilter.deliveryId = parsed.deliveryId;
             else if (parsed.freightId)
-              contextFilter.freightId = parsed.freightId
+              contextFilter.freightId = parsed.freightId;
 
             await prisma.message.updateMany({
               where: {
@@ -704,14 +705,14 @@ class RideSocket {
                 read: false,
               },
               data: { read: true },
-            })
+            });
 
-            socket.emit("messages-marked-read", { success: true })
+            socket.emit("messages-marked-read", { success: true });
           } catch (error) {
-            console.error("Error marking messages read:", error)
+            console.error("Error marking messages read:", error);
           }
         },
-      )
+      );
 
       // ==================== View Request ====================
       /**
@@ -722,275 +723,358 @@ class RideSocket {
        */
       socket.on("view-request", async (data: { hiringId: string }) => {
         try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const { hiringId } = parsed
+          const parsed = typeof data === "string" ? JSON.parse(data) : data;
+          const { hiringId } = parsed;
 
           if (!hiringId) {
-            socket.emit("error", { message: "view-request requires hiringId" })
-            return
+            socket.emit("error", { message: "view-request requires hiringId" });
+            return;
           }
 
           // Increment count in DB and emit 'new-view-request' to the owner via service
-          const updatedHiring = await DriverHiringService.incrementViewRequest(hiringId)
+          const updatedHiring =
+            await DriverHiringService.incrementViewRequest(hiringId);
 
           // Confirm success back to the driver who triggered the view
           socket.emit("view-request-success", {
             success: true,
             hiringId: updatedHiring.id,
             viewRequests: updatedHiring.viewRequests,
-          })
+          });
 
-          console.log(`Hiring ${hiringId} viewed. Total views: ${updatedHiring.viewRequests}`)
+          console.log(
+            `Hiring ${hiringId} viewed. Total views: ${updatedHiring.viewRequests}`,
+          );
         } catch (error) {
-          console.error("Error in view-request:", error)
-          socket.emit("error", { message: "Failed to update view requests" })
+          console.error("Error in view-request:", error);
+          socket.emit("error", { message: "Failed to update view requests" });
         }
-      })
+      });
 
       // ==================== Available Hiring ====================
-      socket.on("available-hiring", async (data: { driverId: string, page: number, limit: number }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const { driverId, page, limit } = parsed
+      socket.on(
+        "available-hiring",
+        async (data: { driverId: string; page: number; limit: number }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            const { driverId, page, limit } = parsed;
 
-          if (!driverId) {
-            socket.emit("error", { message: "available-hiring requires driverId" })
-            return
+            if (!driverId) {
+              socket.emit("error", {
+                message: "available-hiring requires driverId",
+              });
+              return;
+            }
+
+            // Fetch driver and their associated userId
+            const driver = await prisma.driver.findUnique({
+              where: { id: driverId },
+              select: { id: true, userId: true },
+            });
+
+            if (!driver) {
+              socket.emit("error", { message: "Driver profile not found" });
+              return;
+            }
+
+            // 1. Set driver status to ONLINE_AVAILABLE in Redis/DB
+            await locationTrackingService.setDriverStatus(
+              driver.id,
+              "ONLINE_AVAILABLE",
+            );
+
+            // 2. Fetch actually available hiring requests from the service
+            // This returns pending hirings that haven't been assigned yet
+            const availableHirings =
+              await DriverHiringService.getAvailableHirings(
+                driver.id,
+                page,
+                limit,
+              );
+
+            // 3. PUSH the data back to the driver immediately
+            socket.emit("available-hiring-list", {
+              success: true,
+              status: "ONLINE_AVAILABLE",
+              data: availableHirings.hirings,
+              total: availableHirings.total,
+            });
+
+            console.log(
+              `Driver ${driver.userId} is ONLINE and received ${availableHirings.total} hiring offers`,
+            );
+          } catch (error) {
+            console.error("Error in available-hiring push:", error);
+            socket.emit("error", {
+              message: "Failed to sync available hirings",
+            });
           }
-
-          // Fetch driver and their associated userId
-          const driver = await prisma.driver.findUnique({
-            where: { id: driverId },
-            select: { id: true, userId: true },
-          })
-
-          if (!driver) {
-            socket.emit("error", { message: "Driver profile not found" })
-            return
-          }
-
-          // 1. Set driver status to ONLINE_AVAILABLE in Redis/DB
-          await locationTrackingService.setDriverStatus(driver.id, "ONLINE_AVAILABLE")
-
-          // 2. Fetch actually available hiring requests from the service
-          // This returns pending hirings that haven't been assigned yet
-          const availableHirings = await DriverHiringService.getAvailableHirings(driver.id, page, limit)
-
-          // 3. PUSH the data back to the driver immediately
-          socket.emit("available-hiring-list", {
-            success: true,
-            status: "ONLINE_AVAILABLE",
-            data: availableHirings.hirings,
-            total: availableHirings.total
-          })
-
-          console.log(`Driver ${driver.userId} is ONLINE and received ${availableHirings.total} hiring offers`)
-        } catch (error) {
-          console.error("Error in available-hiring push:", error)
-          socket.emit("error", { message: "Failed to sync available hirings" })
-        }
-      })
+        },
+      );
 
       /**
-       * Make Hiring Offer 
+       * Make Hiring Offer
        * Payload: { hiringId, driverId, dailyRate, totalPrice, message?, ... }
        */
-      socket.on("make-hiring-offer", async (data: { hiringId: string, driverId: string, dailyRate: number, totalPrice: number, message?: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          
-          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
-          const offer = await DriverHiringService.makeOffer(parsed)
+      socket.on(
+        "make-hiring-offer",
+        async (data: {
+          hiringId: string;
+          driverId: string;
+          dailyRate: number;
+          totalPrice: number;
+          message?: string;
+        }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
 
-          // 2. Confirm success back to the Driver
-          socket.emit("make-offer-success", { 
-            message: "Offer submitted successfully",
-            offerId: offer
-          })
+            // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
+            const offer = await DriverHiringService.makeOffer(parsed);
 
-          console.log(`Driver ${parsed.driverId} made an offer on Hiring ${parsed.hiringId}`)
-        } catch (error: any) {
-          console.error("Error making hiring offer via socket:", error)
-          socket.emit("error", { 
-            message: error.message || "Failed to submit offer" 
-          })
-        }
-      })
+            // 2. Confirm success back to the Driver
+            socket.emit("make-offer-success", {
+              message: "Offer submitted successfully",
+              offerId: offer,
+            });
 
+            console.log(
+              `Driver ${parsed.driverId} made an offer on Hiring ${parsed.hiringId}`,
+            );
+          } catch (error: any) {
+            console.error("Error making hiring offer via socket:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to submit offer",
+            });
+          }
+        },
+      );
 
-      socket.on("start-ride", async (data: { hiringId: string, driverId: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          
-          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
-          const offer = await DriverHiringService.startRide(parsed.hiringId, parsed.driverId)
+      socket.on(
+        "start-ride",
+        async (data: { hiringId: string; driverId: string }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
 
-          // 2. Confirm success back to the Driver
-          socket.emit("start-ride-success", { 
-            message: "Ride started successfully",
-            offerId: offer
-          })
+            // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
+            const offer = await DriverHiringService.startRide(
+              parsed.hiringId,
+              parsed.driverId,
+            );
 
-          console.log(`Driver ${parsed.driverId} started ride on Hiring ${parsed.hiringId}`)
-        } catch (error: any) {
-          console.error("Error starting ride via socket:", error)
-          socket.emit("error", { 
-            message: error.message || "Failed to start ride" 
-          })
-        }
-      })
+            // 2. Confirm success back to the Driver
+            socket.emit("start-ride-success", {
+              message: "Ride started successfully",
+              offerId: offer,
+            });
 
-      socket.on("driver-arrived", async (data: { hiringId: string, driverId: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          
-          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
-          const offer = await DriverHiringService.driverArrived(parsed.hiringId, parsed.driverId)
+            console.log(
+              `Driver ${parsed.driverId} started ride on Hiring ${parsed.hiringId}`,
+            );
+          } catch (error: any) {
+            console.error("Error starting ride via socket:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to start ride",
+            });
+          }
+        },
+      );
 
-          // 2. Confirm success back to the Driver
-          socket.emit("driver-arrived-success", { 
-            message: "Driver arrived successfully",
-            offerId: offer
-          })
+      socket.on(
+        "driver-arrived",
+        async (data: { hiringId: string; driverId: string }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
 
-          console.log(`Driver ${parsed.driverId} arrived on Hiring ${parsed.hiringId}`)
-        } catch (error: any) {
-          console.error("Error driver arrived via socket:", error)
-          socket.emit("error", { 
-            message: error.message || "Failed to driver arrived" 
-          })
-        }
-      })
+            // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
+            const offer = await DriverHiringService.driverArrived(
+              parsed.hiringId,
+              parsed.driverId,
+            );
 
-      socket.on("driver-complete-ride", async (data: { hiringId: string, driverId: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          
-          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
-          const offer = await DriverHiringService.driverCompleteRide(parsed.hiringId, parsed.driverId)
+            // 2. Confirm success back to the Driver
+            socket.emit("driver-arrived-success", {
+              message: "Driver arrived successfully",
+              offerId: offer,
+            });
 
-          // 2. Confirm success back to the Driver
-          socket.emit("driver-complete-ride-success", { 
-            message: "Ride completed successfully",
-            CHECK_PAYMENT: true,
-            offerId: offer
-          })
+            console.log(
+              `Driver ${parsed.driverId} arrived on Hiring ${parsed.hiringId}`,
+            );
+          } catch (error: any) {
+            console.error("Error driver arrived via socket:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to driver arrived",
+            });
+          }
+        },
+      );
 
-          console.log(`Driver ${parsed.driverId} completed ride on Hiring ${parsed.hiringId}`)
-        } catch (error: any) {
-          console.error("Error completing ride via socket:", error)
-          socket.emit("error", { 
-            message: error.message || "Failed to complete ride" 
-          })
-        }
-      })
+      socket.on(
+        "driver-complete-ride",
+        async (data: { hiringId: string; driverId: string }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
 
-      socket.on("payment-completed", async (data: { hiringId: string, driverId: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          
-          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
-          const offer = await DriverHiringService.paymentCompleted(parsed.hiringId, parsed.driverId)
+            // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
+            const offer = await DriverHiringService.driverCompleteRide(
+              parsed.hiringId,
+              parsed.driverId,
+            );
 
-          // 2. Confirm success back to the Driver
-          socket.emit("payment-completed-success", { 
-            message: "Payment completed successfully",
-            offerId: offer
-          })
+            // 2. Confirm success back to the Driver
+            socket.emit("driver-complete-ride-success", {
+              message: "Ride completed successfully",
+              CHECK_PAYMENT: true,
+              offerId: offer,
+            });
 
-          console.log(`Driver ${parsed.driverId} completed payment on Hiring ${parsed.hiringId}`)
-        } catch (error: any) {
-          console.error("Error completing payment via socket:", error)
-          socket.emit("error", { 
-            message: error.message || "Failed to complete payment" 
-          })
-        }
-      })
+            console.log(
+              `Driver ${parsed.driverId} completed ride on Hiring ${parsed.hiringId}`,
+            );
+          } catch (error: any) {
+            console.error("Error completing ride via socket:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to complete ride",
+            });
+          }
+        },
+      );
 
-      socket.on("user-complete-ride", async (data: { hiringId: string, userId: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          
-          // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
-          const offer = await DriverHiringService.userCompleteRide(parsed.hiringId, parsed.userId)
+      socket.on(
+        "payment-completed",
+        async (data: { hiringId: string; driverId: string }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
 
-          // 2. Confirm success back to the Driver
-          socket.emit("user-complete-ride-success", { 
-            message: "Ride completed successfully",
-            feedback: "provide_feedback",
-            offerId: offer
-          })
+            // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
+            const offer = await DriverHiringService.paymentCompleted(
+              parsed.hiringId,
+              parsed.driverId,
+            );
 
-          console.log(`User ${parsed.userId} completed ride on Hiring ${parsed.hiringId}`)
-        } catch (error: any) {
-          console.error("Error completing ride via socket:", error)
-          socket.emit("error", { 
-            message: error.message || "Failed to complete ride" 
-          })
-        }
-      })
+            // 2. Confirm success back to the Driver
+            socket.emit("payment-completed-success", {
+              message: "Payment completed successfully",
+              offerId: offer,
+            });
+
+            console.log(
+              `Driver ${parsed.driverId} completed payment on Hiring ${parsed.hiringId}`,
+            );
+          } catch (error: any) {
+            console.error("Error completing payment via socket:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to complete payment",
+            });
+          }
+        },
+      );
+
+      socket.on(
+        "user-complete-ride",
+        async (data: { hiringId: string; userId: string }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+
+            // 1. Execute the business logic via Service (DB changes, FCM, Socket push, etc.)
+            const offer = await DriverHiringService.userCompleteRide(
+              parsed.hiringId,
+              parsed.userId,
+            );
+
+            // 2. Confirm success back to the Driver
+            socket.emit("user-complete-ride-success", {
+              message: "Ride completed successfully",
+              feedback: "provide_feedback",
+              offerId: offer,
+            });
+
+            console.log(
+              `User ${parsed.userId} completed ride on Hiring ${parsed.hiringId}`,
+            );
+          } catch (error: any) {
+            console.error("Error completing ride via socket:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to complete ride",
+            });
+          }
+        },
+      );
 
       /**
        * User provides feedback/rating for a hiring service
        * Emit: provide-hiring-feedback { hiringId, userId, rating, feedback, tags? }
        */
-      socket.on("provide-hiring-feedback", async (data: { hiringId: string, userId: string, rating: number, feedback: string, tags?: string[]}) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const { hiringId } = parsed
+      socket.on(
+        "provide-hiring-feedback",
+        async (data: {
+          hiringId: string;
+          userId: string;
+          rating: number;
+          feedback: string;
+          tags?: string[];
+        }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            const { hiringId } = parsed;
 
-          if (!hiringId) {
-            socket.emit("error", { message: "provide-hiring-feedback requires hiringId" })
-            return
-          }
+            if (!hiringId) {
+              socket.emit("error", {
+                message: "provide-hiring-feedback requires hiringId",
+              });
+              return;
+            }
 
-          // 1. Check if hiring exists and get its rating status
-          const hiring = await prisma.driverHiring.findUnique({
-            where: { id: hiringId },
-            include: { rating: true }
-          })
+            // 1. Check if hiring exists and get its rating status
+            const hiring = await prisma.driverHiring.findUnique({
+              where: { id: hiringId },
+              include: { rating: true },
+            });
 
-          if (!hiring) {
-            socket.emit("error", { message: "Hiring request not found" })
-            return
-          }
+            if (!hiring) {
+              socket.emit("error", { message: "Hiring request not found" });
+              return;
+            }
 
-          // 2. If already rated, just emit success and return
-          if (hiring.rating) {
-            socket.emit("hiring-feedback-success", { 
+            // 2. If already rated, just emit success and return
+            if (hiring.rating) {
+              socket.emit("hiring-feedback-success", {
+                success: true,
+                message: "Feedback already provided",
+                data: hiring.rating,
+              });
+              return;
+            }
+
+            // 3. Execute the business logic via Service
+            const rating = await DriverHiringService.rateHiring(
+              {
+                hiringId: parsed.hiringId,
+                rating: Number(parsed.rating),
+                feedback: parsed.feedback,
+                tags: parsed.tags || [],
+              },
+              parsed.userId,
+            );
+
+            // 4. Confirm success back to the User
+            socket.emit("hiring-feedback-success", {
               success: true,
-              message: "Feedback already provided",
-              data: hiring.rating
-            })
-            return
+              message: "Feedback provided successfully",
+              data: rating,
+            });
+
+            console.log(
+              `User ${parsed.userId} provided feedback on Hiring ${parsed.hiringId}`,
+            );
+          } catch (error: any) {
+            console.error("Error providing feedback via socket:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to provide feedback",
+            });
           }
-          
-          // 3. Execute the business logic via Service
-          const rating = await DriverHiringService.rateHiring(
-            {
-              hiringId: parsed.hiringId,
-              rating: Number(parsed.rating),
-              feedback: parsed.feedback,
-              tags: parsed.tags || [],
-            },
-            parsed.userId
-          )
-
-          // 4. Confirm success back to the User
-          socket.emit("hiring-feedback-success", { 
-            success: true,
-            message: "Feedback provided successfully",
-            data: rating
-          })
-
-          console.log(`User ${parsed.userId} provided feedback on Hiring ${parsed.hiringId}`)
-        } catch (error: any) {
-          console.error("Error providing feedback via socket:", error)
-          socket.emit("error", { 
-            message: error.message || "Failed to provide feedback" 
-          })
-        }
-      })
+        },
+      );
 
       // ==================== Hiring Real-time tracking ====================
 
@@ -998,228 +1082,325 @@ class RideSocket {
        * Driver shares their real-time location for a hiring
        * Emit: hiring-share-location { userId, hiringId, lat, lng }
        */
-      socket.on("hiring-share-location", async (data: { userId: string, hiringId: string, lat: number, lng: number }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const { userId, hiringId, lat, lng } = parsed
+      socket.on(
+        "hiring-share-location",
+        async (data: {
+          userId: string;
+          hiringId: string;
+          lat: number;
+          lng: number;
+        }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            const { userId, hiringId, lat, lng } = parsed;
 
-          if (!hiringId || lat === undefined || lng === undefined) {
-            socket.emit("error", { message: "hiring-share-location requires hiringId, lat, and lng" })
-            return
+            if (!hiringId || lat === undefined || lng === undefined) {
+              socket.emit("error", {
+                message:
+                  "hiring-share-location requires hiringId, lat, and lng",
+              });
+              return;
+            }
+
+            const hiring = await prisma.driverHiring.findUnique({
+              where: { id: hiringId },
+            });
+
+            if (!hiring) {
+              socket.emit("error", { message: "Hiring not found" });
+              return;
+            }
+
+            // emit to self
+            socket.emit("hiring-share-location", {
+              userId,
+              hiringId,
+              lat,
+              lng,
+              timestamp: new Date().toISOString(),
+            });
+
+            emitToUser(hiring.userId, "hiring-share-location", {
+              userId,
+              hiringId,
+              lat,
+              lng,
+              timestamp: new Date().toISOString(),
+            });
+
+            console.log(
+              `Driver ${userId} sharing location for hiring ${hiringId}: ${lat}, ${lng}`,
+            );
+          } catch (error) {
+            console.error("Error in hiring-share-location:", error);
+            socket.emit("error", {
+              message: "Failed to share hiring location",
+            });
           }
-
-          const hiring = await prisma.driverHiring.findUnique({
-            where: { id: hiringId },
-          })
-
-          if (!hiring) {
-            socket.emit("error", { message: "Hiring not found" })
-            return
-          }
-
-
-          // emit to self
-          socket.emit("hiring-share-location", {
-            userId,
-            hiringId,
-            lat,
-            lng,
-            timestamp: new Date().toISOString()
-          })
-
-          
-          emitToUser(hiring.userId, "hiring-share-location", {
-            userId,
-            hiringId,
-            lat,
-            lng,
-            timestamp: new Date().toISOString()
-          })
-
-          
-          console.log(`Driver ${userId} sharing location for hiring ${hiringId}: ${lat}, ${lng}`)
-        } catch (error) {
-          console.error("Error in hiring-share-location:", error)
-          socket.emit("error", { message: "Failed to share hiring location" })
-        }
-      })
-
+        },
+      );
 
       /**
        * User stops watching a hiring's real-time location
        */
       socket.on("unwatch-hiring", (data: { hiringId: string }) => {
-        socket.leave(`hiring:${data.hiringId}`)
-        console.log(`Socket ${socket.id} stopped watching hiring ${data.hiringId}`)
-      })
-
+        socket.leave(`hiring:${data.hiringId}`);
+        console.log(
+          `Socket ${socket.id} stopped watching hiring ${data.hiringId}`,
+        );
+      });
 
       // ==================== Ride Management Section ====================
 
-      socket.on("available-ride", async (data: { driverId: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const { driverId } = parsed
-          if (!driverId) {
-            socket.emit("error", { message: "available-ride requires driverId" })
-            return
+      socket.on(
+        "available-ride",
+        async (data: { driverId: string; page: number; limit: number }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            const { driverId, page = 1, limit = 10 } = parsed;
+            if (!driverId) {
+              socket.emit("error", {
+                message: "available-ride requires driverId",
+              });
+              return;
+            }
+            const result = await RideServices.getAvailableRidesForDriver(
+              driverId,
+              page,
+              limit,
+            );
+            socket.emit("available-ride-list", {
+              success: true,
+              data: result.data,
+              total: result.total,
+              page: result.page,
+              limit: result.limit,
+            });
+          } catch (error: any) {
+            console.error("Error in available-ride:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to fetch available rides",
+            });
           }
-          const rides = await RideServices.getAvailableRidesForDriver(driverId)
-          socket.emit("available-ride-list", { success: true, data: rides })
-        } catch (error: any) {
-          console.error("Error in available-ride:", error)
-          socket.emit("error", { message: error.message || "Failed to fetch available rides" })
-        }
-      })
+        },
+      );
 
-      socket.on("make-offer", async (data: { rideId: string, driverId: string, offeredPrice: number, message?: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const offer = await RideServices.makeCounterOffer(parsed)
-          socket.emit("make-offer-success", { success: true, data: offer })
-        } catch (error: any) {
-          console.error("Error in make-offer:", error)
-          socket.emit("error", { message: error.message || "Failed to make offer" })
-        }
-      })
+      socket.on(
+        "make-offer",
+        async (data: {
+          rideId: string;
+          driverId: string;
+          offeredPrice: number;
+          message?: string;
+        }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            const offer = await RideServices.makeCounterOffer(parsed);
+            socket.emit("make-offer-success", { success: true, data: offer });
+          } catch (error: any) {
+            console.error("Error in make-offer:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to make offer",
+            });
+          }
+        },
+      );
 
-      socket.on("ride-accept-offer", async (data: { userId: string, rideId: string, offerId: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const ride = await RideServices.acceptCounterOffer(parsed)
-          socket.emit("ride-accept-offer-success", { success: true, data: ride })
-        } catch (error: any) {
-          console.error("Error in ride-accept-offer:", error)
-          socket.emit("error", { message: error.message || "Failed to accept offer" })
-        }
-      })
+      socket.on(
+        "ride-accept-offer",
+        async (data: { userId: string; rideId: string; offerId: string }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            const ride = await RideServices.acceptCounterOffer(parsed);
+            socket.emit("ride-accept-offer-success", {
+              success: true,
+              data: ride,
+            });
+          } catch (error: any) {
+            console.error("Error in ride-accept-offer:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to accept offer",
+            });
+          }
+        },
+      );
 
-      socket.on("ride-driver-arrived", async (data: { rideId: string, driverId: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          await RideServices.driverArrived(parsed.rideId, parsed.driverId)
-          socket.emit("ride-driver-arrived-success", { success: true, message: "Marked as arrived" })
-        } catch (error: any) {
-          console.error("Error in ride-driver-arrived:", error)
-          socket.emit("error", { message: error.message || "Failed to mark as arrived" })
-        }
-      })
+      socket.on(
+        "ride-driver-arrived",
+        async (data: { rideId: string; driverId: string }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            await RideServices.driverArrived(parsed.rideId, parsed.driverId);
+            socket.emit("ride-driver-arrived-success", {
+              success: true,
+              message: "Marked as arrived",
+            });
+          } catch (error: any) {
+            console.error("Error in ride-driver-arrived:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to mark as arrived",
+            });
+          }
+        },
+      );
 
-      socket.on("ride-start", async (data: { rideId: string, driverId: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          await RideServices.startRide(parsed.rideId, parsed.driverId)
-          socket.emit("ride-start-success", { success: true, message: "Ride started" })
-        } catch (error: any) {
-          console.error("Error in ride-start:", error)
-          socket.emit("error", { message: error.message || "Failed to start ride" })
-        }
-      })
+      socket.on(
+        "ride-start",
+        async (data: { rideId: string; driverId: string }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            await RideServices.startRide(parsed.rideId, parsed.driverId);
+            socket.emit("ride-start-success", {
+              success: true,
+              message: "Ride started",
+            });
+          } catch (error: any) {
+            console.error("Error in ride-start:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to start ride",
+            });
+          }
+        },
+      );
 
-      socket.on("ride-complete", async (data: { rideId: string, driverId: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          await RideServices.driverCompleteRide(parsed.rideId, parsed.driverId)
-          socket.emit("ride-complete-success", { success: true, message: "Ride completed" })
-        } catch (error: any) {
-          console.error("Error in ride-complete:", error)
-          socket.emit("error", { message: error.message || "Failed to complete ride" })
-        }
-      })
+      socket.on(
+        "ride-complete",
+        async (data: { rideId: string; driverId: string }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            await RideServices.driverCompleteRide(
+              parsed.rideId,
+              parsed.driverId,
+            );
+            socket.emit("ride-complete-success", {
+              success: true,
+              message: "Ride completed",
+            });
+          } catch (error: any) {
+            console.error("Error in ride-complete:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to complete ride",
+            });
+          }
+        },
+      );
 
-      socket.on("ride-user-complete", async (data: { rideId: string, userId: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          await RideServices.userCompleteRide(parsed.rideId, parsed.userId)
-          socket.emit("ride-user-complete-success", { success: true, message: "Ride completed by user" })
-        } catch (error: any) {
-          console.error("Error in ride-user-complete:", error)
-          socket.emit("error", { message: error.message || "Failed to complete ride" })
-        }
-      })
+      socket.on(
+        "ride-user-complete",
+        async (data: { rideId: string; userId: string }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            await RideServices.userCompleteRide(parsed.rideId, parsed.userId);
+            socket.emit("ride-user-complete-success", {
+              success: true,
+              message: "Ride completed by user",
+            });
+          } catch (error: any) {
+            console.error("Error in ride-user-complete:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to complete ride",
+            });
+          }
+        },
+      );
 
-      socket.on("ride-payment-completed", async (data: { rideId: string, driverId: string }) => {
-        try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          await RideServices.paymentCompleted(parsed.rideId, parsed.driverId)
-          socket.emit("ride-payment-completed-success", { success: true, message: "Payment completed" })
-        } catch (error: any) {
-          console.error("Error in ride-payment-completed:", error)
-          socket.emit("error", { message: error.message || "Failed to mark payment as completed" })
-        }
-      })
+      socket.on(
+        "ride-payment-completed",
+        async (data: { rideId: string; driverId: string }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            await RideServices.paymentCompleted(parsed.rideId, parsed.driverId);
+            socket.emit("ride-payment-completed-success", {
+              success: true,
+              message: "Payment completed",
+            });
+          } catch (error: any) {
+            console.error("Error in ride-payment-completed:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to mark payment as completed",
+            });
+          }
+        },
+      );
 
       // ==================== CONNECTION MANAGEMENT ====================
       socket.on("disconnect", async () => {
-        console.log(`User disconnected: ${socket.id}`)
+        console.log(`User disconnected: ${socket.id}`);
 
         // If it's a driver, handle automatic offline
         if (socket.data.role === "driver" && socket.data.userId) {
           try {
-            const driverUserId = socket.data.userId
+            const driverUserId = socket.data.userId;
             const driverStatus =
-              await locationTrackingService.getDriverStatus(driverUserId)
+              await locationTrackingService.getDriverStatus(driverUserId);
 
             // Only mark as OFFLINE if they're not in an active ride
             // If they're IN_RIDE and disconnect, keep them IN_RIDE
             // (they might reconnect soon - give them grace period)
             if (driverStatus === "ONLINE_AVAILABLE") {
-              await locationTrackingService.setDriverStatus(driverUserId, "OFFLINE")
-              await locationTrackingService.setDriverOffline(driverUserId)
+              await locationTrackingService.setDriverStatus(
+                driverUserId,
+                "OFFLINE",
+              );
+              await locationTrackingService.setDriverOffline(driverUserId);
               console.log(
                 `Driver ${driverUserId} auto-marked OFFLINE due to disconnect`,
-              )
+              );
             } else if (driverStatus === "IN_RIDE") {
               console.log(
                 `Driver ${driverUserId} disconnected but IN_RIDE - status preserved for reconnection`,
-              )
+              );
               // Set a timer to auto-offline if they don't reconnect within 5 minutes
               setTimeout(
                 async () => {
                   try {
                     // Check if still IN_RIDE and hasn't reconnected
                     const currentStatus =
-                      await locationTrackingService.getDriverStatus(driverUserId)
+                      await locationTrackingService.getDriverStatus(
+                        driverUserId,
+                      );
                     const location =
-                      await locationTrackingService.getDriverLocation(driverUserId)
+                      await locationTrackingService.getDriverLocation(
+                        driverUserId,
+                      );
 
                     // If still IN_RIDE and no location update in 5 mins, something is wrong
                     if (currentStatus === "IN_RIDE" && location) {
-                      const lastUpdate = new Date(location.lastUpdated)
-                      const timeSinceUpdate = Date.now() - lastUpdate.getTime()
+                      const lastUpdate = new Date(location.lastUpdated);
+                      const timeSinceUpdate = Date.now() - lastUpdate.getTime();
 
                       if (timeSinceUpdate > 5 * 60 * 1000) {
                         // 5 minutes
                         console.log(
                           `Driver ${driverUserId} hasn't reconnected in 5 mins - marking OFFLINE`,
-                        )
+                        );
                         await locationTrackingService.setDriverStatus(
                           driverUserId,
                           "OFFLINE",
-                        )
+                        );
                       }
                     }
                   } catch (error) {
                     console.error(
                       `Error checking driver ${driverUserId} timeout:`,
                       error,
-                    )
+                    );
                   }
                 },
                 5 * 60 * 1000,
-              ) // 5 minutes grace period
+              ); // 5 minutes grace period
             }
           } catch (error) {
-            console.error("Error handling driver disconnect:", error)
+            console.error("Error handling driver disconnect:", error);
           }
         }
 
         // If it's a user, handle automatic offline
         if (socket.data.role === "user" && socket.data.userId) {
           try {
-            const userId = socket.data.userId
+            const userId = socket.data.userId;
             const userStatus =
-              await locationTrackingService.getUserStatus(userId)
+              await locationTrackingService.getUserStatus(userId);
 
             if (userStatus === "ONLINE") {
               // Check if user has active rides before auto-offline
@@ -1229,132 +1410,133 @@ class RideSocket {
                   status: { in: ["ACCEPTED", "IN_PROGRESS"] },
                 },
                 select: { id: true },
-              })
+              });
 
               if (activeRide) {
                 // User has active ride — preserve ONLINE status, set grace period
                 console.log(
                   `User ${userId} disconnected but has active ride - status preserved for reconnection`,
-                )
+                );
                 setTimeout(
                   async () => {
                     try {
                       const currentStatus =
-                        await locationTrackingService.getUserStatus(userId)
+                        await locationTrackingService.getUserStatus(userId);
                       const location =
-                        await locationTrackingService.getUserLocation(userId)
+                        await locationTrackingService.getUserLocation(userId);
 
                       if (currentStatus === "ONLINE" && location) {
-                        const lastUpdate = new Date(location.lastUpdated)
-                        const timeSinceUpdate = Date.now() - lastUpdate.getTime()
+                        const lastUpdate = new Date(location.lastUpdated);
+                        const timeSinceUpdate =
+                          Date.now() - lastUpdate.getTime();
 
                         if (timeSinceUpdate > 5 * 60 * 1000) {
                           // 5 minutes
                           console.log(
                             `User ${userId} hasn't reconnected in 5 mins - marking OFFLINE`,
-                          )
+                          );
                           await locationTrackingService.setUserStatus(
                             userId,
                             "OFFLINE",
-                          )
+                          );
                         }
                       }
                     } catch (error) {
                       console.error(
                         `Error checking user ${userId} timeout:`,
                         error,
-                      )
+                      );
                     }
                   },
                   5 * 60 * 1000,
-                ) // 5 minutes grace period
+                ); // 5 minutes grace period
               } else {
                 // No active ride — mark offline immediately
-                await locationTrackingService.setUserStatus(userId, "OFFLINE")
-                await locationTrackingService.setUserOffline(userId)
+                await locationTrackingService.setUserStatus(userId, "OFFLINE");
+                await locationTrackingService.setUserOffline(userId);
                 console.log(
                   `User ${userId} auto-marked OFFLINE due to disconnect`,
-                )
+                );
               }
             }
           } catch (error) {
-            console.error("Error handling user disconnect:", error)
+            console.error("Error handling user disconnect:", error);
           }
         }
-      })
+      });
 
       // Handle driver app/browser closing explicitly
       socket.on("driver-closing-app", async (data: { userId: string }) => {
         try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const { userId } = parsed
+          const parsed = typeof data === "string" ? JSON.parse(data) : data;
+          const { userId } = parsed;
 
-          if (!userId) return
+          if (!userId) return;
 
-          console.log(`Driver ${userId} is closing app`)
+          console.log(`Driver ${userId} is closing app`);
 
           // Try to gracefully go offline if possible
           const driverStatus =
-            await locationTrackingService.getDriverStatus(userId)
+            await locationTrackingService.getDriverStatus(userId);
 
           if (driverStatus === "ONLINE_AVAILABLE") {
-            await locationTrackingService.setDriverStatus(userId, "OFFLINE")
-            await locationTrackingService.setDriverOffline(userId)
+            await locationTrackingService.setDriverStatus(userId, "OFFLINE");
+            await locationTrackingService.setDriverOffline(userId);
           }
         } catch (error) {
-          console.error("Error handling driver app close:", error)
+          console.error("Error handling driver app close:", error);
         }
-      })
+      });
 
       // Handle user app/browser closing explicitly
       socket.on("user-closing-app", async (data: { userId: string }) => {
         try {
-          const parsed = typeof data === "string" ? JSON.parse(data) : data
-          const { userId } = parsed
+          const parsed = typeof data === "string" ? JSON.parse(data) : data;
+          const { userId } = parsed;
 
-          if (!userId) return
+          if (!userId) return;
 
-          console.log(`User ${userId} is closing app`)
+          console.log(`User ${userId} is closing app`);
 
           // Try to gracefully go offline if possible
           const userStatus =
-            await locationTrackingService.getUserStatus(userId)
+            await locationTrackingService.getUserStatus(userId);
 
           if (userStatus === "ONLINE") {
-            await locationTrackingService.setUserStatus(userId, "OFFLINE")
-            await locationTrackingService.setUserOffline(userId)
+            await locationTrackingService.setUserStatus(userId, "OFFLINE");
+            await locationTrackingService.setUserOffline(userId);
           }
         } catch (error) {
-          console.error("Error handling user app close:", error)
+          console.error("Error handling user app close:", error);
         }
-      })
+      });
 
       socket.on("error", (error) => {
-        console.error(`Socket error from ${socket.id}:`, error)
-      })
-    })
+        console.error(`Socket error from ${socket.id}:`, error);
+      });
+    });
   }
 
   /**
    * Broadcast location update to all watching users (called from service)
    */
   public broadcastLocation(rideId: string, location: any) {
-    this.io.to(`ride:${rideId}`).emit("location-update", location)
+    this.io.to(`ride:${rideId}`).emit("location-update", location);
   }
 
   /**
    * Send notification to specific user via socket
    */
   public sendNotification(userId: string, notification: any) {
-    this.io.to(`user:${userId}`).emit("notification", notification)
+    this.io.to(`user:${userId}`).emit("notification", notification);
   }
 
   /**
    * Get Socket.IO server instance
    */
   public getIO(): SocketIOServer {
-    return this.io
+    return this.io;
   }
 }
 
-export default RideSocket
+export default RideSocket;

@@ -1,259 +1,271 @@
-import { Request, Response } from "express"
-import catchAsync from "../../../shared/catchAsync"
-import sendResponse from "../../../shared/sendResponse"
-import { RideServices } from "./ride.service"
-import ApiError from "../../../errors/ApiErrors"
-import prisma from "../../../shared/prisma"
+import { Request, Response } from "express";
+import catchAsync from "../../../shared/catchAsync";
+import sendResponse from "../../../shared/sendResponse";
+import { RideServices } from "./ride.service";
+import ApiError from "../../../errors/ApiErrors";
+import prisma from "../../../shared/prisma";
 
 /**
  * User creates a ride request
  * POST /rides
  */
 const createRide = catchAsync(async (req: Request, res: Response) => {
-  const userId = req.user?.id
+  const userId = req.user?.id;
 
   if (!userId) {
-    throw new ApiError(401, "Unauthorized")
+    throw new ApiError(401, "Unauthorized");
   }
-  const result = await RideServices.createRide({ ...req.body, userId })
+  const result = await RideServices.createRide({ ...req.body, userId });
 
   sendResponse(res, {
     statusCode: 201,
     message: "Ride request created successfully",
     data: result,
-  })
-})
+  });
+});
 
 /**
  * Driver views available rides nearby
- * GET /rides/available
+ * GET /rides/available?page=1&limit=10
  */
 const getAvailableRides = catchAsync(async (req: Request, res: Response) => {
-  const userId = req.user?.id
-  console.log("get available rides")
+  const userId = req.user?.id;
+  console.log("get available rides");
 
   if (!userId) {
-    throw new ApiError(401, "Unauthorized")
+    throw new ApiError(401, "Unauthorized");
   }
 
   const driver = await prisma.driver.findUnique({
     where: { userId },
-  })
+  });
 
-  const driverId = driver?.id
+  const driverId = driver?.id;
 
   if (!driverId || typeof driverId !== "string") {
-    throw new ApiError(400, "Driver ID is required")
+    throw new ApiError(400, "Driver ID is required");
   }
 
-  console.log(driverId)
+  const page = parseInt(req.query.page as string) || 1;
+  const limit = parseInt(req.query.limit as string) || 10;
 
-  const rides = await RideServices.getAvailableRidesForDriver(driverId)
+  console.log(driverId, "page:", page, "limit:", limit);
+
+  const result = await RideServices.getAvailableRidesForDriver(
+    driverId,
+    page,
+    limit,
+  );
 
   sendResponse(res, {
     statusCode: 200,
     message: "Available rides fetched successfully",
-    data: rides,
-  })
-})
+    data: result.data,
+    meta: {
+      total: result.total,
+      page: result.page,
+      limit: result.limit,
+    },
+  });
+});
 
 /**
  * Driver makes a counter-offer
  * POST /rides/:id/counter-offer
  */
 const makeCounterOffer = catchAsync(async (req: Request, res: Response) => {
-  const userId = req.user?.id
-  const { id: rideId } = req.params
+  const userId = req.user?.id;
+  const { id: rideId } = req.params;
 
   if (!userId) {
-    throw new ApiError(401, "Unauthorized")
+    throw new ApiError(401, "Unauthorized");
   }
 
   // Get driver from authenticated user
   const driver = await prisma.driver.findUnique({
     where: { userId },
-  })
+  });
 
   if (!driver) {
-    throw new ApiError(404, "Driver profile not found")
+    throw new ApiError(404, "Driver profile not found");
   }
 
-  const payload = { ...req.body, rideId, driverId: driver.id }
+  const payload = { ...req.body, rideId, driverId: driver.id };
 
-  const offer = await RideServices.makeCounterOffer(payload)
+  const offer = await RideServices.makeCounterOffer(payload);
 
   sendResponse(res, {
     statusCode: 201,
     message: "Counter-offer submitted successfully",
     data: offer,
-  })
-})
+  });
+});
 
 /**
  * User accepts a counter-offer
  * POST /rides/:id/accept-offer
  */
 const acceptCounterOffer = catchAsync(async (req: Request, res: Response) => {
-  const { id: rideId } = req.params
-  const { offerId, userId } = req.body
+  const { id: rideId } = req.params;
+  const { offerId, userId } = req.body;
 
   const ride = await RideServices.acceptCounterOffer({
     userId,
     rideId,
     offerId,
-  })
+  });
 
   sendResponse(res, {
     statusCode: 200,
     message: "Offer accepted successfully",
     data: ride,
-  })
-})
+  });
+});
 
 /**
  * Driver accepts ride at original price
  * POST /rides/:id/accept
  */
 const acceptRide = catchAsync(async (req: Request, res: Response) => {
-  const { id: rideId } = req.params
-  const userId = req.user?.id
+  const { id: rideId } = req.params;
+  const userId = req.user?.id;
 
   if (!userId) {
-    throw new ApiError(401, "Unauthorized")
+    throw new ApiError(401, "Unauthorized");
   }
 
   const driver = await prisma.driver.findUnique({
     where: { userId },
-  })
+  });
 
-  const driverId = driver?.id
+  const driverId = driver?.id;
 
   if (!driverId || typeof driverId !== "string") {
-    throw new ApiError(400, "Driver ID is required")
+    throw new ApiError(400, "Driver ID is required");
   }
 
-  const ride = await RideServices.acceptRideDirectly({ driverId, rideId })
+  const ride = await RideServices.acceptRideDirectly({ driverId, rideId });
 
   sendResponse(res, {
     statusCode: 200,
     message: "Ride accepted successfully",
     data: ride,
-  })
-})
+  });
+});
 
 /**
  * Get ride details by ID
  * GET /rides/:id
  */
 const getRideById = catchAsync(async (req: Request, res: Response) => {
-  const { id: rideId } = req.params
-  const requesterId = req.user.id
+  const { id: rideId } = req.params;
+  const requesterId = req.user.id;
 
   if (!requesterId || typeof requesterId !== "string") {
-    throw new ApiError(400, "Requester ID is required")
+    throw new ApiError(400, "Requester ID is required");
   }
 
-  const ride = await RideServices.getRideById(rideId, requesterId)
+  const ride = await RideServices.getRideById(rideId, requesterId);
 
   sendResponse(res, {
     statusCode: 200,
     message: "Ride details fetched successfully",
     data: ride,
-  })
-})
+  });
+});
 
 /**
  * Get user's rides
  * GET /rides/user/:userId
  */
 const getUserRides = catchAsync(async (req: Request, res: Response) => {
-  const userId = req.user?.id
+  const userId = req.user?.id;
 
   if (!userId) {
-    throw new ApiError(401, "Unauthorized")
+    throw new ApiError(401, "Unauthorized");
   }
 
-  const rides = await RideServices.getUserRides(userId, req.query)
+  const rides = await RideServices.getUserRides(userId, req.query);
 
   sendResponse(res, {
     statusCode: 200,
     message: "User rides fetched successfully",
     data: rides,
-  })
-})
+  });
+});
 
 /**
  * Get driver's rides
  * GET /rides/driver/:driverId
  */
 const getDriverRides = catchAsync(async (req: Request, res: Response) => {
-  const userId = req.user?.id
+  const userId = req.user?.id;
 
   if (!userId) {
-    throw new ApiError(401, "Unauthorized")
+    throw new ApiError(401, "Unauthorized");
   }
 
   const driver = await prisma.driver.findUnique({
     where: { userId },
-  })
+  });
 
   if (!driver) {
-    throw new ApiError(404, "Driver not found")
+    throw new ApiError(404, "Driver not found");
   }
 
-  const rides = await RideServices.getDriverRides(driver?.id)
+  const rides = await RideServices.getDriverRides(driver?.id);
 
   sendResponse(res, {
     statusCode: 200,
     message: "Driver rides fetched successfully",
     data: rides,
-  })
-})
+  });
+});
 
 /**
  * Update ride status (start, complete, cancel)
  * PATCH /rides/:id/status
  */
 const updateRideStatus = catchAsync(async (req: Request, res: Response) => {
-  const { id: rideId } = req.params
-  const { status } = req.body
-  const userId = req.user?.id
+  const { id: rideId } = req.params;
+  const { status } = req.body;
+  const userId = req.user?.id;
 
   if (!userId) {
-    throw new ApiError(401, "Unauthorized")
+    throw new ApiError(401, "Unauthorized");
   }
 
-  const ride = await RideServices.updateRideStatus(rideId, status, userId)
+  const ride = await RideServices.updateRideStatus(rideId, status, userId);
 
   sendResponse(res, {
     statusCode: 200,
     message: "Ride status updated successfully",
     data: ride,
-  })
-})
+  });
+});
 
 /**
  * Toggle auto-accept for a ride
  * PATCH /rides/:id/auto-accept
  */
 const toggleAutoAccept = catchAsync(async (req: Request, res: Response) => {
-  const userId = req.user?.id
-  const { id: rideId } = req.params
-  const { autoAcceptEnabled, autoAcceptPrice } = req.body
+  const userId = req.user?.id;
+  const { id: rideId } = req.params;
+  const { autoAcceptEnabled, autoAcceptPrice } = req.body;
 
   if (!userId) {
-    throw new ApiError(401, "Unauthorized")
+    throw new ApiError(401, "Unauthorized");
   }
 
   if (typeof autoAcceptEnabled !== "boolean") {
-    throw new ApiError(400, "autoAcceptEnabled must be a boolean")
+    throw new ApiError(400, "autoAcceptEnabled must be a boolean");
   }
 
   if (autoAcceptEnabled && !autoAcceptPrice) {
     throw new ApiError(
       400,
       "autoAcceptPrice is required when enabling auto-accept",
-    )
+    );
   }
 
   const ride = await RideServices.toggleAutoAccept(
@@ -261,59 +273,59 @@ const toggleAutoAccept = catchAsync(async (req: Request, res: Response) => {
     userId,
     autoAcceptEnabled,
     autoAcceptPrice,
-  )
+  );
 
   sendResponse(res, {
     statusCode: 200,
     message: `Auto-accept ${autoAcceptEnabled ? "enabled" : "disabled"} successfully`,
     data: ride,
-  })
-})
+  });
+});
 
 /**
  * User rates a driver after a completed ride
  * POST /rides/:id/rate
  */
 const rateRide = catchAsync(async (req: Request, res: Response) => {
-  const userId = req.user?.id
-  const { id: rideId } = req.params
+  const userId = req.user?.id;
+  const { id: rideId } = req.params;
 
   if (!userId) {
-    throw new ApiError(401, "Unauthorized")
+    throw new ApiError(401, "Unauthorized");
   }
 
   const result = await RideServices.rateRide({
     rideId,
     userId,
     ...req.body,
-  })
+  });
 
   sendResponse(res, {
     statusCode: 201,
     message: "Driver rated successfully",
     data: result,
-  })
-})
+  });
+});
 
 /**
  * User makes counter-offer to selected drivers
  * POST /rides/:id/user-counter-offer
  */
 const userCounterOffer = catchAsync(async (req: Request, res: Response) => {
-  const userId = req.user?.id
-  const { id: rideId } = req.params
-  const { driverIds, offeredPrice, message } = req.body
+  const userId = req.user?.id;
+  const { id: rideId } = req.params;
+  const { driverIds, offeredPrice, message } = req.body;
 
   if (!userId) {
-    throw new ApiError(401, "Unauthorized")
+    throw new ApiError(401, "Unauthorized");
   }
 
   if (!driverIds || !Array.isArray(driverIds) || driverIds.length === 0) {
-    throw new ApiError(400, "driverIds must be a non-empty array")
+    throw new ApiError(400, "driverIds must be a non-empty array");
   }
 
   if (!offeredPrice || typeof offeredPrice !== "number") {
-    throw new ApiError(400, "offeredPrice is required and must be a number")
+    throw new ApiError(400, "offeredPrice is required and must be a number");
   }
 
   const result = await RideServices.userCounterOffer({
@@ -322,69 +334,69 @@ const userCounterOffer = catchAsync(async (req: Request, res: Response) => {
     driverIds,
     offeredPrice,
     message,
-  })
+  });
 
   sendResponse(res, {
     statusCode: 200,
     message: "Counter-offer sent to drivers successfully",
     data: result,
-  })
-})
+  });
+});
 
 /**
  * User selects a driver from all available offers
  * POST /rides/:id/select-driver
  */
 const selectDriver = catchAsync(async (req: Request, res: Response) => {
-  const userId = req.user?.id
-  const { id: rideId } = req.params
-  const { driverId } = req.body
+  const userId = req.user?.id;
+  const { id: rideId } = req.params;
+  const { driverId } = req.body;
 
   if (!userId) {
-    throw new ApiError(401, "Unauthorized")
+    throw new ApiError(401, "Unauthorized");
   }
 
   if (!driverId || typeof driverId !== "string") {
-    throw new ApiError(400, "driverId is required")
+    throw new ApiError(400, "driverId is required");
   }
 
   const ride = await RideServices.selectDriver({
     userId,
     rideId,
     driverId,
-  })
+  });
 
   sendResponse(res, {
     statusCode: 200,
     message: "Driver selected successfully",
     data: ride,
-  })
-})
+  });
+});
 
 /**
  * User updates a ride
  * PATCH /rides/update-ride/:id
  */
 const updateRide = catchAsync(async (req: Request, res: Response) => {
-  const userId = req.user?.id
-  const { id: rideId } = req.params
+  const userId = req.user?.id;
+  const { id: rideId } = req.params;
 
   if (!userId) {
-    throw new ApiError(401, "Unauthorized")
+    throw new ApiError(401, "Unauthorized");
   }
 
   const result = await RideServices.updateRide({
     ...req.body,
     rideId,
     userId,
-  })
+  });
 
   sendResponse(res, {
     statusCode: 200,
     message: "Ride update successfully",
     data: result,
-  })
-})
+  });
+});
 
 export const RideController = {
   createRide,
@@ -401,4 +413,4 @@ export const RideController = {
   userCounterOffer,
   selectDriver,
   updateRide,
-}
+};
