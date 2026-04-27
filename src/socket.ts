@@ -57,7 +57,7 @@ class RideSocket {
       // Handle user identification
       socket.on(
         "identify",
-        (data: { userId: string; role: "user" | "driver" }) => {
+        async (data: { userId: string; role: "user" | "driver" }) => {
           try {
             const parsed = parsePayload<{
               userId: string;
@@ -80,6 +80,21 @@ class RideSocket {
 
             // Join role-specific room
             socket.join(`${parsed.role}s`);
+
+            // If driver, join driver-specific room (needed for ride-offer-accepted, etc.)
+            if (parsed.role === "driver") {
+              const driver = await prisma.driver.findUnique({
+                where: { userId: parsed.userId },
+                select: { id: true },
+              });
+              if (driver) {
+                socket.join(`driver:${driver.id}`);
+                console.log(
+                  `Driver ${driver.id} joined driver-specific room during identify`,
+                );
+                socket.data.driverId = driver.id;
+              }
+            }
 
             socket.emit("user-identified", {
               message: "User identified successfully",
@@ -145,6 +160,10 @@ class RideSocket {
               driver.id,
               "ONLINE_AVAILABLE",
             );
+
+            // Join driver-specific room for notifications (ride-offer-accepted, etc.)
+            socket.join(`driver:${driver.id}`);
+            console.log(`Driver ${driver.id} joined driver-specific room`);
 
             // Confirm to driver
             socket.emit("driver-online-success", {

@@ -458,7 +458,9 @@ const makeCounterOffer = async (payload: ICounterOfferRequest) => {
     averageRating =
       allRatings.length > 0
         ? parseFloat(
-            (allRatings.reduce((sum, val) => sum + val, 0) / allRatings.length).toFixed(1)
+            (
+              allRatings.reduce((sum, val) => sum + val, 0) / allRatings.length
+            ).toFixed(1),
           )
         : 0;
 
@@ -489,14 +491,16 @@ const makeCounterOffer = async (payload: ICounterOfferRequest) => {
   emitToUser(ride.userId, "new-ride-offer", {
     success: true,
     offer: offer,
-    driver: driverDetails ? {
-      firstName: driverDetails.user?.firstName,
-      middleName: driverDetails.user?.middleName,
-      lastName: driverDetails.user?.lastName,
-      profileImage: driverDetails.user?.profileImage,
-      averageRating,
-      experience,
-    } : null,
+    driver: driverDetails
+      ? {
+          firstName: driverDetails.user?.firstName,
+          middleName: driverDetails.user?.middleName,
+          lastName: driverDetails.user?.lastName,
+          profileImage: driverDetails.user?.profileImage,
+          averageRating,
+          experience,
+        }
+      : null,
     message: `New offer received: ₦${offeredPrice}`,
     rideId,
   });
@@ -508,7 +512,7 @@ const makeCounterOffer = async (payload: ICounterOfferRequest) => {
  * User accepts a counter-offer from a driver
  */
 const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
-  const { userId,offerId, rideId } = payload;
+  const { userId, offerId, rideId } = payload;
 
   // Validate ride ownership
   const ride = await prisma.ride.findFirst({
@@ -532,7 +536,7 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
     throw new ApiError(404, "Offer not found");
   }
 
-  console.log("offer.driverId", offer.driverId)
+  console.log("offer.driverId", offer.driverId);
 
   // if (offer.status !== OfferStatus.PENDING) {
   //   throw new ApiError(400, "Offer is no longer available");
@@ -610,7 +614,7 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
       });
     }
 
-    // Socket notification
+    // Socket notification to user
     emitToUser(ride.userId, "ride-offer-accepted", {
       success: true,
       message: "Offer accepted successfully",
@@ -618,10 +622,12 @@ const acceptCounterOffer = async (payload: IAcceptOfferRequest) => {
       ride: updatedRide,
     });
 
+    // Socket notification to driver
     emitToDriver(offer.driverId, "ride-offer-accepted", {
       success: true,
       message: "Offer accepted successfully",
       rideId,
+      status: RideStatus.ACCEPTED,
     });
   }
 
