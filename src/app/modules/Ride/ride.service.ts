@@ -1740,24 +1740,30 @@ const updateRide = async (payload: IUpdateRideRequest) => {
  * Increment view count for a ride and notify user via socket
  */
 const incrementViewRide = async (rideId: string) => {
+  console.log(`Incrementing view count for ride: ${rideId}`);
   const ride = await prisma.ride.findUnique({
     where: { id: rideId },
+    select: { id: true, userId: true, viewRequests: true },
   });
 
   if (!ride) {
+    console.error(`Ride not found: ${rideId}`);
     throw new ApiError(404, "Ride not found");
   }
+
+  const currentViews = ride.viewRequests || 0;
+  const newViews = currentViews + 1;
 
   const updatedRide = await prisma.ride.update({
     where: { id: rideId },
     data: {
-      viewRequests: {
-        increment: 1,
-      },
+      viewRequests: newViews,
     },
   });
 
-  // Emit to user via socket
+  console.log(`Updated ride ${rideId} viewRequests to ${updatedRide.viewRequests}`);
+
+  // Emit to user (ride owner) via socket
   emitToUser(updatedRide.userId, "new-view-request", {
     success: true,
     rideId: updatedRide.id,

@@ -9,7 +9,11 @@ const router = Router();
 router.post("/", auth(UserRole.USER), RideController.createRide);
 
 // Get available rides for driver
-router.get("/available", auth(UserRole.USER), RideController.getAvailableRides);
+router.get(
+  "/available",
+  auth(UserRole.DRIVER, UserRole.USER),
+  RideController.getAvailableRides,
+);
 
 // Get user's rides
 router.get("/user", auth(UserRole.USER), RideController.getUserRides);
@@ -17,14 +21,14 @@ router.get("/user", auth(UserRole.USER), RideController.getUserRides);
 // Get driver's rides
 router.get(
   "/driver",
-  auth(UserRole.USER, UserRole.USER),
+  auth(UserRole.DRIVER, UserRole.USER),
   RideController.getDriverRides,
 );
 
 // Driver makes counter-offer
 router.post(
   "/:id/counter-offer",
-  auth(UserRole.USER),
+  auth(UserRole.DRIVER, UserRole.USER),
   RideController.makeCounterOffer,
 );
 
@@ -36,7 +40,11 @@ router.post(
 );
 
 // Driver accepts ride at original price
-router.post("/:id/accept", auth(UserRole.USER), RideController.acceptRide);
+router.post(
+  "/:id/accept",
+  auth(UserRole.DRIVER, UserRole.USER),
+  RideController.acceptRide,
+);
 
 // Driver starts the ride
 router.patch(
@@ -114,14 +122,14 @@ router.patch(
 // Driver marks arrival
 router.patch(
   "/:id/arrived",
-  auth(UserRole.USER),
+  auth(UserRole.USER, UserRole.DRIVER),
   RideController.driverArrived,
 );
 
 // Driver starts ride
 router.patch(
   "/:id/start-ride",
-  auth(UserRole.USER),
+  auth(UserRole.USER, UserRole.DRIVER),
   RideController.startRide,
 );
 
@@ -149,14 +157,19 @@ router.patch(
 // Get ride by ID
 router.get(
   "/:id",
-  auth(UserRole.USER, UserRole.USER, UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  auth(
+    UserRole.DRIVER,
+    UserRole.USER,
+    UserRole.ADMIN,
+    UserRole.SUPER_ADMIN,
+  ),
   RideController.getRideById,
 );
 
 // Increment view count for a ride
 router.patch(
   "/:id/view-ride",
-  auth(UserRole.USER),
+  auth(UserRole.DRIVER, UserRole.USER),
   RideController.incrementViewRide,
 );
 
