@@ -274,6 +274,7 @@ model Ride {
   
   status             RideStatus   @default(PENDING)
   
+  
   // Real-time tracking
   startedAt          DateTime?    // When ride actually started (driver arrived at pickup)
   completedAt        DateTime?    // When ride was completed
