@@ -22,6 +22,7 @@ import { pricingHelper } from "../../utils/pricingHelper";
 import { NotificationService } from "../Notification/notification.service";
 import rideTimeoutQueue, { rideScheduleQueue } from "../../../queues/rideQueue";
 import { emitToDriver, emitToUser } from "../../helpers/socketHelper";
+import { calculateJourneyTimeEstimate } from "../../utils/googleMaps";
 
 /**
  * User creates a ride request
@@ -75,6 +76,17 @@ const createRide = async (payload: ICreateRideRequest) => {
     stops,
   );
 
+  let journeyTimeEstimate = null;
+  if (pickup.lat && pickup.lng && destination.lat && destination.lng) {
+    journeyTimeEstimate = await calculateJourneyTimeEstimate(
+      pickup.lat,
+      pickup.lng,
+      destination.lat,
+      destination.lng,
+      stops,
+    );
+  }
+
   // Use offered price if provided, otherwise use base price
   const finalOfferedPrice = offeredPrice || basePriceGenerated;
 
@@ -96,6 +108,7 @@ const createRide = async (payload: ICreateRideRequest) => {
       destinationLng: destination.lng,
       destinationAddress: destination.address,
       basePriceGenerated,
+      journeyTimeEstimate,
       offeredPrice: finalOfferedPrice,
       paymentMethod: finalPaymentMethod,
       status: scheduledDate ? RideStatus.SCHEDULED : RideStatus.PENDING,
