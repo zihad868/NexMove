@@ -203,7 +203,7 @@ const findArtisans = async (
   craftId: string,
   lat: number,
   lng: number,
-  radiusKm = 100,
+  radiusKm = 500,
 ) => {
   // Verify the craft exists
   const craft = await prisma.craft.findUnique({ where: { id: craftId } });

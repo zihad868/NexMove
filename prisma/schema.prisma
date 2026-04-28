@@ -938,6 +938,7 @@ model Artisan {
   
   registration  DriverRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
   availabilities ArtisanAvailability[]
+  messages       Message[]
   
   @@map("Artisans")
 }
@@ -995,6 +996,7 @@ model Message {
   hiringId   String?  @db.ObjectId
   deliveryId String?  @db.ObjectId
   freightId  String?  @db.ObjectId
+  artisanId  String?  @db.ObjectId
 
   read       Boolean  @default(false)
   createdAt  DateTime @default(now())
@@ -1003,6 +1005,7 @@ model Message {
   sender     User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   receiver   User     @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
   ride       Ride?    @relation(fields: [rideId], references: [id])
+  artisan    Artisan? @relation(fields: [artisanId], references: [id])
 
   @@map("Messages")
 }
