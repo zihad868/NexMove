@@ -42,14 +42,14 @@ router.post("/:id/accept", auth(UserRole.USER), RideController.acceptRide);
 router.patch(
   "/:id/start",
   auth(UserRole.USER),
-  RideController.updateRideStatus,
+  RideController.startRide,
 );
 
 // Driver completes the ride
 router.patch(
   "/:id/complete",
   auth(UserRole.USER),
-  RideController.updateRideStatus,
+  RideController.driverCompleteRide,
 );
 
 // Driver rejects the ride
