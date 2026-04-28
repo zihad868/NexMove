@@ -403,6 +403,148 @@ const updateRide = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const driverInProgress = catchAsync(async (req: Request, res: Response) => {
+  const { id: rideId } = req.params;
+  const userId = req.user?.id;
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized");
+  }
+
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+  });
+
+  if (!driver) {
+    throw new ApiError(404, "Driver not found");
+  }
+
+  const ride = await RideServices.driverInProgress(rideId, driver.id);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Ride status updated to IN_PROGRESS",
+    data: ride,
+  });
+});
+
+const driverArrived = catchAsync(async (req: Request, res: Response) => {
+  const { id: rideId } = req.params;
+  const userId = req.user?.id;
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized");
+  }
+
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+  });
+
+  if (!driver) {
+    throw new ApiError(404, "Driver not found");
+  }
+
+  const ride = await RideServices.driverArrived(rideId, driver.id);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Ride status updated to ARRIVED",
+    data: ride,
+  });
+});
+
+const startRide = catchAsync(async (req: Request, res: Response) => {
+  const { id: rideId } = req.params;
+  const userId = req.user?.id;
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized");
+  }
+
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+  });
+
+  if (!driver) {
+    throw new ApiError(404, "Driver not found");
+  }
+
+  const ride = await RideServices.startRide(rideId, driver.id);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Ride started successfully",
+    data: ride,
+  });
+});
+
+const driverCompleteRide = catchAsync(async (req: Request, res: Response) => {
+  const { id: rideId } = req.params;
+  const userId = req.user?.id;
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized");
+  }
+
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+  });
+
+  if (!driver) {
+    throw new ApiError(404, "Driver not found");
+  }
+
+  const ride = await RideServices.driverCompleteRide(rideId, driver.id);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Ride completed by driver successfully",
+    data: ride,
+  });
+});
+
+const userCompleteRide = catchAsync(async (req: Request, res: Response) => {
+  const { id: rideId } = req.params;
+  const userId = req.user?.id;
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized");
+  }
+
+  const ride = await RideServices.userCompleteRide(rideId, userId);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Ride completed by user successfully",
+    data: ride,
+  });
+});
+
+const paymentCompleted = catchAsync(async (req: Request, res: Response) => {
+  const { id: rideId } = req.params;
+  const userId = req.user?.id;
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized");
+  }
+
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+  });
+
+  if (!driver) {
+    throw new ApiError(404, "Driver not found");
+  }
+
+  const result = await RideServices.paymentCompleted(rideId, driver.id);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Payment completed successfully",
+    data: result,
+  });
+});
+
 export const RideController = {
   createRide,
   getAvailableRides,
@@ -418,4 +560,10 @@ export const RideController = {
   userCounterOffer,
   selectDriver,
   updateRide,
+  driverInProgress,
+  driverArrived,
+  startRide,
+  driverCompleteRide,
+  userCompleteRide,
+  paymentCompleted,
 };

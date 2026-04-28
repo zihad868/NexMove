@@ -104,6 +104,48 @@ router.patch(
   RideController.updateRide,
 );
 
+// Driver marks ride as in progress
+router.patch(
+  "/:id/in-progress",
+  auth(UserRole.USER),
+  RideController.driverInProgress,
+);
+
+// Driver marks arrival
+router.patch(
+  "/:id/arrived",
+  auth(UserRole.USER),
+  RideController.driverArrived,
+);
+
+// Driver starts ride
+router.patch(
+  "/:id/start-ride",
+  auth(UserRole.USER),
+  RideController.startRide,
+);
+
+// Driver completes ride
+router.patch(
+  "/:id/driver-complete",
+  auth(UserRole.USER),
+  RideController.driverCompleteRide,
+);
+
+// User completes ride
+router.patch(
+  "/:id/user-complete",
+  auth(UserRole.USER),
+  RideController.userCompleteRide,
+);
+
+// Driver marks payment completed
+router.patch(
+  "/:id/payment-completed",
+  auth(UserRole.USER),
+  RideController.paymentCompleted,
+);
+
 // Get ride by ID
 router.get(
   "/:id",

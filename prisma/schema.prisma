@@ -345,6 +345,7 @@ enum RideStatus {
   SCHEDULED
   ARRIVED
   IN_RIDE
+  START
 }
 
 enum StopStatus {

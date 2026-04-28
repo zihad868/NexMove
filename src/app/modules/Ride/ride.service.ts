@@ -1060,6 +1060,21 @@ const updateRideStatus = async (
       });
     }
     emitToUser(ride.userId, "driver-arrived", { success: true, rideId });
+  } else if (status === RideStatus.START) {
+        updateData.startedAt = new Date();
+
+    if (ride.driver) {
+      await NotificationService.sendSingleNotification("system", ride.userId, {
+        title: "Ride Started",
+        body: `${ride.driver.user.firstName} ${ride.driver.user.lastName} has started your ride. ETA: 15 minutes`,
+        rideId,
+      });
+    }
+    emitToUser(ride.userId, "ride-start", {
+      success: true,
+      rideId,
+      status: RideStatus.START,
+    });
   }
 
   const updatedRide = await prisma.ride.update({
@@ -1100,7 +1115,7 @@ const driverInProgress = async (rideId: string, driverId: string) => {
     throw new ApiError(403, "Not authorized");
   }
 
-  return await updateRideStatus(rideId, RideStatus.ARRIVED, ride.userId);
+  return await updateRideStatus(rideId, RideStatus.IN_PROGRESS, ride.userId);
 };
 
 const driverArrived = async (rideId: string, driverId: string) => {
@@ -1135,7 +1150,7 @@ const startRide = async (rideId: string, driverId: string) => {
     throw new ApiError(403, "Not authorized");
   }
 
-  return await updateRideStatus(rideId, RideStatus.IN_PROGRESS, ride.userId);
+  return await updateRideStatus(rideId, RideStatus.START, ride.userId);
 };
 
 /**
@@ -1736,6 +1751,7 @@ export const RideServices = {
   toggleAutoAccept,
   rateRide,
   updateRide,
+  driverInProgress,
   driverArrived,
   startRide,
   driverCompleteRide,
