@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import ApiError from "../../../errors/ApiErrors";
 import catchAsync from "../../../shared/catchAsync";
 import sendResponse from "../../../shared/sendResponse";
 import { ArtisanServices } from "./artisan.service";
@@ -126,6 +127,30 @@ export const deleteArtisanAvailability = catchAsync(
   },
 );
 
+/**
+ * GET /artisan/search
+ * Find artisans by craftId and location (lat, lng)
+ */
+export const findArtisans = catchAsync(async (req: Request, res: Response) => {
+  const { craftId, lat, lng } = req.query;
+
+  if (!craftId || !lat || !lng) {
+    throw new ApiError(400, "craftId, lat, and lng are required query parameters");
+  }
+
+  const artisans = await ArtisanServices.findArtisans(
+    craftId as string,
+    parseFloat(lat as string),
+    parseFloat(lng as string),
+  );
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Artisans found successfully",
+    data: artisans,
+  });
+});
+
 export const ArtisanController = {
   createArtisan,
   getArtisanByRegistrationId,
@@ -134,4 +159,5 @@ export const ArtisanController = {
   getArtisanAvailabilities,
   updateArtisanAvailability,
   deleteArtisanAvailability,
+  findArtisans,
 };

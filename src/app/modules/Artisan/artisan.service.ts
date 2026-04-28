@@ -8,6 +8,23 @@ import {
   IUpdateArtisanAvailabilityRequest,
 } from "./artisan.interface";
 
+// ─── Haversine helper ───────────────────────────────────────────────────────
+const haversineDistanceKm = (
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number,
+): number => {
+  const R = 6371; // Earth radius in km
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+};
+
 /**
  * Create or update an artisan profile (upsert by registrationId)
  */
@@ -179,6 +196,63 @@ const deleteArtisanAvailability = async (
   return deleted;
 };
 
+/**
+ * Find artisans by craftId within a 50 km radius
+ */
+const findArtisans = async (
+  craftId: string,
+  lat: number,
+  lng: number,
+  radiusKm = 50,
+) => {
+  // Verify the craft exists
+  const craft = await prisma.craft.findUnique({ where: { id: craftId } });
+  if (!craft) {
+    throw new ApiError(404, "Craft not found");
+  }
+
+  // Fetch all artisans for this craft with full profile data
+  const artisans = await prisma.artisan.findMany({
+    where: { craftId },
+    include: {
+      craft: true,
+      availabilities: true,
+      registration: {
+        include: {
+          driver: {
+            include: {
+              user: {
+                select: {
+                  firstName: true,
+                  middleName: true,
+                  lastName: true,
+                  email: true,
+                  phoneNumber: true,
+                  profileImage: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  // Filter by radius using Haversine and attach distance
+  const nearby = artisans
+    .filter((a) => a.lat !== null && a.lng !== null)
+    .map((a) => ({
+      ...a,
+      distanceKm: parseFloat(
+        haversineDistanceKm(lat, lng, a.lat!, a.lng!).toFixed(2),
+      ),
+    }))
+    .filter((a) => a.distanceKm <= radiusKm)
+    .sort((a, b) => a.distanceKm - b.distanceKm);
+
+  return nearby;
+};
+
 export const ArtisanServices = {
   createArtisan,
   getArtisanByRegistrationId,
@@ -187,4 +261,5 @@ export const ArtisanServices = {
   getArtisanAvailabilities,
   updateArtisanAvailability,
   deleteArtisanAvailability,
+  findArtisans,
 };

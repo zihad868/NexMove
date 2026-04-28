@@ -262,6 +262,7 @@ model Ride {
   pickupLng          Float
   pickupAddress      String?
   viewRequests       Int                @default(0)
+
   
   destinationLat     Float
   destinationLng     Float
@@ -284,6 +285,7 @@ model Ride {
   scheduledFor       DateTime?    // Optional scheduled start time
   autoAcceptEnabled Boolean    @default(false)
   autoAcceptPrice   Float?
+  journeyTimeEstimate Int? 
   
   createdAt          DateTime     @default(now())
   updatedAt          DateTime     @updatedAt
@@ -742,7 +744,7 @@ model DriverHiring {
   endDateTime        DateTime           // When hiring ends
   durationDays       Int                // Total days
   durationHours      Int                // Additional hours
-  viewRequests      Int                @default(0)
+  viewRequests       Int                @default(0)
   
   // Route & Stops
   pickupLat          Float
@@ -921,10 +923,13 @@ model Artisan {
   id            String   @id @default(auto()) @map("_id") @db.ObjectId
   registrationId String   @map("registration_id") @db.ObjectId @unique
   
-  craftId       String   @map("craft_id") @db.ObjectId
-  teamSize      String?
-  businessName   String?
-  businessEmail   String?
+  craftId          String   @map("craft_id") @db.ObjectId
+  teamSize         String?
+  businessName     String?
+  businessEmail    String?
+  lat              Float?
+  lng              Float?
+  address          String?
   
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

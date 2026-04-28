@@ -26,6 +26,7 @@ export interface ICounterOfferRequest {
   driverId: string
   rideId: string
   offeredPrice: number
+  arrivingIn: number,
   message?: string
 }
 

@@ -46,6 +46,14 @@ const updateAvailabilitySchema = z.object({
   }),
 });
 
+const searchArtisanSchema = z.object({
+  query: z.object({
+    craftId: z.string().min(1, "craftId is required"),
+    lat: z.string().min(1, "lat is required"),
+    lng: z.string().min(1, "lng is required"),
+  }),
+});
+
 // ============ ARTISAN ROUTES ============
 
 /**
@@ -57,6 +65,16 @@ router.post(
   authMiddleware(),
   validateRequest(createArtisanSchema),
   ArtisanController.createArtisan,
+);
+
+/**
+ * GET /artisan/search
+ * Find artisans by craftId and location (lat, lng)
+ */
+router.get(
+  "/search",
+  validateRequest(searchArtisanSchema),
+  ArtisanController.findArtisans,
 );
 
 

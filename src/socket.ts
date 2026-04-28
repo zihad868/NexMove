@@ -1259,6 +1259,7 @@ class RideSocket {
           rideId: string;
           driverId: string;
           offeredPrice: number;
+          arrivingIn: number,
           message?: string;
         }) => {
           try {
@@ -1267,6 +1268,7 @@ class RideSocket {
             socket.emit("ride-make-offer", {
               success: true,
               data: offer,
+              
             });
           } catch (error: any) {
             console.error("Error in ride-make-offer:", error);

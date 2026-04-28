@@ -357,7 +357,7 @@ const getAvailableRidesForDriver = async (
  * Driver makes a counter-offer
  */
 const makeCounterOffer = async (payload: ICounterOfferRequest) => {
-  const { driverId, rideId, offeredPrice, message } = payload;
+  const { driverId, rideId, offeredPrice, message, arrivingIn } = payload;
 
   // Validate ride exists and is available
   const ride = await prisma.ride.findUnique({
@@ -500,6 +500,7 @@ const makeCounterOffer = async (payload: ICounterOfferRequest) => {
           profileImage: driverDetails.user?.profileImage,
           averageRating,
           experience,
+          arrivingIn,
         }
       : null,
     message: `New offer received: ₦${offeredPrice}`,
