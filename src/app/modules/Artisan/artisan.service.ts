@@ -39,13 +39,13 @@ const createArtisan = async (
     throw new ApiError(404, "Driver registration not found");
   }
 
-  const { registrationId, craftId, teamSize, businessName, businessEmail } =
+  const { registrationId, craftId, teamSize, businessName, businessEmail ,lat,lng,address} =
     payload;
 
   const artisan = await prisma.artisan.upsert({
     where: { registrationId },
-    create: { registrationId, craftId, teamSize, businessName, businessEmail },
-    update: { craftId, teamSize, businessName, businessEmail },
+    create: { registrationId, craftId, teamSize, businessName, businessEmail ,lat,lng,address},
+    update: { craftId, teamSize, businessName, businessEmail,lat,lng,address },
   });
 
   return artisan;
@@ -223,6 +223,7 @@ const findArtisans = async (
             include: {
               user: {
                 select: {
+                  id: true,
                   firstName: true,
                   middleName: true,
                   lastName: true,
@@ -238,6 +239,7 @@ const findArtisans = async (
     },
   });
 
+
   // Filter by radius using Haversine and attach distance
   const nearby = artisans
     .filter((a) => a.lat !== null && a.lng !== null)
@@ -250,7 +252,7 @@ const findArtisans = async (
     .filter((a) => a.distanceKm <= radiusKm)
     .sort((a, b) => a.distanceKm - b.distanceKm);
 
-  return nearby;
+  return { artisans: nearby };
 };
 
 export const ArtisanServices = {

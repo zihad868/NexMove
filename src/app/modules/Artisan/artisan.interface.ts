@@ -4,6 +4,9 @@ export interface ICreateArtisanRequest {
   teamSize?: string;
   businessName?: string;
   businessEmail?: string;
+  lat?: number;
+  lng?: number;
+  address?: string;
 }
 
 export interface IUpdateArtisanRequest {
