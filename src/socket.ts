@@ -1277,6 +1277,63 @@ class RideSocket {
         },
       );
 
+      socket.on(
+        "ride-share-location",
+        async (data: {
+          userId: string;
+          rideId: string;
+          lat: number;
+          lng: number;
+        }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            const { userId, rideId, lat, lng } = parsed;
+
+            if (!rideId || lat === undefined || lng === undefined) {
+              socket.emit("error", {
+                message: "ride-share-location requires rideId, lat, and lng",
+              });
+              return;
+            }
+
+            const ride = await prisma.ride.findUnique({
+              where: { id: rideId },
+            });
+
+            if (!ride) {
+              socket.emit("error", { message: "Ride not found" });
+              return;
+            }
+
+            // emit to self
+            socket.emit("ride-share-location", {
+              userId,
+              rideId,
+              lat,
+              lng,
+              timestamp: new Date().toISOString(),
+            });
+
+            emitToUser(ride.userId, "ride-share-location", {
+              userId,
+              rideId,
+              lat,
+              lng,
+              timestamp: new Date().toISOString(),
+            });
+
+            console.log(
+              `Driver ${userId} sharing location for ride ${rideId}: ${lat}, ${lng}`,
+            );
+          } catch (error) {
+            console.error("Error in ride-share-location:", error);
+            socket.emit("error", {
+              message: "Failed to share ride location",
+            });
+          }
+        },
+      );
+
 
 
       // ==================== CONNECTION MANAGEMENT ====================
