@@ -153,4 +153,11 @@ router.get(
   RideController.getRideById,
 );
 
+// Increment view count for a ride
+router.patch(
+  "/:id/view-ride",
+  auth(UserRole.USER),
+  RideController.incrementViewRide,
+);
+
 export const RideRoutes = router;

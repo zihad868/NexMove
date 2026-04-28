@@ -545,6 +545,18 @@ const paymentCompleted = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const incrementViewRide = catchAsync(async (req: Request, res: Response) => {
+  const { id: rideId } = req.params;
+
+  const result = await RideServices.incrementViewRide(rideId);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Ride view incremented successfully",
+    data: result,
+  });
+});
+
 export const RideController = {
   createRide,
   getAvailableRides,
@@ -566,4 +578,5 @@ export const RideController = {
   driverCompleteRide,
   userCompleteRide,
   paymentCompleted,
+  incrementViewRide,
 };

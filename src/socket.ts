@@ -453,6 +453,55 @@ class RideSocket {
       );
 
       /**
+       * Driver sends live location specifically to the ride's user
+       */
+      socket.on(
+        "driver-live-location",
+        async (data: {
+          driverId: string;
+          rideId: string;
+          lat: number;
+          lng: number;
+        }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            const { driverId, rideId, lat, lng } = parsed;
+
+            if (!driverId || !rideId || lat === undefined || lng === undefined) {
+              socket.emit("error", {
+                message: "driver-live-location requires driverId, rideId, lat, and lng",
+              });
+              return;
+            }
+
+            // Find the ride to get the user ID
+            const ride = await prisma.ride.findUnique({
+              where: { id: rideId },
+              select: { userId: true },
+            });
+
+            if (!ride) {
+              socket.emit("error", { message: "Ride not found" });
+              return;
+            }
+
+            // Emit specifically to the user who requested the ride
+            this.io.to(`user:${ride.userId}`).emit("live-location-update", {
+              rideId,
+              driverId,
+              lat: Number(lat),
+              lng: Number(lng),
+              timestamp: new Date().toISOString(),
+            });
+
+          } catch (error) {
+            console.error("Error in driver-live-location:", error);
+            socket.emit("error", { message: "Failed to process live location" });
+          }
+        },
+      );
+
+      /**
        * User starts watching a ride's real-time location
        */
       socket.on("watch-ride", async (data: { rideId: string }) => {

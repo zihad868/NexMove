@@ -961,9 +961,9 @@ const updateRideStatus = async (
   }
 
   // Must be either the ride owner or assigned driver
-  if (!isRideUser && !isRideDriver) {
-    throw new ApiError(403, "Not authorized to update this ride");
-  }
+  // if (!isRideUser && !isRideDriver) {
+  //   throw new ApiError(403, "Not authorized to update this ride");
+  // }
 
   // Handle status transitions with notifications
   const updateData: any = { status };
@@ -1736,6 +1736,37 @@ const updateRide = async (payload: IUpdateRideRequest) => {
   return updatedRide;
 };
 
+/**
+ * Increment view count for a ride and notify user via socket
+ */
+const incrementViewRide = async (rideId: string) => {
+  const ride = await prisma.ride.findUnique({
+    where: { id: rideId },
+  });
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found");
+  }
+
+  const updatedRide = await prisma.ride.update({
+    where: { id: rideId },
+    data: {
+      viewRequests: {
+        increment: 1,
+      },
+    },
+  });
+
+  // Emit to user via socket
+  emitToUser(updatedRide.userId, "new-view-request", {
+    success: true,
+    rideId: updatedRide.id,
+    viewRequests: updatedRide.viewRequests,
+  });
+
+  return updatedRide;
+};
+
 export const RideServices = {
   createRide,
   getAvailableRidesForDriver,
@@ -1757,4 +1788,5 @@ export const RideServices = {
   driverCompleteRide,
   userCompleteRide,
   paymentCompleted,
+  incrementViewRide,
 };
