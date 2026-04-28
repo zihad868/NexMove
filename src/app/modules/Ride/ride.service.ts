@@ -6,6 +6,7 @@ import {
   OfferStatus,
   PaymentMethod,
   UserRole,
+  PaymentStatus,
 } from "@prisma/client";
 import {
   ICreateRideRequest,
@@ -1207,12 +1208,13 @@ const paymentCompleted = async (rideId: string, driverId: string) => {
     throw new ApiError(403, "Not authorized");
   }
 
-  // If status is not COMPLETED yet, mark it as completed
-  if (ride.status !== RideStatus.COMPLETED) {
-    await updateRideStatus(rideId, RideStatus.COMPLETED, ride.userId);
-  }
+  // update ride status to payment completed
+  await prisma.ride.update({
+    where: { id: rideId },
+    data: { paymentStatus: PaymentStatus.PAID },
+  });
 
-  emitToUser(ride.userId, "payment-completed", { success: true, rideId });
+  emitToUser(ride.userId, "payment-completed", { success: true, rideId, paymentStatus: PaymentStatus.PAID });
 
   return { success: true };
 };

@@ -273,7 +273,8 @@ model Ride {
   paymentMethod      PaymentMethod @default(CASH)
   
   status             RideStatus   @default(PENDING)
-  
+  paymentStatus      PaymentStatus?    @default(PENDING)
+
   
   // Real-time tracking
   startedAt          DateTime?    // When ride actually started (driver arrived at pickup)
