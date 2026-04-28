@@ -1764,7 +1764,7 @@ const incrementViewRide = async (rideId: string) => {
   console.log(`Updated ride ${rideId} viewRequests to ${updatedRide.viewRequests}`);
 
   // Emit to user (ride owner) via socket
-  emitToUser(updatedRide.userId, "new-view-request", {
+  emitToUser(updatedRide.userId, "view-ride-request", {
     success: true,
     rideId: updatedRide.id,
     viewRequests: updatedRide.viewRequests,
