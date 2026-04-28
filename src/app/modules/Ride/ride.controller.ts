@@ -250,6 +250,50 @@ const updateRideStatus = catchAsync(async (req: Request, res: Response) => {
 });
 
 /**
+ * Reject a ride
+ * PATCH /rides/:id/reject
+ */
+const rejectRide = catchAsync(async (req: Request, res: Response) => {
+  const { id: rideId } = req.params;
+  const { reason } = req.body;
+  const userId = req.user?.id;
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized");
+  }
+
+  const ride = await RideServices.rejectRide(rideId, userId, reason);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Ride rejected successfully",
+    data: ride,
+  });
+});
+
+/**
+ * Cancel a ride
+ * PATCH /rides/:id/cancel
+ */
+const cancelRide = catchAsync(async (req: Request, res: Response) => {
+  const { id: rideId } = req.params;
+  const { reason } = req.body;
+  const userId = req.user?.id;
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthorized");
+  }
+
+  const ride = await RideServices.cancelRide(rideId, userId, reason);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Ride cancelled successfully",
+    data: ride,
+  });
+});
+
+/**
  * Toggle auto-accept for a ride
  * PATCH /rides/:id/auto-accept
  */
@@ -567,6 +611,8 @@ export const RideController = {
   getUserRides,
   getDriverRides,
   updateRideStatus,
+  rejectRide,
+  cancelRide,
   toggleAutoAccept,
   rateRide,
   userCounterOffer,

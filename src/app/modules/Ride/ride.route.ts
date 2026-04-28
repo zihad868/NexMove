@@ -63,15 +63,15 @@ router.patch(
 // Driver rejects the ride
 router.patch(
   "/:id/reject",
-  auth(UserRole.USER),
-  RideController.updateRideStatus,
+  auth(UserRole.DRIVER, UserRole.USER),
+  RideController.rejectRide,
 );
 
 // User cancels the ride
 router.patch(
   "/:id/cancel",
-  auth(UserRole.USER),
-  RideController.updateRideStatus,
+  auth(UserRole.USER, UserRole.DRIVER),
+  RideController.cancelRide,
 );
 
 // User toggles auto-accept for ride

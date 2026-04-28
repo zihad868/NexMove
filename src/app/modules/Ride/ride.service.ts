@@ -1020,7 +1020,7 @@ const updateRideStatus = async (
     // Ride cancelled
     updateData.cancelledAt = new Date();
     const cancelledBy = isRideUser ? "user" : "driver";
-    updateData.cancelReason = `Cancelled by ${cancelledBy}`;
+    updateData.cancelReason = cancelReason || `Cancelled by ${cancelledBy}`;
 
     if (ride.driver) {
       // Set driver status back to ONLINE_AVAILABLE
@@ -1098,6 +1098,93 @@ const updateRideStatus = async (
 
   return updatedRide;
 };
+
+/**
+ * Reject a ride
+ */
+const rejectRide = async (rideId: string, userId: string, reason?: string) => {
+  const ride = await prisma.ride.findUnique({
+    where: { id: rideId },
+    include: {
+      user: true,
+      driver: {
+        include: {
+          user: true,
+        },
+      },
+    },
+  });
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found");
+  }
+
+  // Check roles
+  const isRideUser = ride.userId === userId;
+  let isRideDriver = false;
+  if (ride.driverId) {
+    const driver = await prisma.driver.findUnique({
+      where: { id: ride.driverId },
+      select: { userId: true },
+    });
+    isRideDriver = driver?.userId === userId;
+  }
+
+  const cancelledBy = isRideUser ? "user" : isRideDriver ? "driver" : "system";
+  const finalReason = reason || `Rejected by ${cancelledBy}`;
+
+  // Use updateRideStatus logic for consistency
+  return await updateRideStatus(
+    rideId,
+    RideStatus.CANCELLED,
+    userId,
+    finalReason,
+  );
+};
+
+/**
+ * Cancel a ride
+ */
+const cancelRide = async (rideId: string, userId: string, reason?: string) => {
+  const ride = await prisma.ride.findUnique({
+    where: { id: rideId },
+    include: {
+      user: true,
+      driver: {
+        include: {
+          user: true,
+        },
+      },
+    },
+  });
+
+  if (!ride) {
+    throw new ApiError(404, "Ride not found");
+  }
+
+  // Check roles
+  const isRideUser = ride.userId === userId;
+  let isRideDriver = false;
+  if (ride.driverId) {
+    const driver = await prisma.driver.findUnique({
+      where: { id: ride.driverId },
+      select: { userId: true },
+    });
+    isRideDriver = driver?.userId === userId;
+  }
+
+  const cancelledBy = isRideUser ? "user" : isRideDriver ? "driver" : "system";
+  const finalReason = reason || `Cancelled by ${cancelledBy}`;
+
+  // Use updateRideStatus logic for consistency
+  return await updateRideStatus(
+    rideId,
+    RideStatus.CANCELLED,
+    userId,
+    finalReason,
+  );
+};
+
 
 /**
  * Driver arrived at pickup location
@@ -1209,14 +1296,14 @@ const paymentCompleted = async (rideId: string, driverId: string) => {
   }
 
   // update ride status to payment completed
-  await prisma.ride.update({
+  const updateStatus = await prisma.ride.update({
     where: { id: rideId },
     data: { paymentStatus: PaymentStatus.PAID },
   });
 
   emitToUser(ride.userId, "payment-completed", { success: true, rideId, paymentStatus: PaymentStatus.PAID });
 
-  return { success: true };
+  return { updateStatus};
 };
 
 // Helper: Calculate distance between two coordinates (Haversine formula)
@@ -1787,6 +1874,8 @@ export const RideServices = {
   getUserRides,
   getDriverRides,
   updateRideStatus,
+  rejectRide,
+  cancelRide,
   toggleAutoAccept,
   rateRide,
   updateRide,
