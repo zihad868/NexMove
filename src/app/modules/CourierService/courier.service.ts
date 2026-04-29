@@ -13,6 +13,7 @@ import {
   IConfirmDeliveryRequest,
   IRateDeliveryRequest,
 } from "./courier.interface";
+import { calculateJourneyTimeEstimate } from "../../utils/googleMaps";
 import { NotificationService } from "../Notification/notification.service";
 
 // ============ HELPER FUNCTIONS ============
@@ -46,12 +47,21 @@ const createDelivery = async (
     const vehicleMultiplier = getVehicleMultiplier(payload.vehicleType);
     const adjustedPrice = basePriceGenerated * vehicleMultiplier;
 
+    let journeyTimeEstimate = null;
+    if (payload.pickupLat && payload.pickupLng && payload.destinationLat && payload.destinationLng) {
+      journeyTimeEstimate = await calculateJourneyTimeEstimate(
+        payload.pickupLat,
+        payload.pickupLng,
+        payload.destinationLat,
+        payload.destinationLng,
+      );
+    }
+
     const delivery = await prisma.courierDelivery.create({
       data: {
         userId: payload.userId,
         deliveryType: payload.deliveryType,
         vehicleType: payload.vehicleType,
-        status: "PENDING",
         paymentMethod: payload.paymentMethod,
 
         pickupLat: payload.pickupLat,
@@ -66,6 +76,7 @@ const createDelivery = async (
         offeredPrice: payload.offeredPrice || adjustedPrice,
         autoAcceptEnabled: payload.autoAcceptEnabled || false,
         autoAcceptPrice: payload.autoAcceptPrice,
+        journeyTimeEstimate: journeyTimeEstimate,
 
         packageDescription: payload.packageDescription,
         estimatedWeight: payload.estimatedWeight,
