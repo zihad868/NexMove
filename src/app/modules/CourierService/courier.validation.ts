@@ -2,9 +2,9 @@ import { z } from "zod";
 
 const createDeliverySchema = z.object({
   body: z.object({
-    deliveryType: z.enum(["STANDARD", "FRAGILE", "PERISHABLE", "URGENT"]),
+    deliveryType: z.enum(["STANDARD", "FRAGILE", "PERISHABLE", "URGENT"]).optional(),
     vehicleType: z.enum(["MOTORCYCLE", "CAR", "VAN"]),
-    paymentMethod: z.enum(["CASH", "CARD", "BANK_TRANSFER"]),
+    paymentMethod: z.enum(["CASH", "CARD", "BANK_TRANSFER"]).optional(),
     pickupLat: z.number(),
     pickupLng: z.number(),
     pickupAddress: z.string().optional(),
@@ -17,11 +17,11 @@ const createDeliverySchema = z.object({
     packageDescription: z.string().optional(),
     estimatedWeight: z.enum(["Light", "Medium", "Heavy"]).optional(),
     specialInstructions: z.string().optional(),
-    senderName: z.string(),
-    senderPhone: z.string(),
+    senderName: z.string().optional(),
+    senderPhone: z.string().optional(),
     senderEmail: z.string().email().optional(),
-    receiverName: z.string(),
-    receiverPhone: z.string(),
+    receiverName: z.string().optional(),
+    receiverPhone: z.string().optional(),
     receiverEmail: z.string().email().optional(),
   }),
 });

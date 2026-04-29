@@ -379,6 +379,7 @@ enum UserStatus {
 }
 
 enum DeliveryStatus {
+  INITIAL
   PENDING
   ACCEPTED
   IN_PROGRESS
@@ -466,7 +467,7 @@ model CourierDelivery {
   // Delivery Request Details
   deliveryType       DeliveryType       @default(STANDARD)
   vehicleType        VehicleType        @default(MOTORCYCLE)
-  status             DeliveryStatus     @default(PENDING)
+  status             DeliveryStatus     @default(INITIAL)
   paymentMethod      PaymentMethod      @default(CASH)
   
   // Route Information
@@ -491,13 +492,13 @@ model CourierDelivery {
   specialInstructions String?
   
   // Sender Information
-  senderName         String
-  senderPhone        String
+  senderName         String?
+  senderPhone        String?
   senderEmail        String?
   
   // Receiver Information
-  receiverName       String
-  receiverPhone      String
+  receiverName       String?
+  receiverPhone      String?
   receiverEmail      String?
   
   // PIN-based Delivery Confirmation
