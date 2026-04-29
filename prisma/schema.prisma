@@ -480,11 +480,13 @@ model CourierDelivery {
   destinationAddress String?
   
   // Pricing
-  basePriceGenerated Float               // Platform auto-generated base price
-  offeredPrice       Float?              // User's offered price (adjusted from base)
-  finalPrice         Float?              // Final accepted price
-  autoAcceptEnabled  Boolean             @default(false)
-  autoAcceptPrice    Float?
+  estimatedArrivalTime Int 
+  basePriceGenerated   Float               // Platform auto-generated base price
+  offeredPrice         Float?              // User's offered price (adjusted from base)
+  finalPrice           Float?              // Final accepted price
+  autoAcceptEnabled    Boolean             @default(false)
+  autoAcceptPrice      Float?
+
   
   // Delivery Metadata
   packageDescription String?
