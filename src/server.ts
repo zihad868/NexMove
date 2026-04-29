@@ -6,6 +6,7 @@ import prisma from "./shared/prisma"
 import app from "./app"
 import rideTimeoutWorker from "./workers/rideTimeoutWorker"
 import scheduledRideWorker from "./workers/scheduledRideWorker"
+import courierPinEmailWorker from "./workers/courierPinEmailWorker"
 
 let server: Server
 
@@ -19,6 +20,8 @@ async function startServer() {
 
   // Start BullMQ worker for ride timeouts
   console.log("BullMQ ride timeout worker started")
+  // Start BullMQ worker for courier PIN emails
+  console.log("BullMQ courier PIN email worker started")
 }
 
 async function main() {

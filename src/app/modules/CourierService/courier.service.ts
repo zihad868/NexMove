@@ -16,6 +16,8 @@ import {
 } from "./courier.interface";
 import { calculateJourneyTimeEstimate } from "../../utils/googleMaps";
 import { NotificationService } from "../Notification/notification.service";
+import redis from "../../../redis";
+import courierPinEmailQueue from "../../../queues/courierPinEmailQueue";
 
 // ============ HELPER FUNCTIONS ============
 
@@ -90,8 +92,6 @@ const createDelivery = async (
         receiverName: payload.receiverName,
         receiverPhone: payload.receiverPhone,
         receiverEmail: payload.receiverEmail,
-
-        deliveryPin: generateDeliveryPin(),
       },
     });
 
@@ -700,10 +700,21 @@ const findDriver = async (
       throw new ApiError(404, "Delivery not found");
     }
 
-    if (delivery.status !== "INITIAL") {
-      throw new ApiError(400, "Delivery search has already been initiated");
+    if (delivery.deliveryPin) {
+      return delivery;
     }
 
+    // ── PIN: check Redis cache first; generate if missing ──────────────────
+    const redisPinKey = `courier:pin:${payload.deliveryId}`;
+    let pin = await redis.get(redisPinKey);
+
+    if (!pin) {
+      // Generate fresh 4-digit PIN and cache for 24 hours
+      pin = generateDeliveryPin();
+      await redis.set(redisPinKey, pin, "EX", 86400); // 24 h TTL
+    }
+
+    // ── Update delivery record ──────────────────────────────────────────────
     const updatedDelivery = await prisma.courierDelivery.update({
       where: { id: payload.deliveryId },
       data: {
@@ -718,9 +729,54 @@ const findDriver = async (
         receiverName: payload.receiverName,
         receiverPhone: payload.receiverPhone,
         receiverEmail: payload.receiverEmail,
+        deliveryPin: pin,
         status: "PENDING", // Transition to PENDING to make it visible to drivers
       },
     });
+
+    // ── Resolve names / addresses for emails ────────────────────────────────
+    const senderName =
+      payload.senderName || delivery.senderName || "Sender";
+    const receiverName =
+      payload.receiverName || delivery.receiverName || "Receiver";
+    const pickupAddress = delivery.pickupAddress || "";
+    const destinationAddress = delivery.destinationAddress || "";
+
+    // ── Enqueue PIN email for SENDER ────────────────────────────────────────
+    if (payload.senderEmail || delivery.senderEmail) {
+      await courierPinEmailQueue.add(
+        `pin-email-sender-${payload.deliveryId}`,
+        {
+          recipientEmail: (payload.senderEmail || delivery.senderEmail)!,
+          recipientName: senderName,
+          role: "sender",
+          pin,
+          deliveryId: payload.deliveryId,
+          senderName,
+          receiverName,
+          pickupAddress,
+          destinationAddress,
+        },
+      );
+    }
+
+    // ── Enqueue PIN email for RECEIVER ──────────────────────────────────────
+    if (payload.receiverEmail || delivery.receiverEmail) {
+      await courierPinEmailQueue.add(
+        `pin-email-receiver-${payload.deliveryId}`,
+        {
+          recipientEmail: (payload.receiverEmail || delivery.receiverEmail)!,
+          recipientName: receiverName,
+          role: "receiver",
+          pin,
+          deliveryId: payload.deliveryId,
+          senderName,
+          receiverName,
+          pickupAddress,
+          destinationAddress,
+        },
+      );
+    }
 
     return updatedDelivery;
   } catch (error) {
