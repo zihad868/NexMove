@@ -12,6 +12,7 @@ import prisma from "./shared/prisma";
 import { ChatService } from "./app/modules/Chat/chat.service";
 import { DriverHiringService } from "./app/modules/DriverHiring/driverHiring.service";
 import { RideServices } from "./app/modules/Ride/ride.service";
+import { CourierServices } from "./app/modules/CourierService/courier.service";
 
 class RideSocket {
   private io: SocketIOServer;
@@ -1338,7 +1339,98 @@ class RideSocket {
         },
       );
 
+    // 
+      // ==================== Courier Services Management Section ====================
 
+      socket.on(
+        "available-courier",
+        async (data: { driverId: string; page: number; limit: number }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            const { driverId, page = 1, limit = 10 } = parsed;
+            if (!driverId) {
+              socket.emit("error", {
+                message: "available-courier requires driverId",
+              });
+              return;
+            }
+            const result = await CourierServices.getAvailableDeliveries(
+              driverId,
+              page,
+              limit,
+            );
+            socket.emit("available-courier-list", {
+              success: true,
+              data: result.deliveries,
+              total: result.total,
+              page: result.page,
+              limit: result.limit,
+            });
+          } catch (error: any) {
+            console.error("Error in available-ride:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to fetch available rides",
+            });
+          }
+        },
+      );
+
+      socket.on(
+        "courier-share-location",
+        async (data: {
+          userId: string;
+          courierId: string;
+          lat: number;
+          lng: number;
+        }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            const { userId, rideId, lat, lng } = parsed;
+
+            if (!rideId || lat === undefined || lng === undefined) {
+              socket.emit("error", {
+                message: "ride-share-location requires rideId, lat, and lng",
+              });
+              return;
+            }
+
+            const ride = await prisma.ride.findUnique({
+              where: { id: rideId },
+            });
+
+            if (!ride) {
+              socket.emit("error", { message: "Ride not found" });
+              return;
+            }
+
+            // emit to self
+            socket.emit("ride-share-location", {
+              userId,
+              rideId,
+              lat,
+              lng,
+              timestamp: new Date().toISOString(),
+            });
+
+            emitToUser(ride.userId, "ride-share-location", {
+              userId,
+              rideId,
+              lat,
+              lng,
+              timestamp: new Date().toISOString(),
+            });
+
+            console.log(
+              `Driver ${userId} sharing location for ride ${rideId}: ${lat}, ${lng}`,
+            );
+          } catch (error) {
+            console.error("Error in ride-share-location:", error);
+            socket.emit("error", {
+              message: "Failed to share ride location",
+            });
+          }
+        },
+      );
 
       // ==================== CONNECTION MANAGEMENT ====================
       socket.on("disconnect", async () => {
