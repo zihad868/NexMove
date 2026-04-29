@@ -109,16 +109,7 @@ const deleteArtisan = async (id: string): Promise<Artisan> => {
  * Get artisan by ID and increment view count
  */
 const getSingleArtisan = async (id: string) => {
-  const artisan = await prisma.artisan.findUnique({
-    where: { id },
-  });
-
-  if (!artisan) {
-    throw new ApiError(404, "Artisan not found");
-  }
-
-  // Increment view count
-  await prisma.artisan.update({
+  const artisan = await prisma.artisan.update({
     where: { id },
     data: {
       viewCount: {
@@ -127,15 +118,25 @@ const getSingleArtisan = async (id: string) => {
     },
   });
 
+
+  if (!artisan) {
+    throw new ApiError(404, "Artisan not found");
+  }
+
   return artisan;
 };
 
 /**
- * Get artisan by registration ID
+ * Get artisan by registration ID and increment view count
  */
 const getArtisanByRegistrationId = async (registrationId: string) => {
-  const artisan = await prisma.artisan.findUnique({
+  const artisan = await prisma.artisan.update({
     where: { registrationId },
+    data: {
+      viewCount: {
+        increment: 1,
+      },
+    },
     include: {
       availabilities: true,
       registration: {

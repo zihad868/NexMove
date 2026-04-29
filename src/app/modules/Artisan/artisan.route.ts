@@ -124,7 +124,7 @@ router.patch(
  * Get single artisan by ID
  */
 router.get(
-  "/:id",
+  "/view-artisan/:id",
   ArtisanController.getSingleArtisan,
 );
 
