@@ -702,6 +702,7 @@ class RideSocket {
           hiringId?: string;
           deliveryId?: string;
           freightId?: string;
+          artisanId?: string;
         }) => {
           try {
             const parsed = typeof data === "string" ? JSON.parse(data) : data;
@@ -725,6 +726,7 @@ class RideSocket {
                 hiringId: parsed.hiringId,
                 deliveryId: parsed.deliveryId,
                 freightId: parsed.freightId,
+                artisanId: parsed.artisanId,
               },
             });
 

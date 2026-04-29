@@ -7,6 +7,7 @@ type ChatContext = {
   hiringId?: string
   deliveryId?: string
   freightId?: string
+  artisanId?: string
 }
 
 /**
@@ -34,6 +35,7 @@ const sendMessage = async (payload: {
       hiringId: context.hiringId,
       deliveryId: context.deliveryId,
       freightId: context.freightId,
+      artisanId: context.artisanId,
     },
     include: {
       sender: { select: { id: true, firstName: true, lastName: true, profileImage: true } },
