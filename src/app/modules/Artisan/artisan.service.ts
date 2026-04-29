@@ -191,6 +191,35 @@ const getMyArtisanProfile = async (userId: string) => {
 };
 
 /**
+ * Update current user's artisan profile
+ */
+const updateMyArtisanProfile = async (
+  userId: string,
+  payload: IUpdateArtisanRequest,
+): Promise<Artisan> => {
+  const artisan = await prisma.artisan.findFirst({
+    where: {
+      registration: {
+        driver: {
+          userId,
+        },
+      },
+    },
+  });
+
+  if (!artisan) {
+    throw new ApiError(404, "Artisan profile not found for this user");
+  }
+
+  const updatedArtisan = await prisma.artisan.update({
+    where: { id: artisan.id },
+    data: payload,
+  });
+
+  return updatedArtisan;
+};
+
+/**
  * Create artisan availability
  */
 const createArtisanAvailability = async (
@@ -355,4 +384,5 @@ export const ArtisanServices = {
   updateArtisanAvailability,
   deleteArtisanAvailability,
   findArtisans,
+  updateMyArtisanProfile,
 };

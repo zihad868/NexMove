@@ -16,6 +16,9 @@ export interface IUpdateArtisanRequest {
   teamSize?: string;
   businessName?: string;
   businessEmail?: string;
+  lat?: number;
+  lng?: number;
+  address?: string;
   paymentType?: string;
   paymentMethod?: string;
 }

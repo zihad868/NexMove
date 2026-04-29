@@ -72,6 +72,26 @@ export const getMyArtisanProfile = catchAsync(
   },
 );
 
+/**
+ * PATCH /artisan/update-profile
+ * Update current user's artisan profile
+ */
+export const updateMyArtisanProfile = catchAsync(
+  async (req: Request, res: Response) => {
+    const user = (req as any).user;
+    const artisan = await ArtisanServices.updateMyArtisanProfile(
+      user.id,
+      req.body,
+    );
+
+    sendResponse(res, {
+      statusCode: 200,
+      message: "Artisan profile updated successfully",
+      data: artisan,
+    });
+  },
+);
+
 
 /**
  * DELETE /artisan/:id
@@ -195,4 +215,5 @@ export const ArtisanController = {
   updateArtisanAvailability,
   deleteArtisanAvailability,
   findArtisans,
+  updateMyArtisanProfile,
 };

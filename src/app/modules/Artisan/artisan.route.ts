@@ -30,6 +30,9 @@ const updateArtisanSchema = z.object({
     teamSize: z.string().optional(),
     businessName: z.string().optional(),
     businessEmail: z.string().email().optional(),
+    lat: z.number().optional(),
+    lng: z.number().optional(),
+    address: z.string().optional(),
     paymentType: z.string().optional(),
     paymentMethod: z.string().optional(),
   }),
@@ -103,6 +106,17 @@ router.get(
   "/my-profile",
   authMiddleware(),
   ArtisanController.getMyArtisanProfile,
+);
+
+/**
+ * PATCH /artisan/update-profile
+ * Update current user's artisan profile
+ */
+router.patch(
+  "/update-profile",
+  authMiddleware(),
+  validateRequest(updateArtisanSchema),
+  ArtisanController.updateMyArtisanProfile,
 );
 
 /**
