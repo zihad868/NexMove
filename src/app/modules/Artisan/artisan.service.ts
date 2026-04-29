@@ -7,6 +7,7 @@ import {
   ICreateArtisanAvailabilityRequest,
   IUpdateArtisanAvailabilityRequest,
 } from "./artisan.interface";
+import httpStatus from "http-status";
 
 // ─── Haversine helper ───────────────────────────────────────────────────────
 const haversineDistanceKm = (
@@ -109,7 +110,16 @@ const deleteArtisan = async (id: string): Promise<Artisan> => {
  * Get artisan by ID and increment view count
  */
 const getSingleArtisan = async (id: string) => {
-  const artisan = await prisma.artisan.update({
+  const artisan = await prisma.artisan.findUnique({
+    where: { id },  
+  });
+
+
+  if (!artisan) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Artisan not found");
+  }
+
+  const updatedArtisan = await prisma.artisan.update({
     where: { id },
     data: {
       viewCount: {
@@ -118,12 +128,7 @@ const getSingleArtisan = async (id: string) => {
     },
   });
 
-
-  if (!artisan) {
-    throw new ApiError(404, "Artisan not found");
-  }
-
-  return artisan;
+  return {updatedArtisan, artisan};
 };
 
 /**
