@@ -116,7 +116,7 @@ const getAvailableDeliveries = async (
       prisma.courierDelivery.findMany({
         where: {
           status: "PENDING",
-          courierId: null,
+          // courierId: null,
         },
         include: {
           offers: {

@@ -1339,26 +1339,21 @@ class RideSocket {
         },
       );
 
-    // 
       // ==================== Courier Services Management Section ====================
 
       socket.on(
         "available-courier",
-        async (data: { driverId: string; page: number; limit: number }) => {
+        async (data: {courierId: string; page: number; limit: number }) => {
           try {
             const parsed = typeof data === "string" ? JSON.parse(data) : data;
-            const { driverId, page = 1, limit = 10 } = parsed;
-            if (!driverId) {
-              socket.emit("error", {
-                message: "available-courier requires driverId",
-              });
-              return;
-            }
+            const {courierId, page = 1, limit = 10 } = parsed;
+
             const result = await CourierServices.getAvailableDeliveries(
-              driverId,
+              courierId,
               page,
               limit,
             );
+
             socket.emit("available-courier-list", {
               success: true,
               data: result.deliveries,
