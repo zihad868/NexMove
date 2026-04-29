@@ -142,3 +142,17 @@ export interface IDeliveryTrackingResponse {
     arrivedAt?: Date
   }>
 }
+export interface IFindDriverRequest {
+  deliveryId: string;
+  offeredPrice?: number;
+  autoAcceptEnabled?: boolean;
+  packageDescription?: string;
+  estimatedWeight?: "Light" | "Medium" | "Heavy";
+  specialInstructions?: string;
+  senderName?: string;
+  senderPhone?: string;
+  senderEmail?: string;
+  receiverName?: string;
+  receiverPhone?: string;
+  receiverEmail?: string;
+}

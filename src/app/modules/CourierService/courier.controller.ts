@@ -247,6 +247,16 @@ const getCourierActiveDeliveries = catchAsync(
   },
 );
 
+const findDriver = catchAsync(async (req: Request, res: Response) => {
+  const result = await CourierServices.findDriver(req.body);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Driver search initiated successfully",
+    data: result,
+  });
+});
+
 export const CourierController = {
   createDelivery,
   getAvailableDeliveries,
@@ -260,4 +270,5 @@ export const CourierController = {
   startDelivery,
   getUserDeliveryHistory,
   getCourierActiveDeliveries,
+  findDriver,
 };

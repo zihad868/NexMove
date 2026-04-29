@@ -17,6 +17,14 @@ router.post(
   CourierController.createDelivery,
 );
 
+// POST /api/v1/courier/find-driver — User initiates driver search (updates details and sets status to PENDING)
+router.post(
+  "/find-driver",
+  auth(UserRole.USER),
+  validateRequest(CourierValidation.findDriverSchema),
+  CourierController.findDriver,
+);
+
 // POST /api/v1/courier/accept-offer — User accepts a courier's offer
 router.post(
   "/accept-offer",

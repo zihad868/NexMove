@@ -12,6 +12,7 @@ import {
   IAcceptOfferRequest,
   IConfirmDeliveryRequest,
   IRateDeliveryRequest,
+  IFindDriverRequest,
 } from "./courier.interface";
 import { calculateJourneyTimeEstimate } from "../../utils/googleMaps";
 import { NotificationService } from "../Notification/notification.service";
@@ -687,6 +688,50 @@ const getCourierActiveDeliveries = async (courierId: string) => {
   }
 };
 
+const findDriver = async (
+  payload: IFindDriverRequest,
+): Promise<CourierDelivery> => {
+  try {
+    const delivery = await prisma.courierDelivery.findUnique({
+      where: { id: payload.deliveryId },
+    });
+
+    if (!delivery) {
+      throw new ApiError(404, "Delivery not found");
+    }
+
+    if (delivery.status !== "INITIAL") {
+      throw new ApiError(400, "Delivery search has already been initiated");
+    }
+
+    const updatedDelivery = await prisma.courierDelivery.update({
+      where: { id: payload.deliveryId },
+      data: {
+        offeredPrice: payload.offeredPrice,
+        autoAcceptEnabled: payload.autoAcceptEnabled,
+        packageDescription: payload.packageDescription,
+        estimatedWeight: payload.estimatedWeight,
+        specialInstructions: payload.specialInstructions,
+        senderName: payload.senderName,
+        senderPhone: payload.senderPhone,
+        senderEmail: payload.senderEmail,
+        receiverName: payload.receiverName,
+        receiverPhone: payload.receiverPhone,
+        receiverEmail: payload.receiverEmail,
+        status: "PENDING", // Transition to PENDING to make it visible to drivers
+      },
+    });
+
+    return updatedDelivery;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(
+      400,
+      `Failed to initiate driver search: ${(error as Error).message}`,
+    );
+  }
+};
+
 export const CourierServices = {
   createDelivery,
   getAvailableDeliveries,
@@ -700,4 +745,5 @@ export const CourierServices = {
   startDelivery,
   getUserDeliveryHistory,
   getCourierActiveDeliveries,
+  findDriver,
 };

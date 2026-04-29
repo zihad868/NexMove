@@ -60,6 +60,23 @@ const cancelDeliverySchema = z.object({
   }),
 });
 
+const findDriverSchema = z.object({
+  body: z.object({
+    deliveryId: z.string(),
+    offeredPrice: z.number().optional(),
+    autoAcceptEnabled: z.boolean().optional(),
+    packageDescription: z.string().optional(),
+    estimatedWeight: z.enum(["Light", "Medium", "Heavy"]).optional(),
+    specialInstructions: z.string().optional(),
+    senderName: z.string().optional(),
+    senderPhone: z.string().optional(),
+    senderEmail: z.string().email().optional(),
+    receiverName: z.string().optional(),
+    receiverPhone: z.string().optional(),
+    receiverEmail: z.string().email().optional(),
+  }),
+});
+
 export const CourierValidation = {
   createDeliverySchema,
   makeOfferSchema,
@@ -67,4 +84,5 @@ export const CourierValidation = {
   confirmDeliverySchema,
   rateDeliverySchema,
   cancelDeliverySchema,
+  findDriverSchema,
 };
