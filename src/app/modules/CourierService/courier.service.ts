@@ -700,21 +700,23 @@ const findDriver = async (
       throw new ApiError(404, "Delivery not found");
     }
 
-    if (delivery.deliveryPin) {
-      return delivery;
-    }
-
-    // ── PIN: check Redis cache first; generate if missing ──────────────────
+    // ── PIN: Use existing, check Redis, or generate ────────────────────────
+    let pin = delivery.deliveryPin;
     const redisPinKey = `courier:pin:${payload.deliveryId}`;
-    let pin = await redis.get(redisPinKey);
 
     if (!pin) {
-      // Generate fresh 4-digit PIN and cache for 24 hours
-      pin = generateDeliveryPin();
-      await redis.set(redisPinKey, pin, "EX", 86400); // 24 h TTL
+      // Check Redis cache if DB is missing it
+      pin = await redis.get(redisPinKey);
+
+      if (!pin) {
+        // Generate fresh 4-digit PIN and cache for 24 hours
+        pin = generateDeliveryPin();
+        await redis.set(redisPinKey, pin, "EX", 86400); // 24 h TTL
+      }
     }
 
     // ── Update delivery record ──────────────────────────────────────────────
+    // We update even if pin exists to allow updating offeredPrice, emails, etc.
     const updatedDelivery = await prisma.courierDelivery.update({
       where: { id: payload.deliveryId },
       data: {
@@ -735,46 +737,49 @@ const findDriver = async (
     });
 
     // ── Resolve names / addresses for emails ────────────────────────────────
+    // Use values from updatedDelivery to ensure we have the latest
     const senderName =
-      payload.senderName || delivery.senderName || "Sender";
+      updatedDelivery.senderName || "Sender";
     const receiverName =
-      payload.receiverName || delivery.receiverName || "Receiver";
-    const pickupAddress = delivery.pickupAddress || "";
-    const destinationAddress = delivery.destinationAddress || "";
+      updatedDelivery.receiverName || "Receiver";
+    const pickupAddress = updatedDelivery.pickupAddress || "";
+    const destinationAddress = updatedDelivery.destinationAddress || "";
 
     // ── Enqueue PIN email for SENDER ────────────────────────────────────────
-    if (payload.senderEmail || delivery.senderEmail) {
+    if (updatedDelivery.senderEmail) {
       await courierPinEmailQueue.add(
-        `pin-email-sender-${payload.deliveryId}`,
+        `pin-email-sender-${updatedDelivery.id}`,
         {
-          recipientEmail: (payload.senderEmail || delivery.senderEmail)!,
+          recipientEmail: updatedDelivery.senderEmail,
           recipientName: senderName,
           role: "sender",
           pin,
-          deliveryId: payload.deliveryId,
+          deliveryId: updatedDelivery.id,
           senderName,
           receiverName,
           pickupAddress,
           destinationAddress,
         },
+        { jobId: `sender-pin-${updatedDelivery.id}-${Date.now()}` } // Ensure uniqueness for retries
       );
     }
 
     // ── Enqueue PIN email for RECEIVER ──────────────────────────────────────
-    if (payload.receiverEmail || delivery.receiverEmail) {
+    if (updatedDelivery.receiverEmail) {
       await courierPinEmailQueue.add(
-        `pin-email-receiver-${payload.deliveryId}`,
+        `pin-email-receiver-${updatedDelivery.id}`,
         {
-          recipientEmail: (payload.receiverEmail || delivery.receiverEmail)!,
+          recipientEmail: updatedDelivery.receiverEmail,
           recipientName: receiverName,
           role: "receiver",
           pin,
-          deliveryId: payload.deliveryId,
+          deliveryId: updatedDelivery.id,
           senderName,
           receiverName,
           pickupAddress,
           destinationAddress,
         },
+        { jobId: `receiver-pin-${updatedDelivery.id}-${Date.now()}` } // Ensure uniqueness for retries
       );
     }
 

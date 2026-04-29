@@ -19,9 +19,11 @@ async function startServer() {
   rideSocket = new RideSocket(server)
 
   // Start BullMQ worker for ride timeouts
-  console.log("BullMQ ride timeout worker started")
+  console.log("BullMQ ride timeout worker started:", rideTimeoutWorker.name)
+  // Start BullMQ worker for scheduled rides
+  console.log("BullMQ scheduled ride worker started:", scheduledRideWorker.name)
   // Start BullMQ worker for courier PIN emails
-  console.log("BullMQ courier PIN email worker started")
+  console.log("BullMQ courier PIN email worker started:", courierPinEmailWorker.name)
 }
 
 async function main() {

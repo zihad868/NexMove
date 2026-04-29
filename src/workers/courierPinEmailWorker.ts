@@ -43,4 +43,9 @@ courierPinEmailWorker.on("failed", (job, err) => {
   );
 });
 
+courierPinEmailWorker.on("error", (err) => {
+  console.error("[CourierPinEmail] Worker Error:", err);
+});
+
 export default courierPinEmailWorker;
+
