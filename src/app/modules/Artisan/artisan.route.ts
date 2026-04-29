@@ -16,6 +16,11 @@ const createArtisanSchema = z.object({
     teamSize: z.string(),
     businessName: z.string().optional(),
     businessEmail: z.string().email().optional(),
+    lat: z.number().optional(),
+    lng: z.number().optional(),
+    address: z.string().optional(),
+    paymentType: z.string().optional(),
+    paymentMethod: z.string().optional(),
   }),
 });
 
@@ -25,6 +30,8 @@ const updateArtisanSchema = z.object({
     teamSize: z.string().optional(),
     businessName: z.string().optional(),
     businessEmail: z.string().email().optional(),
+    paymentType: z.string().optional(),
+    paymentMethod: z.string().optional(),
   }),
 });
 
@@ -86,6 +93,25 @@ router.get(
 router.get(
   "/registration/:registrationId",
   ArtisanController.getArtisanByRegistrationId,
+);
+
+/**
+ * GET /artisan/my-profile
+ * Get current user's artisan profile
+ */
+router.get(
+  "/my-profile",
+  authMiddleware(),
+  ArtisanController.getMyArtisanProfile,
+);
+
+/**
+ * GET /artisan/:id
+ * Get single artisan by ID
+ */
+router.get(
+  "/:id",
+  ArtisanController.getSingleArtisan,
 );
 
 

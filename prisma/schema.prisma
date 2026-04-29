@@ -930,6 +930,10 @@ model Artisan {
   lat              Float?
   lng              Float?
   address          String?
+  paymentType      String?
+  paymentMethod    String?
+  viewCount        Int      @default(0)
+
   
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt

@@ -39,6 +39,39 @@ export const getArtisanByRegistrationId = catchAsync(
   },
 );
 
+/**
+ * GET /artisan/:id
+ * Get single artisan by ID
+ */
+export const getSingleArtisan = catchAsync(
+  async (req: Request, res: Response) => {
+    const artisan = await ArtisanServices.getSingleArtisan(req.params.id);
+
+    sendResponse(res, {
+      statusCode: 200,
+      message: "Artisan retrieved successfully",
+      data: artisan,
+    });
+  },
+);
+
+/**
+ * GET /artisan/my-profile
+ * Get current user's artisan profile
+ */
+export const getMyArtisanProfile = catchAsync(
+  async (req: Request, res: Response) => {
+    const user = (req as any).user;
+    const artisan = await ArtisanServices.getMyArtisanProfile(user.id);
+
+    sendResponse(res, {
+      statusCode: 200,
+      message: "Artisan profile retrieved successfully",
+      data: artisan,
+    });
+  },
+);
+
 
 /**
  * DELETE /artisan/:id
@@ -154,6 +187,8 @@ export const findArtisans = catchAsync(async (req: Request, res: Response) => {
 export const ArtisanController = {
   createArtisan,
   getArtisanByRegistrationId,
+  getSingleArtisan,
+  getMyArtisanProfile,
   deleteArtisan,
   createArtisanAvailability,
   getArtisanAvailabilities,

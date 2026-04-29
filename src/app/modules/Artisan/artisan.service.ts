@@ -39,13 +39,44 @@ const createArtisan = async (
     throw new ApiError(404, "Driver registration not found");
   }
 
-  const { registrationId, craftId, teamSize, businessName, businessEmail ,lat,lng,address} =
-    payload;
+  const {
+    registrationId,
+    craftId,
+    teamSize,
+    businessName,
+    businessEmail,
+    lat,
+    lng,
+    address,
+    paymentType,
+    paymentMethod,
+  } = payload;
 
   const artisan = await prisma.artisan.upsert({
     where: { registrationId },
-    create: { registrationId, craftId, teamSize, businessName, businessEmail ,lat,lng,address},
-    update: { craftId, teamSize, businessName, businessEmail,lat,lng,address },
+    create: {
+      registrationId,
+      craftId,
+      teamSize,
+      businessName,
+      businessEmail,
+      lat,
+      lng,
+      address,
+      paymentType,
+      paymentMethod,
+    },
+    update: {
+      craftId,
+      teamSize,
+      businessName,
+      businessEmail,
+      lat,
+      lng,
+      address,
+      paymentType,
+      paymentMethod,
+    },
   });
 
   return artisan;
@@ -75,6 +106,31 @@ const deleteArtisan = async (id: string): Promise<Artisan> => {
 };
 
 /**
+ * Get artisan by ID and increment view count
+ */
+const getSingleArtisan = async (id: string) => {
+  const artisan = await prisma.artisan.findUnique({
+    where: { id },
+  });
+
+  if (!artisan) {
+    throw new ApiError(404, "Artisan not found");
+  }
+
+  // Increment view count
+  await prisma.artisan.update({
+    where: { id },
+    data: {
+      viewCount: {
+        increment: 1,
+      },
+    },
+  });
+
+  return artisan;
+};
+
+/**
  * Get artisan by registration ID
  */
 const getArtisanByRegistrationId = async (registrationId: string) => {
@@ -96,6 +152,39 @@ const getArtisanByRegistrationId = async (registrationId: string) => {
 
   if (!artisan) {
     throw new ApiError(404, "Artisan not found");
+  }
+
+  return artisan;
+};
+
+/**
+ * Get current user's artisan profile
+ */
+const getMyArtisanProfile = async (userId: string) => {
+  const artisan = await prisma.artisan.findFirst({
+    where: {
+      registration: {
+        driver: {
+          userId,
+        },
+      },
+    },
+    include: {
+      availabilities: true,
+      registration: {
+        include: {
+          driver: {
+            include: {
+              user: true,
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!artisan) {
+    throw new ApiError(404, "Artisan profile not found for this user");
   }
 
   return artisan;
@@ -258,6 +347,8 @@ const findArtisans = async (
 export const ArtisanServices = {
   createArtisan,
   getArtisanByRegistrationId,
+  getSingleArtisan,
+  getMyArtisanProfile,
   deleteArtisan,
   createArtisanAvailability,
   getArtisanAvailabilities,

@@ -7,13 +7,17 @@ export interface ICreateArtisanRequest {
   lat?: number;
   lng?: number;
   address?: string;
+  paymentType?: string;
+  paymentMethod?: string;
 }
 
 export interface IUpdateArtisanRequest {
-  craft?: string;
-  teamSize?: number;
+  craftId?: string;
+  teamSize?: string;
   businessName?: string;
   businessEmail?: string;
+  paymentType?: string;
+  paymentMethod?: string;
 }
 
 export interface ICreateArtisanAvailabilityRequest {
