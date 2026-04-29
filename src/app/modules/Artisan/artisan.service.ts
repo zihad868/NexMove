@@ -108,27 +108,24 @@ const deleteArtisan = async (id: string): Promise<Artisan> => {
 
 /**
  * Get artisan by ID and increment view count
+ * NOTE: MongoDB via Prisma does not support the `increment` operator,
+ * so we manually read the current count and write count + 1.
  */
 const getSingleArtisan = async (id: string) => {
   const artisan = await prisma.artisan.findUnique({
-    where: { id },  
+    where: { id },
   });
-
 
   if (!artisan) {
     throw new ApiError(httpStatus.NOT_FOUND, "Artisan not found");
   }
 
-  const updatedArtisan = await prisma.artisan.update({
-    where: { id },
-    data: {
-      viewCount: {
-        increment: 1,
-      },
-    },
-  });
+  const newViewCount = (artisan.viewCount ?? 0) + 1;
 
-  return {updatedArtisan, artisan};
+  await prisma.artisan.update({
+    where: { id },
+    data: { viewCount: newViewCount },
+  });
 };
 
 /**
