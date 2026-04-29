@@ -746,7 +746,7 @@ const findDriver = async (
     const destinationAddress = updatedDelivery.destinationAddress || "";
 
     // ── Enqueue PIN email for SENDER ────────────────────────────────────────
-    if (updatedDelivery.senderEmail) {
+    if (!pin) {
       await courierPinEmailQueue.add(
         `pin-email-sender-${updatedDelivery.id}`,
         {
@@ -765,7 +765,7 @@ const findDriver = async (
     }
 
     // ── Enqueue PIN email for RECEIVER ──────────────────────────────────────
-    if (updatedDelivery.receiverEmail) {
+    if (!pin) {
       await courierPinEmailQueue.add(
         `pin-email-receiver-${updatedDelivery.id}`,
         {
