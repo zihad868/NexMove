@@ -7,6 +7,7 @@ import { upload } from "../../utils/multer";
 import { DriverHiringValidation } from "./driverHiring.validation";
 
 import { NextFunction, Request, Response } from "express";
+import ApiError from "../../../errors/ApiErrors";
 
 const router = express.Router();
 
@@ -15,13 +16,15 @@ const parseBody = (req: Request, res: Response, next: NextFunction) => {
     try {
       req.body = JSON.parse(req.body.data);
     } catch (err) {
-      // Ignore parse errors, validation will catch it
+      console.error("Failed to parse req.body.data:", req.body.data);
+      return next(new ApiError(400, "Invalid JSON format in 'data' field. Please ensure it is a valid JSON string."));
     }
   } else if (req.body.body && typeof req.body.body === "string") {
     try {
       req.body = JSON.parse(req.body.body);
     } catch (err) {
-      // Ignore parse errors, validation will catch it
+      console.error("Failed to parse req.body.body:", req.body.body);
+      return next(new ApiError(400, "Invalid JSON format in 'body' field. Please ensure it is a valid JSON string."));
     }
   }
   next();

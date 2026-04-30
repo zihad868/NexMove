@@ -17,7 +17,7 @@ const createFreightSchema = z.object({
     cargoPhotos: z.array(z.string()).optional(),
     loadersRequired: z.number().int().min(0).optional(),
     specialInstructions: z.string().optional(),
-    scheduledAt: z.string().datetime()
+    scheduledAt: z.string().datetime().optional()
   }),
 })
 

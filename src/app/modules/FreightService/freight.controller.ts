@@ -3,6 +3,7 @@ import catchAsync from "../../../shared/catchAsync"
 import sendResponse from "../../../shared/sendResponse"
 import ApiError from "../../../errors/ApiErrors"
 import { FreightService } from "./freight.service"
+import { uploadImageToSpaces } from "../../utils/uploadImage"
 
 const createFreight = catchAsync(async (req: Request, res: Response) => {
   const { body } = req
@@ -12,10 +13,32 @@ const createFreight = catchAsync(async (req: Request, res: Response) => {
     throw new ApiError(401, "User not authenticated")
   }
 
-  const freight = await FreightService.createFreight({
+  const uploadedFiles = req.files as Express.Multer.File[] | undefined;
+  const uploadedCargoPhotos: string[] = [];
+
+  if (uploadedFiles && uploadedFiles.length > 0) {
+    for (const file of uploadedFiles) {
+      if (!file.mimetype.startsWith("image/")) {
+        throw new ApiError(
+          400,
+          "Only image files are accepted for cargoPhotos",
+        );
+      }
+      const imageUrl = await uploadImageToSpaces(file);
+      uploadedCargoPhotos.push(imageUrl);
+    }
+  }
+
+  const freightData = {
     ...body,
     userId,
-  })
+    cargoPhotos: [
+      ...(Array.isArray(body.cargoPhotos) ? body.cargoPhotos : []),
+      ...uploadedCargoPhotos,
+    ].filter(Boolean),
+  };
+
+  const freight = await FreightService.createFreight(freightData)
 
   sendResponse(res, {
     statusCode: 201,

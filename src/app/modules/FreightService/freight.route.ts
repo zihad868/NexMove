@@ -3,8 +3,29 @@ import { FreightController } from "./freight.controller"
 import authMiddleware from "../../middlewares/auth"
 import validateRequest from "../../middlewares/validateRequest"
 import { FreightValidation } from "./freight.validation"
+import { upload } from "../../utils/multer"
+import ApiError from "../../../errors/ApiErrors"
 
 const router = express.Router()
+
+const parseBody = (req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (req.body.data && typeof req.body.data === "string") {
+    try {
+      req.body = JSON.parse(req.body.data);
+    } catch (err) {
+      console.error("Failed to parse req.body.data:", req.body.data);
+      return next(new ApiError(400, "Invalid JSON format in 'data' field. Please ensure it is a valid JSON string."));
+    }
+  } else if (req.body.body && typeof req.body.body === "string") {
+    try {
+      req.body = JSON.parse(req.body.body);
+    } catch (err) {
+      console.error("Failed to parse req.body.body:", req.body.body);
+      return next(new ApiError(400, "Invalid JSON format in 'body' field. Please ensure it is a valid JSON string."));
+    }
+  }
+  next();
+};
 
 // ============ ROUTES ============
 
@@ -15,6 +36,8 @@ const router = express.Router()
 router.post(
   "/create-request",
   authMiddleware(),
+  upload.array("cargoPhotos", 10),
+  parseBody,
   validateRequest(FreightValidation.createFreightSchema),
   FreightController.createFreight,
 )
