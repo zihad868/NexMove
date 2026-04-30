@@ -14,6 +14,7 @@ import {
   ICancelFreightRequest,
   IConfirmFreightRequest,
   ICreateFreightRequest,
+  IFindDriverFreightRequest,
   IMakeFreightOfferRequest,
   IRateFreightRequest,
 } from "./freight.interface"
@@ -83,6 +84,44 @@ const createFreight = async (
     throw new ApiError(
       400,
       `Failed to create freight request: ${(error as Error).message}`,
+    )
+  }
+}
+
+const findDriver = async (
+  payload: IFindDriverFreightRequest,
+  userId: string,
+): Promise<FreightDelivery> => {
+  try {
+    const freight = await prisma.freightDelivery.findUnique({
+      where: { id: payload.freightId },
+    })
+
+    if (!freight) {
+      throw new ApiError(404, "Freight request not found")
+    }
+
+    if (freight.userId !== userId) {
+      throw new ApiError(403, "Unauthorized")
+    }
+
+    const updatedFreight = await prisma.freightDelivery.update({
+      where: { id: payload.freightId },
+      data: {
+        paymentMethod: payload.paymentMethod ?? freight.paymentMethod,
+        offeredPrice: payload.offeredPrice ?? freight.offeredPrice,
+        autoAcceptEnabled: payload.autoAcceptEnabled ?? freight.autoAcceptEnabled,
+        autoAcceptPrice: payload.autoAcceptPrice ?? freight.autoAcceptPrice,
+        status: FreightStatus.PENDING,
+      },
+    })
+
+    return updatedFreight
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError(
+      400,
+      `Failed to initiate driver search: ${(error as Error).message}`,
     )
   }
 }
@@ -583,6 +622,7 @@ export const FreightService = {
   getVehicleMultiplier,
   generateDeliveryPin,
   createFreight,
+  findDriver,
   getAvailableFreight,
   makeOffer,
   acceptOffer,

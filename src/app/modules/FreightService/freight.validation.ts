@@ -32,6 +32,16 @@ const makeOfferSchema = z.object({
   }),
 })
 
+const findDriverSchema = z.object({
+  body: z.object({
+    freightId: z.string(),
+    paymentMethod: z.enum(["CASH", "CARD", "BANK_TRANSFER"]).optional(),
+    offeredPrice: z.number().positive().optional(),
+    autoAcceptEnabled: z.boolean().optional(),
+    autoAcceptPrice: z.number().positive().optional(),
+  }),
+})
+
 const acceptOfferSchema = z.object({
   body: z.object({
     offerId: z.string(),
@@ -60,6 +70,7 @@ const cancelFreightSchema = z.object({
 
 export const FreightValidation = {
   createFreightSchema,
+  findDriverSchema,
   makeOfferSchema,
   acceptOfferSchema,
   confirmDeliverySchema,

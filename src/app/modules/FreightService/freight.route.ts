@@ -43,6 +43,17 @@ router.post(
 )
 
 /**
+ * POST /api/v1/freight/find-driver
+ * User initiates driver search
+ */
+router.post(
+  "/find-driver",
+  authMiddleware(),
+  validateRequest(FreightValidation.findDriverSchema),
+  FreightController.findDriver,
+)
+
+/**
  * GET /api/v1/freight/available
  * Driver views available freight requests
  */

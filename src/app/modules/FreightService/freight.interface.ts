@@ -30,6 +30,14 @@ export interface IMakeFreightOfferRequest {
   message?: string
 }
 
+export interface IFindDriverFreightRequest {
+  freightId: string
+  paymentMethod?: PaymentMethod
+  offeredPrice?: number
+  autoAcceptEnabled?: boolean
+  autoAcceptPrice?: number
+}
+
 export interface IAcceptFreightOfferRequest {
   offerId: string
   userId: string

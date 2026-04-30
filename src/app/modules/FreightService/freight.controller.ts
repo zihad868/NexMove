@@ -68,6 +68,23 @@ const getAvailableFreight = catchAsync(async (req: Request, res: Response) => {
   })
 })
 
+const findDriver = catchAsync(async (req: Request, res: Response) => {
+  const { body } = req;
+  const userId = req.user?.userId;
+
+  if (!userId) {
+    throw new ApiError(401, "User not authenticated");
+  }
+
+  const freight = await FreightService.findDriver(body, userId);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Driver search initiated successfully",
+    data: freight,
+  });
+});
+
 const makeOffer = catchAsync(async (req: Request, res: Response) => {
   const { freightId, offeredPrice, estimatedTimeMin, message } = req.body
   const driverId = req.user?.userId
@@ -264,6 +281,7 @@ const getDriverActive = catchAsync(async (req: Request, res: Response) => {
 
 export const FreightController = {
   createFreight,
+  findDriver,
   getAvailableFreight,
   makeOffer,
   acceptOffer,
