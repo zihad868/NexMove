@@ -73,18 +73,28 @@ const getConversation = async (params: {
     ],
   }
 
-  const [messages, total] = await Promise.all([
+  const [rawMessages, total] = await Promise.all([
     prisma.message.findMany({
       where,
-      include: {
-        sender: { select: { id: true, firstName: true, lastName: true, profileImage: true } },
-      },
       orderBy: { createdAt: "desc" },
       skip,
       take: limit,
     }),
     prisma.message.count({ where }),
   ])
+
+  // Resolve users manually to prevent Prisma relationship errors on orphans
+  const userIds = new Set(rawMessages.map(m => m.senderId));
+  const users = await prisma.user.findMany({
+    where: { id: { in: Array.from(userIds) } },
+    select: { id: true, firstName: true, lastName: true, profileImage: true }
+  });
+  const userMap = new Map(users.map(u => [u.id, u]));
+
+  const messages = rawMessages.map(msg => ({
+    ...msg,
+    sender: userMap.get(msg.senderId) || null
+  }));
 
   // Mark unread messages as read (messages sent to this user)
   await prisma.message.updateMany({
@@ -106,22 +116,32 @@ const getConversation = async (params: {
  */
 const getMyConversations = async (userId: string) => {
   // Get all messages where user is sender or receiver
-  const messages = await prisma.message.findMany({
+  const rawMessages = await prisma.message.findMany({
     where: {
       OR: [{ senderId: userId }, { receiverId: userId }],
-    },
-    include: {
-      sender: { select: { id: true, firstName: true, lastName: true, profileImage: true } },
-      receiver: { select: { id: true, firstName: true, lastName: true, profileImage: true } },
     },
     orderBy: { createdAt: "desc" },
   })
 
+  // Resolve users manually to prevent Prisma relationship errors on orphans
+  const userIds = new Set(rawMessages.flatMap(m => [m.senderId, m.receiverId]));
+  const users = await prisma.user.findMany({
+    where: { id: { in: Array.from(userIds) } },
+    select: { id: true, firstName: true, lastName: true, profileImage: true }
+  });
+  const userMap = new Map(users.map(u => [u.id, u]));
+
   // Group by conversation key (contextId + otherUserId)
   const conversationMap = new Map<string, any>()
 
-  for (const msg of messages) {
-    const otherUser = msg.senderId === userId ? msg.receiver : msg.sender
+  for (const msg of rawMessages) {
+    const isSender = msg.senderId === userId;
+    const otherUserId = isSender ? msg.receiverId : msg.senderId;
+    const otherUser = userMap.get(otherUserId);
+    
+    // Skip if the other user was not found (orphaned record)
+    if (!otherUser) continue;
+    
     const contextId =
       msg.rideId || msg.hiringId || msg.deliveryId || msg.freightId || "direct"
     const key = `${contextId}:${otherUser.id}`
@@ -141,7 +161,11 @@ const getMyConversations = async (userId: string) => {
 
       conversationMap.set(key, {
         otherUser,
-        lastMessage: msg,
+        lastMessage: {
+          ...msg,
+          sender: userMap.get(msg.senderId) || null,
+          receiver: userMap.get(msg.receiverId) || null
+        },
         contextId,
         contextType: msg.rideId
           ? "ride"
