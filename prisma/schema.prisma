@@ -623,6 +623,9 @@ model FreightDelivery {
   userId             String             @map("user_id") @db.ObjectId
   driverId           String?            @map("driver_id") @db.ObjectId
 
+  name               String?
+  phone              String?
+
   vehicleSize        FreightVehicleSize
   paymentMethod      PaymentMethod      @default(CASH)
   status             FreightStatus      @default(PENDING)

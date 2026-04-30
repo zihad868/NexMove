@@ -3,7 +3,7 @@ import { z } from "zod"
 const createFreightSchema = z.object({
   body: z.object({
     vehicleSize: z.enum(["SMALL_TRUCK", "VAN", "BOX_TRUCK"]),
-    paymentMethod: z.enum(["CASH", "CARD", "BANK_TRANSFER"]),
+    paymentMethod: z.enum(["CASH", "CARD", "BANK_TRANSFER"]).optional(),
     pickupLat: z.number(),
     pickupLng: z.number(),
     pickupAddress: z.string().optional(),
@@ -17,7 +17,7 @@ const createFreightSchema = z.object({
     cargoPhotos: z.array(z.string()).optional(),
     loadersRequired: z.number().int().min(0).optional(),
     specialInstructions: z.string().optional(),
-    scheduledAt: z.string().datetime().optional(),
+    scheduledAt: z.string().datetime()
   }),
 })
 
