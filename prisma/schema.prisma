@@ -478,7 +478,7 @@ model CourierDelivery {
   destinationLat     Float
   destinationLng     Float
   destinationAddress String?
-  pin                String? @unique @default(uuid())
+  pin                String? 
   
   // Pricing
   journeyTimeEstimate  Int? 
