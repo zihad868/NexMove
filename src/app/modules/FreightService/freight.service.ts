@@ -19,6 +19,7 @@ import {
   IRateFreightRequest,
 } from "./freight.interface"
 import { NotificationService } from "../Notification/notification.service"
+import { emitToUser } from "../../helpers/socketHelper"
 
 const getVehicleMultiplier = (size: FreightVehicleSize): number => {
   switch (size) {
@@ -179,7 +180,7 @@ const makeOffer = async (
     })
 
     if (existingOffer) {
-      throw new ApiError(400, "You already made an offer on this freight")
+      return existingOffer
     }
 
     const offer = await prisma.freightOffer.create({
@@ -192,6 +193,82 @@ const makeOffer = async (
       },
     })
 
+    const driverDetails = await prisma.driver.findUnique({
+      where: { id: payload.driverId },
+      include: {
+        user: {
+          select: {
+            firstName: true,
+            middleName: true,
+            lastName: true,
+            profileImage: true,
+            createdAt: true,
+          },
+        },
+        registration: {
+          include: {
+            personalInfo: true,
+          },
+        },
+        rideRatings: { select: { rating: true } },
+        hiringRatings: { select: { rating: true } },
+        deliveryRatings: { select: { rating: true } },
+        freightRatings: { select: { rating: true } },
+      },
+    })
+
+    let averageRating = 0
+    let experience = "0"
+
+    if (driverDetails) {
+      const allRatings = [
+        ...driverDetails.rideRatings.map((r) => r.rating),
+        ...driverDetails.hiringRatings.map((r) => r.rating),
+        ...driverDetails.deliveryRatings.map((r) => r.rating),
+        ...driverDetails.freightRatings.map((r) => r.rating),
+      ]
+
+      averageRating =
+        allRatings.length > 0
+          ? parseFloat(
+              (
+                allRatings.reduce((sum, val) => sum + val, 0) /
+                allRatings.length
+              ).toFixed(1),
+            )
+          : 0 // Default if no ratings
+
+      if (driverDetails.registration?.personalInfo?.experience) {
+        experience = driverDetails.registration.personalInfo.experience
+      } else {
+        const joinedAt =
+          driverDetails.user?.createdAt || driverDetails.createdAt
+        const diffMs = new Date().getTime() - new Date(joinedAt).getTime()
+        const diffYears = Math.floor(diffMs / (1000 * 60 * 60 * 24 * 365))
+        if (diffYears > 0) {
+          experience = `${diffYears} year${diffYears > 1 ? "s" : ""}`
+        }
+      }
+    }
+
+    // PUSH real-time socket event to the User
+    emitToUser(freight.userId, "new-freight-offer", {
+      success: true,
+      offer: offer,
+      driver: driverDetails
+        ? {
+            firstName: driverDetails.user?.firstName,
+            middleName: driverDetails.user?.middleName,
+            lastName: driverDetails.user?.lastName,
+            profileImage: driverDetails.user?.profileImage,
+            averageRating,
+            experience,
+          }
+        : null,
+      message: `New freight offer received: ₦${payload.offeredPrice}`,
+      freightId: payload.freightId,
+    })
+
     await NotificationService.sendSingleNotification(
       payload.driverId,
       freight.userId,
@@ -201,8 +278,6 @@ const makeOffer = async (
         freightId: payload.freightId,
       },
     )
-  
-    
 
     return offer
   } catch (error) {
