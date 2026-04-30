@@ -201,6 +201,8 @@ const makeOffer = async (
         freightId: payload.freightId,
       },
     )
+  
+    
 
     return offer
   } catch (error) {
