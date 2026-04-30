@@ -18,6 +18,8 @@ export interface ICreateFreightRequest {
   loadersRequired?: number
   specialInstructions?: string
   scheduledAt?: Date | string
+  receiverName: string
+  receiverPhone: string
 }
 
 export interface IMakeFreightOfferRequest {

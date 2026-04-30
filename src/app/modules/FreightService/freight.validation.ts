@@ -9,6 +9,8 @@ const createFreightSchema = z.object({
     pickupAddress: z.string().optional(),
     destinationLat: z.number(),
     destinationLng: z.number(),
+    receiverName: z.string(),
+    receiverPhone: z.string(),
     destinationAddress: z.string().optional(),
     offeredPrice: z.number().optional(),
     autoAcceptEnabled: z.boolean().optional(),

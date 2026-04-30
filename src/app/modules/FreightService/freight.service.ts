@@ -70,6 +70,8 @@ const createFreight = async (
         loadersRequired: payload.loadersRequired,
         specialInstructions: payload.specialInstructions,
         deliveryPin: generateDeliveryPin(),
+        receiverName: payload.receiverName,
+        receiverPhone: payload.receiverPhone,
         scheduledAt: payload.scheduledAt
           ? new Date(payload.scheduledAt)
           : undefined,
