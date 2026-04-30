@@ -45,6 +45,7 @@ router.post(
 /**
  * POST /api/v1/freight/find-driver
  * User initiates driver search
+ * search by  user
  */
 router.post(
   "/find-driver",
