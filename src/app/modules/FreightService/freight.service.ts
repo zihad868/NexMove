@@ -137,7 +137,7 @@ const getAvailableFreight = async (
 
     const [freightRequests, total] = await Promise.all([
       prisma.freightDelivery.findMany({
-        where: { status: "PENDING", driverId: null },
+        where: { status: "PENDING" },
         include: {
           offers: { where: { driverId } },
         },
@@ -231,11 +231,11 @@ const makeOffer = async (
       averageRating =
         allRatings.length > 0
           ? parseFloat(
-              (
-                allRatings.reduce((sum, val) => sum + val, 0) /
-                allRatings.length
-              ).toFixed(1),
-            )
+            (
+              allRatings.reduce((sum, val) => sum + val, 0) /
+              allRatings.length
+            ).toFixed(1),
+          )
           : 0 // Default if no ratings
 
       if (driverDetails.registration?.personalInfo?.experience) {
@@ -257,13 +257,13 @@ const makeOffer = async (
       offer: offer,
       driver: driverDetails
         ? {
-            firstName: driverDetails.user?.firstName,
-            middleName: driverDetails.user?.middleName,
-            lastName: driverDetails.user?.lastName,
-            profileImage: driverDetails.user?.profileImage,
-            averageRating,
-            experience,
-          }
+          firstName: driverDetails.user?.firstName,
+          middleName: driverDetails.user?.middleName,
+          lastName: driverDetails.user?.lastName,
+          profileImage: driverDetails.user?.profileImage,
+          averageRating,
+          experience,
+        }
         : null,
       message: `New freight offer received: ₦${payload.offeredPrice}`,
       freightId: payload.freightId,
@@ -648,10 +648,10 @@ const getTracking = async (freightId: string, requesterId: string) => {
           : undefined,
       driver: freight.driver
         ? {
-            firstName: freight.driver.user?.firstName,
-            lastName: freight.driver.user?.lastName,
-            phone: freight.driver.user?.phoneNumber,
-          }
+          firstName: freight.driver.user?.firstName,
+          lastName: freight.driver.user?.lastName,
+          phone: freight.driver.user?.phoneNumber,
+        }
         : undefined,
       stops: freight.stops,
     }

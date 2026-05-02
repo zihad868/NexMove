@@ -623,8 +623,8 @@ model FreightDelivery {
   userId             String             @map("user_id") @db.ObjectId
   driverId           String?            @map("driver_id") @db.ObjectId
 
-  receiverName               String
-  receiverPhone              String
+  receiverName               String?
+  receiverPhone              String?
 
   vehicleSize        FreightVehicleSize
   paymentMethod      PaymentMethod      @default(CASH)
