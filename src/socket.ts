@@ -13,6 +13,7 @@ import { ChatService } from "./app/modules/Chat/chat.service";
 import { DriverHiringService } from "./app/modules/DriverHiring/driverHiring.service";
 import { RideServices } from "./app/modules/Ride/ride.service";
 import { CourierServices } from "./app/modules/CourierService/courier.service";
+import { FreightService } from "./app/modules/FreightService/freight.service";
 
 class RideSocket {
   private io: SocketIOServer;
@@ -1422,6 +1423,94 @@ class RideSocket {
             console.error("Error in ride-share-location:", error);
             socket.emit("error", {
               message: "Failed to share ride location",
+            });
+          }
+        },
+      );
+
+      // ==================== Freight Services Management Section ====================
+
+      socket.on(
+        "available-freight",
+        async (data: {driverId: string; page: number; limit: number }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            const {driverId, page = 1, limit = 10 } = parsed;
+
+            const result = await FreightService.getAvailableFreight(
+              driverId,
+              page,
+              limit,
+            );
+
+            socket.emit("available-freight-list", {
+              success: true,
+              data: result.freightRequests,
+              total: result.total,
+              page: result.page,
+              limit: result.limit,
+            });
+          } catch (error: any) {
+            console.error("Error in available-freight:", error);
+            socket.emit("error", {
+              message: error.message || "Failed to fetch available freights",
+            });
+          }
+        },
+      );
+
+      socket.on(
+        "freight-share-location",
+        async (data: {
+          userId: string;
+          freightId: string;
+          lat: number;
+          lng: number;
+        }) => {
+          try {
+            const parsed = typeof data === "string" ? JSON.parse(data) : data;
+            const { userId, freightId, lat, lng } = parsed;
+
+            if (!freightId || lat === undefined || lng === undefined) {
+              socket.emit("error", {
+                message: "freight-share-location requires freightId, lat, and lng",
+              });
+              return;
+            }
+
+            const freight = await prisma.freightDelivery.findUnique({
+              where: { id: freightId },
+            });
+
+            if (!freight) {
+              socket.emit("error", { message: "Freight not found" });
+              return;
+            }
+
+            // emit to self
+            socket.emit("freight-share-location", {
+              userId,
+              freightId,
+              lat,
+              lng,
+              timestamp: new Date().toISOString(),
+            });
+
+            emitToUser(freight.userId, "freight-share-location", {
+              userId,
+              freightId,
+              lat,
+              lng,
+              timestamp: new Date().toISOString(),
+            });
+
+            console.log(
+              `Driver ${userId} sharing location for freight ${freightId}: ${lat}, ${lng}`,
+            );
+          } catch (error) {
+            console.error("Error in freight-share-location:", error);
+            socket.emit("error", {
+              message: "Failed to share freight location",
             });
           }
         },
