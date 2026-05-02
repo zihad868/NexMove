@@ -105,7 +105,7 @@ const sendOtp = async (email: string, skipEmail: boolean = false) => {
   return otp
 }
 
-const addPhoneNumber = async (id: string,phoneNumber: string) => {
+const addPhoneNumber = async (id: string, phoneNumber: string) => {
   const user = await prisma.user.findUnique({ where: { id: id } });
 
 
@@ -271,7 +271,19 @@ const getMyProfile = async (userId: string) => {
       phoneNumber: true,
       createdAt: true,
       updatedAt: true,
-      Driver: true
+      Driver: {
+        select: {
+          id: true,
+          licenseNumber: true,
+          vehicleDetails: true,
+          registration: {
+            select: {
+              registrationRole: true,
+              currentStep: true,
+            }
+          }
+        }
+      }
     },
   })
 
