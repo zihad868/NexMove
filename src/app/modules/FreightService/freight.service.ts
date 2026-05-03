@@ -348,11 +348,14 @@ const acceptOffer = async (
     )
 
     // PUSH real-time socket event to the Driver
-    emitToDriver(offer.driverId, "freight-offer-accepted", {
+    console.log("Driver id-->", offer.driverId);
+    // Socket notification to driver
+    emitToUser(offer.driverId, "freight-offer-accepted", {
       success: true,
-      message: `Your offer on freight ${offer.freightId} has been accepted`,
+      message: "Offer accepted successfully",
       freightId: offer.freightId,
-    })
+      status: FreightStatus.ACCEPTED,
+    });
 
     return updatedFreight
   } catch (error) {
