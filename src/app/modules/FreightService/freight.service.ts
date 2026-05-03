@@ -528,69 +528,6 @@ const startFreight = async (
 }
 
 
-const userCompleteFreight = async (
-  freightId: string,
-  userId: string,
-): Promise<FreightDelivery> => {
-  try {
-    const freight = await prisma.freightDelivery.findUnique({
-      where: { id: freightId },
-    })
-
-    if (!freight) {
-      throw new ApiError(404, "Freight request not found")
-    }
-
-    if (freight.userId !== userId) {
-      throw new ApiError(403, "Unauthorized - user mismatch")
-    }
-
-    // if (freight.status !== FreightStatus.IN_PROGRESS) {
-    //   throw new ApiError(400, "Freight must be in progress to complete")
-    // }
-
-    // PUSH real-time socket event to both parties
-    emitToUser(freight.driverId || "", "freight-completed", {
-      success: true,
-      message: "You have confirmed the freight delivery completion",
-      freightId,
-      status: FreightStatus.COMPLETED,
-    })
-
-    if (freight.driverId) {
-      emitToUser(freight.driverId, "freight-completed", {
-        success: true,
-        message: "User has confirmed the freight delivery completion",
-        freightId,
-        status: FreightStatus.COMPLETED,
-      })
-
-      await NotificationService.sendSingleNotification(
-        userId,
-        freight.driverId,
-        {
-          title: "Freight Completed",
-          body: `The user has confirmed completion of the freight delivery`,
-          freightId: freight.id,
-        },
-      )
-    }
-
-    const updated = await prisma.freightDelivery.update({
-      where: { id: freightId },
-      data: { status: FreightStatus.COMPLETED, completedAt: new Date() },
-    })
-
-    return updated
-  } catch (error) {
-    if (error instanceof ApiError) throw error
-    throw new ApiError(
-      400,
-      `Failed to complete freight: ${(error as Error).message}`,
-    )
-  }
-}
-
 const confirmDelivery = async (
   payload: IConfirmFreightRequest,
 ): Promise<FreightDelivery> => {
@@ -866,5 +803,4 @@ export const FreightService = {
   getUserHistory,
   getDriverActiveFreight,
   arriveFreight,
-  userCompleteFreight,
 }

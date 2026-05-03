@@ -180,22 +180,6 @@ const arriveFreight = catchAsync(async (req: Request, res: Response) => {
 })
 
 
-const userCompleteFreight = catchAsync(async (req: Request, res: Response) => {
-  const { freightId } = req.params
-  const userId = req.user?.userId
-
-  if (!userId) {
-    throw new ApiError(401, "User not authenticated")
-  }
-
-  const freight = await FreightService.userCompleteFreight(freightId, userId)
-
-  sendResponse(res, {
-    statusCode: 200,
-    message: "Freight completed by user successfully",
-    data: freight,
-  })
-})
 
 const confirmDelivery = catchAsync(async (req: Request, res: Response) => {
   const { freightId } = req.params
@@ -323,7 +307,6 @@ export const FreightController = {
   getFreightDetails,
   startFreight,
   arriveFreight,
-  userCompleteFreight,
   confirmDelivery,
   rateFreight,
   cancelFreight,

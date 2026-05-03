@@ -112,17 +112,6 @@ router.post(
   FreightController.arriveFreight,
 )
 
-
-/**
- * POST /api/v1/freight/:freightId/user-complete
- * User completes delivery (user endpoint)
- */
-router.post(
-  "/:freightId/user-complete",
-  authMiddleware(),
-  FreightController.userCompleteFreight,
-)
-
 /**
  * POST /api/v1/freight/:freightId/confirm
  * Confirm freight delivery with PIN (driver endpoint)
