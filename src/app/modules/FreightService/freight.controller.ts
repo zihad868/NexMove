@@ -162,6 +162,57 @@ const startFreight = catchAsync(async (req: Request, res: Response) => {
   })
 })
 
+const arriveFreight = catchAsync(async (req: Request, res: Response) => {
+  const { freightId } = req.params
+  const driverId = req.user?.userId
+
+  if (!driverId) {
+    throw new ApiError(401, "Driver not authenticated")
+  }
+
+  const freight = await FreightService.arriveFreight(freightId, driverId)
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Driver arrived at pickup successfully",
+    data: freight,
+  })
+})
+
+const driverCompleteFreight = catchAsync(async (req: Request, res: Response) => {
+  const { freightId } = req.params
+  const driverId = req.user?.userId
+
+  if (!driverId) {
+    throw new ApiError(401, "Driver not authenticated")
+  }
+
+  const freight = await FreightService.driverCompleteFreight(freightId, driverId)
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Freight completed by driver successfully",
+    data: freight,
+  })
+})
+
+const userCompleteFreight = catchAsync(async (req: Request, res: Response) => {
+  const { freightId } = req.params
+  const userId = req.user?.userId
+
+  if (!userId) {
+    throw new ApiError(401, "User not authenticated")
+  }
+
+  const freight = await FreightService.userCompleteFreight(freightId, userId)
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Freight completed by user successfully",
+    data: freight,
+  })
+})
+
 const confirmDelivery = catchAsync(async (req: Request, res: Response) => {
   const { freightId } = req.params
   const { pin } = req.body
@@ -287,6 +338,9 @@ export const FreightController = {
   acceptOffer,
   getFreightDetails,
   startFreight,
+  arriveFreight,
+  driverCompleteFreight,
+  userCompleteFreight,
   confirmDelivery,
   rateFreight,
   cancelFreight,

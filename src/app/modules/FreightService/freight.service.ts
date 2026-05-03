@@ -429,9 +429,9 @@ const arriveFreight = async (
       throw new ApiError(403, "Unauthorized - driver mismatch")
     }
 
-    if (freight.status !== FreightStatus.ACCEPTED) {
-      throw new ApiError(400, "Freight must be accepted before starting")
-    }
+    // if (freight.status !== FreightStatus.ACCEPTED) {
+    //   throw new ApiError(400, "Freight must be accepted before arriving")
+    // }
 
     // PUSH real-time socket event to the User
     emitToUser(freight.userId, "arrive-freight", {
@@ -445,15 +445,15 @@ const arriveFreight = async (
       driverId,
       freight.userId,
       {
-        title: "Freight started",
-        body: `Your freight has started`,
+        title: "Driver Arrived",
+        body: `Driver has arrived at your pickup location`,
         freightId: freight.id,
       },
     )
 
     const updated = await prisma.freightDelivery.update({
       where: { id: freightId },
-      data: { status: FreightStatus.IN_PROGRESS, startedAt: new Date() },
+      data: { status: FreightStatus.ARRIVED },
     })
 
     return updated
@@ -461,7 +461,7 @@ const arriveFreight = async (
     if (error instanceof ApiError) throw error
     throw new ApiError(
       400,
-      `Failed to start freight: ${(error as Error).message}`,
+      `Failed to arrive at freight: ${(error as Error).message}`,
     )
   }
 }
@@ -483,8 +483,15 @@ const startFreight = async (
       throw new ApiError(403, "Unauthorized - driver mismatch")
     }
 
-    if (freight.status !== FreightStatus.ACCEPTED) {
-      throw new ApiError(400, "Freight must be accepted before starting")
+    const allowedStatuses: FreightStatus[] = [
+      FreightStatus.ACCEPTED,
+      FreightStatus.ARRIVED,
+    ]
+    if (!allowedStatuses.includes(freight.status)) {
+      throw new ApiError(
+        400,
+        "Freight must be accepted or arrived before starting",
+      )
     }
 
     // PUSH real-time socket event to the User
@@ -537,31 +544,31 @@ const driverCompleteFreight = async (
       throw new ApiError(403, "Unauthorized - driver mismatch")
     }
 
-    if (freight.status !== FreightStatus.ACCEPTED) {
-      throw new ApiError(400, "Freight must be accepted before starting")
-    }
+    // if (freight.status !== FreightStatus.IN_PROGRESS) {
+    //   throw new ApiError(400, "Freight must be in progress to complete")
+    // }
 
     // PUSH real-time socket event to the User
-    emitToUser(freight.userId, "arrive-freight", {
+    emitToUser(freight.userId, "freight-completed", {
       success: true,
-      message: "Driver has arrived at the pickup location",
+      message: "Driver has completed the freight delivery",
       freightId,
-      status: FreightStatus.ARRIVED,
+      status: FreightStatus.COMPLETED,
     })
 
     await NotificationService.sendSingleNotification(
       driverId,
       freight.userId,
       {
-        title: "Freight started",
-        body: `Your freight has started`,
+        title: "Freight Completed",
+        body: `Your freight delivery has been completed by the driver`,
         freightId: freight.id,
       },
     )
 
     const updated = await prisma.freightDelivery.update({
       where: { id: freightId },
-      data: { status: FreightStatus.IN_PROGRESS, startedAt: new Date() },
+      data: { status: FreightStatus.COMPLETED, completedAt: new Date() },
     })
 
     return updated
@@ -569,7 +576,7 @@ const driverCompleteFreight = async (
     if (error instanceof ApiError) throw error
     throw new ApiError(
       400,
-      `Failed to start freight: ${(error as Error).message}`,
+      `Failed to complete freight: ${(error as Error).message}`,
     )
   }
 }
@@ -588,34 +595,43 @@ const userCompleteFreight = async (
     }
 
     if (freight.userId !== userId) {
-      throw new ApiError(403, "Unauthorized - driver mismatch")
+      throw new ApiError(403, "Unauthorized - user mismatch")
     }
 
-    if (freight.status !== FreightStatus.ACCEPTED) {
-      throw new ApiError(400, "Freight must be accepted before starting")
-    }
+    // if (freight.status !== FreightStatus.IN_PROGRESS) {
+    //   throw new ApiError(400, "Freight must be in progress to complete")
+    // }
 
-    // PUSH real-time socket event to the User
-    emitToUser(freight.userId, "arrive-freight", {
+    // PUSH real-time socket event to both parties
+    emitToUser(freight.driverId || "", "freight-completed", {
       success: true,
-      message: "Driver has arrived at the pickup location",
+      message: "You have confirmed the freight delivery completion",
       freightId,
-      status: FreightStatus.ARRIVED,
+      status: FreightStatus.COMPLETED,
     })
 
-    await NotificationService.sendSingleNotification(
-      driverId,
-      freight.userId,
-      {
-        title: "Freight started",
-        body: `Your freight has started`,
-        freightId: freight.id,
-      },
-    )
+    if (freight.driverId) {
+      emitToUser(freight.driverId, "freight-completed", {
+        success: true,
+        message: "User has confirmed the freight delivery completion",
+        freightId,
+        status: FreightStatus.COMPLETED,
+      })
+
+      await NotificationService.sendSingleNotification(
+        userId,
+        freight.driverId,
+        {
+          title: "Freight Completed",
+          body: `The user has confirmed completion of the freight delivery`,
+          freightId: freight.id,
+        },
+      )
+    }
 
     const updated = await prisma.freightDelivery.update({
       where: { id: freightId },
-      data: { status: FreightStatus.IN_PROGRESS, startedAt: new Date() },
+      data: { status: FreightStatus.COMPLETED, completedAt: new Date() },
     })
 
     return updated
@@ -623,7 +639,7 @@ const userCompleteFreight = async (
     if (error instanceof ApiError) throw error
     throw new ApiError(
       400,
-      `Failed to start freight: ${(error as Error).message}`,
+      `Failed to complete freight: ${(error as Error).message}`,
     )
   }
 }
@@ -902,4 +918,7 @@ export const FreightService = {
   getTracking,
   getUserHistory,
   getDriverActiveFreight,
+  arriveFreight,
+  userCompleteFreight,
+  driverCompleteFreight,
 }

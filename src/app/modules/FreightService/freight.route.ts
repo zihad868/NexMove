@@ -103,6 +103,36 @@ router.post(
 )
 
 /**
+ * POST /api/v1/freight/:freightId/arrive
+ * Driver arrived at pickup (driver endpoint)
+ */
+router.post(
+  "/:freightId/arrive",
+  authMiddleware(),
+  FreightController.arriveFreight,
+)
+
+/**
+ * POST /api/v1/freight/:freightId/driver-complete
+ * Driver completes delivery (driver endpoint)
+ */
+router.post(
+  "/:freightId/driver-complete",
+  authMiddleware(),
+  FreightController.driverCompleteFreight,
+)
+
+/**
+ * POST /api/v1/freight/:freightId/user-complete
+ * User completes delivery (user endpoint)
+ */
+router.post(
+  "/:freightId/user-complete",
+  authMiddleware(),
+  FreightController.userCompleteFreight,
+)
+
+/**
  * POST /api/v1/freight/:freightId/confirm
  * Confirm freight delivery with PIN (driver endpoint)
  */
