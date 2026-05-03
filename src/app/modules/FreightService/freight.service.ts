@@ -19,7 +19,7 @@ import {
   IRateFreightRequest,
 } from "./freight.interface"
 import { NotificationService } from "../Notification/notification.service"
-import { emitToUser } from "../../helpers/socketHelper"
+import { emitToDriver, emitToUser } from "../../helpers/socketHelper"
 
 const getVehicleMultiplier = (size: FreightVehicleSize): number => {
   switch (size) {
@@ -313,9 +313,9 @@ const acceptOffer = async (
       throw new ApiError(403, "Unauthorized to accept this offer")
     }
 
-    if (freight.status !== "PENDING") {
-      throw new ApiError(400, "Freight request is no longer open")
-    }
+    // if (freight.status !== "PENDING") {
+    //   throw new ApiError(400, "Freight request is no longer open")
+    // }
 
     const updatedFreight = await prisma.freightDelivery.update({
       where: { id: offer.freightId },
@@ -346,6 +346,13 @@ const acceptOffer = async (
         freightId: offer.freightId,
       },
     )
+
+    // PUSH real-time socket event to the Driver
+    emitToDriver(offer.driverId, "freight-offer-accepted", {
+      success: true,
+      message: `Your offer on freight ${offer.freightId} has been accepted`,
+      freightId: offer.freightId,
+    })
 
     return updatedFreight
   } catch (error) {
