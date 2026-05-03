@@ -527,59 +527,6 @@ const startFreight = async (
   }
 }
 
-const driverCompleteFreight = async (
-  freightId: string,
-  driverId: string,
-): Promise<FreightDelivery> => {
-  try {
-    const freight = await prisma.freightDelivery.findUnique({
-      where: { id: freightId },
-    })
-
-    if (!freight) {
-      throw new ApiError(404, "Freight request not found")
-    }
-
-    if (freight.driverId !== driverId) {
-      throw new ApiError(403, "Unauthorized - driver mismatch")
-    }
-
-    // if (freight.status !== FreightStatus.IN_PROGRESS) {
-    //   throw new ApiError(400, "Freight must be in progress to complete")
-    // }
-
-    // PUSH real-time socket event to the User
-    emitToUser(freight.userId, "freight-completed", {
-      success: true,
-      message: "Driver has completed the freight delivery",
-      freightId,
-      status: FreightStatus.COMPLETED,
-    })
-
-    await NotificationService.sendSingleNotification(
-      driverId,
-      freight.userId,
-      {
-        title: "Freight Completed",
-        body: `Your freight delivery has been completed by the driver`,
-        freightId: freight.id,
-      },
-    )
-
-    const updated = await prisma.freightDelivery.update({
-      where: { id: freightId },
-      data: { status: FreightStatus.COMPLETED, completedAt: new Date() },
-    })
-
-    return updated
-  } catch (error) {
-    if (error instanceof ApiError) throw error
-    throw new ApiError(
-      400,
-      `Failed to complete freight: ${(error as Error).message}`,
-    )
-  }
-}
 
 const userCompleteFreight = async (
   freightId: string,
@@ -660,9 +607,9 @@ const confirmDelivery = async (
       throw new ApiError(403, "Unauthorized - driver mismatch")
     }
 
-    if (freight.status !== FreightStatus.IN_PROGRESS) {
-      throw new ApiError(400, "Freight must be in progress to complete")
-    }
+    // if (freight.status !== FreightStatus.IN_PROGRESS) {
+    //   throw new ApiError(400, "Freight must be in progress to complete")
+    // }
 
     if (freight.deliveryPin !== payload.pin) {
       throw new ApiError(400, "Invalid delivery PIN")
@@ -920,5 +867,4 @@ export const FreightService = {
   getDriverActiveFreight,
   arriveFreight,
   userCompleteFreight,
-  driverCompleteFreight,
 }

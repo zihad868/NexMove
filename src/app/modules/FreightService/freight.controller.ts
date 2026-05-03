@@ -179,22 +179,6 @@ const arriveFreight = catchAsync(async (req: Request, res: Response) => {
   })
 })
 
-const driverCompleteFreight = catchAsync(async (req: Request, res: Response) => {
-  const { freightId } = req.params
-  const driverId = req.user?.userId
-
-  if (!driverId) {
-    throw new ApiError(401, "Driver not authenticated")
-  }
-
-  const freight = await FreightService.driverCompleteFreight(freightId, driverId)
-
-  sendResponse(res, {
-    statusCode: 200,
-    message: "Freight completed by driver successfully",
-    data: freight,
-  })
-})
 
 const userCompleteFreight = catchAsync(async (req: Request, res: Response) => {
   const { freightId } = req.params
@@ -339,7 +323,6 @@ export const FreightController = {
   getFreightDetails,
   startFreight,
   arriveFreight,
-  driverCompleteFreight,
   userCompleteFreight,
   confirmDelivery,
   rateFreight,
