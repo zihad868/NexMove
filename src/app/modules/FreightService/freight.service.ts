@@ -411,6 +411,61 @@ const getFreightDetails = async (freightId: string, requesterId: string) => {
   }
 }
 
+
+const arriveFreight = async (
+  freightId: string,
+  driverId: string,
+): Promise<FreightDelivery> => {
+  try {
+    const freight = await prisma.freightDelivery.findUnique({
+      where: { id: freightId },
+    })
+
+    if (!freight) {
+      throw new ApiError(404, "Freight request not found")
+    }
+
+    if (freight.driverId !== driverId) {
+      throw new ApiError(403, "Unauthorized - driver mismatch")
+    }
+
+    if (freight.status !== FreightStatus.ACCEPTED) {
+      throw new ApiError(400, "Freight must be accepted before starting")
+    }
+
+    // PUSH real-time socket event to the User
+    emitToUser(freight.userId, "arrive-freight", {
+      success: true,
+      message: "Driver has arrived at the pickup location",
+      freightId,
+      status: FreightStatus.ARRIVED,
+    })
+
+    await NotificationService.sendSingleNotification(
+      driverId,
+      freight.userId,
+      {
+        title: "Freight started",
+        body: `Your freight has started`,
+        freightId: freight.id,
+      },
+    )
+
+    const updated = await prisma.freightDelivery.update({
+      where: { id: freightId },
+      data: { status: FreightStatus.IN_PROGRESS, startedAt: new Date() },
+    })
+
+    return updated
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError(
+      400,
+      `Failed to start freight: ${(error as Error).message}`,
+    )
+  }
+}
+
 const startFreight = async (
   freightId: string,
   driverId: string,
@@ -431,6 +486,132 @@ const startFreight = async (
     if (freight.status !== FreightStatus.ACCEPTED) {
       throw new ApiError(400, "Freight must be accepted before starting")
     }
+
+    // PUSH real-time socket event to the User
+    emitToUser(freight.userId, "start-freight", {
+      success: true,
+      message: "Freight started successfully",
+      freightId,
+      status: FreightStatus.IN_PROGRESS,
+    })
+
+    await NotificationService.sendSingleNotification(
+      driverId,
+      freight.userId,
+      {
+        title: "Freight started",
+        body: `Your freight has started`,
+        freightId: freight.id,
+      },
+    )
+
+    const updated = await prisma.freightDelivery.update({
+      where: { id: freightId },
+      data: { status: FreightStatus.IN_PROGRESS, startedAt: new Date() },
+    })
+
+    return updated
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError(
+      400,
+      `Failed to start freight: ${(error as Error).message}`,
+    )
+  }
+}
+
+const driverCompleteFreight = async (
+  freightId: string,
+  driverId: string,
+): Promise<FreightDelivery> => {
+  try {
+    const freight = await prisma.freightDelivery.findUnique({
+      where: { id: freightId },
+    })
+
+    if (!freight) {
+      throw new ApiError(404, "Freight request not found")
+    }
+
+    if (freight.driverId !== driverId) {
+      throw new ApiError(403, "Unauthorized - driver mismatch")
+    }
+
+    if (freight.status !== FreightStatus.ACCEPTED) {
+      throw new ApiError(400, "Freight must be accepted before starting")
+    }
+
+    // PUSH real-time socket event to the User
+    emitToUser(freight.userId, "arrive-freight", {
+      success: true,
+      message: "Driver has arrived at the pickup location",
+      freightId,
+      status: FreightStatus.ARRIVED,
+    })
+
+    await NotificationService.sendSingleNotification(
+      driverId,
+      freight.userId,
+      {
+        title: "Freight started",
+        body: `Your freight has started`,
+        freightId: freight.id,
+      },
+    )
+
+    const updated = await prisma.freightDelivery.update({
+      where: { id: freightId },
+      data: { status: FreightStatus.IN_PROGRESS, startedAt: new Date() },
+    })
+
+    return updated
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError(
+      400,
+      `Failed to start freight: ${(error as Error).message}`,
+    )
+  }
+}
+
+const userCompleteFreight = async (
+  freightId: string,
+  userId: string,
+): Promise<FreightDelivery> => {
+  try {
+    const freight = await prisma.freightDelivery.findUnique({
+      where: { id: freightId },
+    })
+
+    if (!freight) {
+      throw new ApiError(404, "Freight request not found")
+    }
+
+    if (freight.userId !== userId) {
+      throw new ApiError(403, "Unauthorized - driver mismatch")
+    }
+
+    if (freight.status !== FreightStatus.ACCEPTED) {
+      throw new ApiError(400, "Freight must be accepted before starting")
+    }
+
+    // PUSH real-time socket event to the User
+    emitToUser(freight.userId, "arrive-freight", {
+      success: true,
+      message: "Driver has arrived at the pickup location",
+      freightId,
+      status: FreightStatus.ARRIVED,
+    })
+
+    await NotificationService.sendSingleNotification(
+      driverId,
+      freight.userId,
+      {
+        title: "Freight started",
+        body: `Your freight has started`,
+        freightId: freight.id,
+      },
+    )
 
     const updated = await prisma.freightDelivery.update({
       where: { id: freightId },

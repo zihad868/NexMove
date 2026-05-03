@@ -608,8 +608,10 @@ enum FreightStatus {
   NEGOTIATING
   ACCEPTED
   IN_PROGRESS
+  STARTED
   COMPLETED
   CANCELLED
+  ARRIVED
 }
 
 // ============ FREIGHT SERVICE MODELS ============
