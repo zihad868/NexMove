@@ -36,6 +36,11 @@ export interface IFindDriverFreightRequest {
   offeredPrice?: number
   autoAcceptEnabled?: boolean
   autoAcceptPrice?: number
+  cargoDescription?: string
+  loadersRequired?: number
+  specialInstructions?: string
+  receiverName?: string
+  receiverPhone?: string
 }
 
 export interface IAcceptFreightOfferRequest {

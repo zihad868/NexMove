@@ -7,6 +7,7 @@ import app from "./app"
 import rideTimeoutWorker from "./workers/rideTimeoutWorker"
 import scheduledRideWorker from "./workers/scheduledRideWorker"
 import courierPinEmailWorker from "./workers/courierPinEmailWorker"
+import freightPinEmailWorker from "./workers/freightPinEmailWorker"
 
 let server: Server
 
@@ -24,6 +25,8 @@ async function startServer() {
   console.log("BullMQ scheduled ride worker started:", scheduledRideWorker.name)
   // Start BullMQ worker for courier PIN emails
   console.log("BullMQ courier PIN email worker started:", courierPinEmailWorker.name)
+  // Start BullMQ worker for freight PIN emails
+  console.log("BullMQ freight PIN email worker started:", freightPinEmailWorker.name)
 }
 
 async function main() {

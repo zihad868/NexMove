@@ -20,6 +20,8 @@ import {
 } from "./freight.interface"
 import { NotificationService } from "../Notification/notification.service"
 import { emitToDriver, emitToUser } from "../../helpers/socketHelper"
+import redis from "../../../redis"
+import freightPinEmailQueue from "../../../queues/freightPinEmailQueue"
 
 const getVehicleMultiplier = (size: FreightVehicleSize): number => {
   switch (size) {
@@ -71,7 +73,6 @@ const createFreight = async (
         cargoPhotos: payload.cargoPhotos || [],
         loadersRequired: payload.loadersRequired,
         specialInstructions: payload.specialInstructions,
-        deliveryPin: generateDeliveryPin(),
         receiverName: payload.receiverName,
         receiverPhone: payload.receiverPhone,
         scheduledAt: payload.scheduledAt
@@ -106,14 +107,40 @@ const findDriver = async (
       throw new ApiError(403, "Unauthorized")
     }
 
+    // ── PIN: Use existing, check Redis, or generate ────────────────────────
+    let pin = freight.deliveryPin
+    const redisPinKey = `freight:pin:${payload.freightId}`
+
+    if (!pin) {
+      // Check Redis cache if DB is missing it
+      pin = await redis.get(redisPinKey)
+
+      if (!pin) {
+        // Generate fresh 4-digit PIN and cache for 24 hours
+        pin = generateDeliveryPin()
+        await redis.set(redisPinKey, pin, "EX", 86400) // 24 h TTL
+      }
+    }
+
     const updatedFreight = await prisma.freightDelivery.update({
       where: { id: payload.freightId },
       data: {
         paymentMethod: payload.paymentMethod ?? freight.paymentMethod,
         offeredPrice: payload.offeredPrice ?? freight.offeredPrice,
-        autoAcceptEnabled: payload.autoAcceptEnabled ?? freight.autoAcceptEnabled,
+        autoAcceptEnabled:
+          payload.autoAcceptEnabled ?? freight.autoAcceptEnabled,
         autoAcceptPrice: payload.autoAcceptPrice ?? freight.autoAcceptPrice,
+        cargoDescription: payload.cargoDescription ?? freight.cargoDescription,
+        loadersRequired: payload.loadersRequired ?? freight.loadersRequired,
+        specialInstructions:
+          payload.specialInstructions ?? freight.specialInstructions,
+        receiverName: payload.receiverName ?? freight.receiverName,
+        receiverPhone: payload.receiverPhone ?? freight.receiverPhone,
+        deliveryPin: pin,
         status: FreightStatus.PENDING,
+      },
+      include: {
+        user: true,
       },
     })
 
@@ -317,18 +344,27 @@ const acceptOffer = async (
     //   throw new ApiError(400, "Freight request is no longer open")
     // }
 
+    let pin = freight.deliveryPin
+    if (!pin) {
+      pin = generateDeliveryPin()
+    }
+
     const updatedFreight = await prisma.freightDelivery.update({
       where: { id: offer.freightId },
       data: {
         driverId: offer.driverId,
         status: FreightStatus.ACCEPTED,
         finalPrice: offer.offeredPrice,
+        deliveryPin: pin,
         offers: {
           updateMany: {
             where: { id: { not: payload.offerId } },
             data: { status: OfferStatus.REJECTED },
           },
         },
+      },
+      include: {
+        user: true,
       },
     })
 
@@ -356,6 +392,33 @@ const acceptOffer = async (
       freightId: offer.freightId,
       status: FreightStatus.ACCEPTED,
     });
+
+    // ── Enqueue PIN email for SENDER (User) ─────────────────────────────────
+    const senderEmail = updatedFreight.user?.email
+    const senderName =
+      `${updatedFreight.user?.firstName} ${updatedFreight.user?.lastName}`.trim() ||
+      "Sender"
+    const receiverName = updatedFreight.receiverName || "Receiver"
+    const pickupAddress = updatedFreight.pickupAddress || ""
+    const destinationAddress = updatedFreight.destinationAddress || ""
+
+    if (senderEmail && pin) {
+      await freightPinEmailQueue.add(
+        `pin-email-sender-${updatedFreight.id}`,
+        {
+          recipientEmail: senderEmail,
+          recipientName: senderName,
+          role: "sender",
+          pin,
+          freightId: updatedFreight.id,
+          senderName,
+          receiverName,
+          pickupAddress,
+          destinationAddress,
+        },
+        { jobId: `sender-pin-${updatedFreight.id}-${Date.now()}` },
+      )
+    }
 
     return updatedFreight
   } catch (error) {
@@ -558,6 +621,13 @@ const confirmDelivery = async (
         status: FreightStatus.COMPLETED,
         completedAt: new Date(),
       },
+    })
+
+    // 
+    emitToUser(freight.userId, "complete-freight", {
+      success: true,
+      message: "Freight completed successfully",
+      status: FreightStatus.COMPLETED,
     })
 
     await NotificationService.sendSingleNotification(
