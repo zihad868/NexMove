@@ -64,3 +64,13 @@ export interface IRateFreightRequest {
 export interface ICancelFreightRequest {
   reason: string
 }
+
+export interface IUserCompleteFreightRequest {
+  freightId: string
+  userId: string
+}
+
+export interface IDriverConfirmPaymentRequest {
+  freightId: string
+  driverId: string
+}

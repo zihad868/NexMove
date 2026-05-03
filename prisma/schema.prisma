@@ -627,6 +627,7 @@ model FreightDelivery {
   vehicleSize   FreightVehicleSize
   paymentMethod PaymentMethod      @default(CASH)
   status        FreightStatus      @default(PENDING)
+  paymentStatus PaymentStatus?     @default(PENDING)
 
   pickupLat     Float
   pickupLng     Float

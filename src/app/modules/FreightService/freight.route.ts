@@ -171,4 +171,24 @@ router.get(
   FreightController.getDriverActive,
 )
 
+/**
+ * POST /api/v1/freight/:freightId/user-complete
+ * User marks freight as completed
+ */
+router.post(
+  "/:freightId/user-complete",
+  authMiddleware(),
+  FreightController.userCompleteFreight,
+)
+
+/**
+ * POST /api/v1/freight/:freightId/confirm-payment
+ * Driver confirms payment received
+ */
+router.post(
+  "/:freightId/confirm-payment",
+  authMiddleware(),
+  FreightController.driverConfirmPayment,
+)
+
 export const freightRoutes = router

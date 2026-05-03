@@ -5,6 +5,7 @@ import {
   FreightStatus,
   FreightVehicleSize,
   OfferStatus,
+  PaymentStatus,
 } from "@prisma/client"
 import ApiError from "../../../errors/ApiErrors"
 import prisma from "../../../shared/prisma"
@@ -856,6 +857,77 @@ const getDriverActiveFreight = async (driverId: string) => {
   }
 }
 
+const userCompleteFreight = async (
+  freightId: string,
+  userId: string,
+): Promise<FreightDelivery> => {
+  const freight = await prisma.freightDelivery.findUnique({
+    where: { id: freightId },
+  })
+
+  if (!freight) {
+    throw new ApiError(404, "Freight request not found")
+  }
+
+  if (freight.userId !== userId) {
+    throw new ApiError(403, "Not authorized to complete this freight")
+  }
+
+  const updated = await prisma.freightDelivery.update({
+    where: { id: freightId },
+    data: {
+      status: FreightStatus.COMPLETED,
+      completedAt: new Date(),
+    },
+  })
+
+  emitToUser(freight.driverId || "", "freight-completed", {
+    success: true,
+    freightId,
+    status: FreightStatus.COMPLETED,
+  })
+
+  if (freight.driverId) {
+    emitToUser(freight.driverId, "freight-completed", {
+      success: true,
+      freightId,
+      status: FreightStatus.COMPLETED,
+    })
+  }
+
+  return updated
+}
+
+const driverConfirmPayment = async (
+  freightId: string,
+  driverId: string,
+) => {
+  const freight = await prisma.freightDelivery.findUnique({
+    where: { id: freightId },
+  })
+
+  if (!freight) {
+    throw new ApiError(404, "Freight request not found")
+  }
+
+  if (freight.driverId !== driverId) {
+    throw new ApiError(403, "Not authorized to confirm payment for this freight")
+  }
+
+  const updated = await prisma.freightDelivery.update({
+    where: { id: freightId },
+    data: { paymentStatus: PaymentStatus.PAID },
+  })
+
+  emitToUser(freight.userId, "payment-completed", {
+    success: true,
+    freightId,
+    paymentStatus: PaymentStatus.PAID,
+  })
+
+  return updated
+}
+
 export const FreightService = {
   getVehicleMultiplier,
   generateDeliveryPin,
@@ -873,4 +945,6 @@ export const FreightService = {
   getUserHistory,
   getDriverActiveFreight,
   arriveFreight,
+  userCompleteFreight,
+  driverConfirmPayment,
 }
