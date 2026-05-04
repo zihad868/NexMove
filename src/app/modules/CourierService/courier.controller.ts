@@ -274,6 +274,55 @@ const userCompleteDelivery = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const arriveDelivery = catchAsync(async (req: Request, res: Response) => {
+  const { deliveryId } = req.params;
+  const courierId = req.user?.userId;
+
+  if (!courierId) {
+    throw new ApiError(401, "Courier not authenticated");
+  }
+
+  const result = await CourierServices.arriveDelivery(deliveryId, courierId);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Courier arrived successfully",
+    data: result,
+  });
+});
+
+const driverConfirmPayment = catchAsync(async (req: Request, res: Response) => {
+  const { deliveryId } = req.params;
+  const courierId = req.user?.userId;
+
+  if (!courierId) {
+    throw new ApiError(401, "Courier not authenticated");
+  }
+
+  const result = await CourierServices.driverConfirmPayment(
+    deliveryId,
+    courierId,
+  );
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Payment confirmed successfully",
+    data: result,
+  });
+});
+
+const incrementViewRequest = catchAsync(async (req: Request, res: Response) => {
+  const { deliveryId } = req.params;
+
+  const result = await CourierServices.incrementViewRequest(deliveryId);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "View request incremented successfully",
+    data: result,
+  });
+});
+
 export const CourierController = {
   createDelivery,
   getAvailableDeliveries,
@@ -289,4 +338,7 @@ export const CourierController = {
   getCourierActiveDeliveries,
   findDriver,
   userCompleteDelivery,
+  arriveDelivery,
+  driverConfirmPayment,
+  incrementViewRequest,
 };

@@ -63,6 +63,13 @@ router.post(
   CourierController.userCompleteDelivery,
 );
 
+// PATCH /api/v1/courier/:deliveryId/view-request — Increment view request
+router.patch(
+  "/:deliveryId/view-request",
+  auth(UserRole.USER),
+  CourierController.incrementViewRequest,
+);
+
 // ============ COURIER (DRIVER) ROUTES ============
 
 // GET /api/v1/courier/available — Courier views available deliveries
@@ -87,12 +94,26 @@ router.patch(
   CourierController.startDelivery,
 );
 
+// PATCH /api/v1/courier/:deliveryId/arrive — Courier arrives at pickup
+router.patch(
+  "/:deliveryId/arrive",
+  auth(UserRole.USER),
+  CourierController.arriveDelivery,
+);
+
 // POST /api/v1/courier/:deliveryId/confirm — Courier confirms delivery with PIN
 router.post(
   "/:deliveryId/confirm",
   auth(UserRole.USER),
   validateRequest(CourierValidation.confirmDeliverySchema),
   CourierController.confirmDelivery,
+);
+
+// POST /api/v1/courier/:deliveryId/confirm-payment — Courier confirms payment
+router.post(
+  "/:deliveryId/confirm-payment",
+  auth(UserRole.USER),
+  CourierController.driverConfirmPayment,
 );
 
 // GET /api/v1/courier/active — Courier's active deliveries

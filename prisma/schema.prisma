@@ -381,6 +381,8 @@ enum DeliveryStatus {
   IN_PROGRESS
   COMPLETED
   CANCELLED
+  ARRIVED
+  STARTED
 }
 
 model Notifications {
@@ -483,8 +485,10 @@ model CourierDelivery {
   basePriceGenerated  Float // Platform auto-generated base price
   offeredPrice        Float? // User's offered price (adjusted from base)
   finalPrice          Float? // Final accepted price
-  autoAcceptEnabled   Boolean @default(false)
+  autoAcceptEnabled   Boolean        @default(false)
   autoAcceptPrice     Float?
+  paymentStatus       PaymentStatus? @default(PENDING)
+  viewRequests        Int            @default(0)
 
   // Delivery Metadata
   packageDescription  String?

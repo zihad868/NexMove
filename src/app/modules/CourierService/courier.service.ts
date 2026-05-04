@@ -2,6 +2,8 @@ import {
   CourierDelivery,
   CourierOffer,
   DeliveryRating,
+  PaymentStatus,
+  DeliveryStatus,
 } from "@prisma/client";
 import prisma from "../../../shared/prisma";
 import ApiError from "../../../errors/ApiErrors";
@@ -193,25 +195,90 @@ const makeOffer = async (
       },
     });
 
-    const courier = await prisma.driver.findUnique({
+    const driverDetails = await prisma.driver.findUnique({
       where: { id: payload.courierId },
-      include: { user: true },
-    });
-
-    if (courier) {
-      await NotificationService.sendSingleNotification(
-        courier.userId,
-        delivery.userId,
-        {
-          title: "New Delivery Offer",
-          body: `A courier has made an offer of ₦${payload.offeredPrice.toFixed(2)}`,
-          deliveryId: payload.deliveryId,
+      include: {
+        user: {
+          select: {
+            firstName: true,
+            middleName: true,
+            lastName: true,
+            profileImage: true,
+            createdAt: true,
+          },
         },
-      );
+        registration: {
+          include: {
+            personalInfo: true,
+          },
+        },
+        rideRatings: { select: { rating: true } },
+        hiringRatings: { select: { rating: true } },
+        deliveryRatings: { select: { rating: true } },
+        freightRatings: { select: { rating: true } },
+      },
+    })
+
+    let averageRating = 0
+    let experience = "0"
+
+    if (driverDetails) {
+      const allRatings = [
+        ...driverDetails.rideRatings.map((r) => r.rating),
+        ...driverDetails.hiringRatings.map((r) => r.rating),
+        ...driverDetails.deliveryRatings.map((r) => r.rating),
+        ...driverDetails.freightRatings.map((r) => r.rating),
+      ]
+
+      averageRating =
+        allRatings.length > 0
+          ? parseFloat(
+            (
+              allRatings.reduce((sum, val) => sum + val, 0) /
+              allRatings.length
+            ).toFixed(1),
+          )
+          : 0 // Default if no ratings
+
+      if (driverDetails.registration?.personalInfo?.experience) {
+        experience = driverDetails.registration.personalInfo.experience
+      } else {
+        const joinedAt =
+          driverDetails.user?.createdAt || driverDetails.createdAt
+        const diffMs = new Date().getTime() - new Date(joinedAt).getTime()
+        const diffYears = Math.floor(diffMs / (1000 * 60 * 60 * 24 * 365))
+        if (diffYears > 0) {
+          experience = `${diffYears} year${diffYears > 1 ? "s" : ""}`
+        }
+      }
     }
 
-    //todo: notify user about offer
-    emitToUser(delivery.userId, 'new-offer', offer);
+    emitToUser(delivery.userId, "new-courier-offer", {
+      success: true,
+      offer: offer,
+      driver: driverDetails
+        ? {
+          firstName: driverDetails.user?.firstName,
+          middleName: driverDetails.user?.middleName,
+          lastName: driverDetails.user?.lastName,
+          profileImage: driverDetails.user?.profileImage,
+          averageRating,
+          experience,
+        }
+        : null,
+      message: `New delivery offer received: ₦${payload.offeredPrice}`,
+      deliveryId: payload.deliveryId,
+    })
+
+    await NotificationService.sendSingleNotification(
+      payload.courierId,
+      delivery.userId,
+      {
+        title: "New Delivery Offer",
+        body: `A courier made an offer of ₦${payload.offeredPrice.toFixed(2)}`,
+        deliveryId: payload.deliveryId,
+      },
+    );
 
     return offer;
   } catch (error) {
@@ -247,9 +314,9 @@ const acceptOffer = async (
       throw new ApiError(403, "Unauthorized to accept this offer");
     }
 
-    if (delivery.status !== "PENDING") {
-      throw new ApiError(400, "Delivery is no longer available");
-    }
+    // if (delivery.status !== "PENDING") {
+    //   throw new ApiError(400, "Delivery is no longer available");
+    // }
 
     const updatedDelivery = await prisma.courierDelivery.update({
       where: { id: offer.deliveryId },
@@ -269,6 +336,13 @@ const acceptOffer = async (
     await prisma.courierOffer.update({
       where: { id: payload.offerId },
       data: { status: "ACCEPTED" },
+    });
+
+    emitToUser(delivery.courierId!, "courier-offer-accepted", {
+      success: true,
+      message: "Offer accepted successfully",
+      deliveryId: offer.deliveryId,
+      courierId: offer.courierId,
     });
 
     await NotificationService.sendSingleNotification(
@@ -367,16 +441,22 @@ const confirmDelivery = async (
       throw new ApiError(400, "Invalid delivery PIN");
     }
 
-    if (delivery.status !== "IN_PROGRESS") {
-      throw new ApiError(400, "Delivery is not in progress");
-    }
+    // if (delivery.status !== DeliveryStatus.IN_PROGRESS) {
+    //   throw new ApiError(400, "Delivery is not in progress");
+    // }
 
     const completedDelivery = await prisma.courierDelivery.update({
       where: { id: payload.deliveryId },
       data: {
-        status: "COMPLETED",
+        status: DeliveryStatus.COMPLETED,
         completedAt: new Date(),
       },
+    });
+
+    emitToUser(delivery.userId, "complete-delivery", {
+      success: true,
+      message: "Delivery completed successfully",
+      status: DeliveryStatus.COMPLETED,
     });
 
     await NotificationService.sendSingleNotification(
@@ -519,6 +599,55 @@ const getDeliveryTracking = async (deliveryId: string, userId: string) => {
   }
 };
 
+const arriveDelivery = async (
+  deliveryId: string,
+  courierId: string,
+): Promise<CourierDelivery> => {
+  try {
+    const delivery = await prisma.courierDelivery.findUnique({
+      where: { id: deliveryId },
+    });
+
+    if (!delivery) {
+      throw new ApiError(404, "Delivery not found");
+    }
+
+    if (delivery.courierId !== courierId) {
+      throw new ApiError(403, "Unauthorized - courier mismatch");
+    }
+
+    emitToUser(delivery.userId, "arrive-delivery", {
+      success: true,
+      message: "Courier has arrived at the pickup location",
+      deliveryId,
+      status: DeliveryStatus.ARRIVED,
+    });
+
+    await NotificationService.sendSingleNotification(
+      courierId,
+      delivery.userId,
+      {
+        title: "Courier Arrived",
+        body: `Courier has arrived at your pickup location`,
+        deliveryId: delivery.id,
+      },
+    );
+
+    const updated = await prisma.courierDelivery.update({
+      where: { id: deliveryId },
+      data: { status: DeliveryStatus.ARRIVED },
+    });
+
+    return updated;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(
+      400,
+      `Failed to arrive at delivery: ${(error as Error).message}`,
+    );
+  }
+};
+
 const cancelDelivery = async (
   deliveryId: string,
   userId: string,
@@ -589,20 +718,26 @@ const startDelivery = async (
       throw new ApiError(403, "Unauthorized - courier mismatch");
     }
 
-    if (delivery.status !== "ACCEPTED") {
-      throw new ApiError(400, "Delivery must be accepted before starting");
+    const allowedStatuses: DeliveryStatus[] = [
+      DeliveryStatus.ACCEPTED,
+      DeliveryStatus.ARRIVED,
+    ];
+    if (!allowedStatuses.includes(delivery.status)) {
+      throw new ApiError(
+        400,
+        "Delivery must be accepted or arrived before starting",
+      );
     }
 
-    const startedDelivery = await prisma.courierDelivery.update({
-      where: { id: deliveryId },
-      data: {
-        status: "IN_PROGRESS",
-        startedAt: new Date(),
-      },
+    emitToUser(delivery.userId, "start-delivery", {
+      success: true,
+      message: "Delivery started successfully",
+      deliveryId,
+      status: DeliveryStatus.IN_PROGRESS,
     });
 
     await NotificationService.sendSingleNotification(
-      delivery.courierId!,
+      courierId,
       delivery.userId,
       {
         title: "Delivery Started",
@@ -610,6 +745,14 @@ const startDelivery = async (
         deliveryId: deliveryId,
       },
     );
+
+    const startedDelivery = await prisma.courierDelivery.update({
+      where: { id: deliveryId },
+      data: {
+        status: DeliveryStatus.IN_PROGRESS,
+        startedAt: new Date(),
+      },
+    });
 
     return startedDelivery;
   } catch (error) {
@@ -725,6 +868,73 @@ const userCompleteDelivery = async (
   }
 
   return updated;
+};
+
+const driverConfirmPayment = async (
+  deliveryId: string,
+  courierId: string,
+) => {
+  const delivery = await prisma.courierDelivery.findUnique({
+    where: { id: deliveryId },
+  });
+
+  if (!delivery) {
+    throw new ApiError(404, "Delivery not found");
+  }
+
+  if (delivery.courierId !== courierId) {
+    throw new ApiError(403, "Not authorized to confirm payment for this delivery");
+  }
+
+  const updated = await prisma.courierDelivery.update({
+    where: { id: deliveryId },
+    data: { paymentStatus: PaymentStatus.PAID },
+  });
+
+  emitToUser(delivery.userId, "payment-completed", {
+    success: true,
+    deliveryId,
+    paymentStatus: PaymentStatus.PAID,
+  });
+
+  return updated;
+};
+
+const incrementViewRequest = async (deliveryId: string) => {
+  try {
+    const existingDelivery = await prisma.courierDelivery.findUnique({
+      where: { id: deliveryId },
+      select: { viewRequests: true, userId: true },
+    });
+
+    if (!existingDelivery) {
+      throw new ApiError(404, "Delivery not found");
+    }
+
+    const currentViews = existingDelivery.viewRequests || 0;
+    const newViews = currentViews + 1;
+
+    const updatedDelivery = await prisma.courierDelivery.update({
+      where: { id: deliveryId },
+      data: {
+        viewRequests: newViews,
+      },
+      select: { id: true, viewRequests: true, userId: true },
+    });
+
+    emitToUser(existingDelivery.userId, "view-delivery-request", {
+      deliveryId: updatedDelivery.id,
+      viewRequests: updatedDelivery.viewRequests,
+    });
+
+    return updatedDelivery;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(
+      400,
+      `Failed to update view request: ${(error as Error).message}`,
+    );
+  }
 };
 
 const findDriver = async (
@@ -847,4 +1057,7 @@ export const CourierServices = {
   getCourierActiveDeliveries,
   findDriver,
   userCompleteDelivery,
+  arriveDelivery,
+  driverConfirmPayment,
+  incrementViewRequest,
 };
