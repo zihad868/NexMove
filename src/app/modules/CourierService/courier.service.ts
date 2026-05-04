@@ -18,6 +18,7 @@ import { calculateJourneyTimeEstimate } from "../../utils/googleMaps";
 import { NotificationService } from "../Notification/notification.service";
 import redis from "../../../redis";
 import courierPinEmailQueue from "../../../queues/courierPinEmailQueue";
+import { emitToUser } from "../../helpers/socketHelper";
 
 // ============ HELPER FUNCTIONS ============
 
@@ -161,9 +162,9 @@ const makeOffer = async (
       throw new ApiError(404, "Delivery not found");
     }
 
-    if (delivery.status !== "PENDING") {
-      throw new ApiError(400, "Delivery is no longer available");
-    }
+    // if (delivery.status !== "PENDING") {
+    //   throw new ApiError(400, "Delivery is no longer available");
+    // }
 
     const existingOffer = await prisma.courierOffer.findFirst({
       where: {
@@ -208,6 +209,9 @@ const makeOffer = async (
         },
       );
     }
+
+    //todo: notify user about offer
+    emitToUser(delivery.userId, 'new-offer', offer);
 
     return offer;
   } catch (error) {
@@ -488,9 +492,9 @@ const getDeliveryTracking = async (deliveryId: string, userId: string) => {
       status: delivery.status,
       currentLocation: delivery.courierId
         ? {
-            lat: delivery.pickupLat,
-            lng: delivery.pickupLng,
-          }
+          lat: delivery.pickupLat,
+          lng: delivery.pickupLng,
+        }
         : undefined,
       estimatedArrival:
         delivery.status === "ACCEPTED"
@@ -498,11 +502,11 @@ const getDeliveryTracking = async (deliveryId: string, userId: string) => {
           : undefined,
       courier: delivery.courier
         ? {
-            firstName: delivery.courier.user?.firstName,
-            lastName: delivery.courier.user?.lastName,
-            phone: delivery.courier.user?.phoneNumber,
-            rating: delivery.rating?.rating,
-          }
+          firstName: delivery.courier.user?.firstName,
+          lastName: delivery.courier.user?.lastName,
+          phone: delivery.courier.user?.phoneNumber,
+          rating: delivery.rating?.rating,
+        }
         : undefined,
       stops: delivery.stops,
     };
