@@ -1,0 +1,116 @@
+import { Prisma, Vehicle } from '@prisma/client';
+import prisma from '../../../shared/prisma';
+import { IPaginationOptions } from '../../../interfaces/paginations';
+import { IVehicleFilterRequest } from './vehicle.interface';
+import { vehicleSearchableFields } from './vehicle.constants';
+import { paginationHelper } from '../../../helpers/paginationHelper';
+
+const createVehicle = async (data: Vehicle): Promise<Vehicle> => {
+  const result = await prisma.vehicle.create({
+    data,
+  });
+  return result;
+};
+
+const getAllVehicles = async (
+  filters: IVehicleFilterRequest,
+  options: IPaginationOptions,
+) => {
+  const { limit, page, skip } = paginationHelper.calculatePagination(options);
+  const { searchTerm, ...filterData } = filters;
+
+  const andConditions = [];
+
+  if (searchTerm) {
+    andConditions.push({
+      OR: vehicleSearchableFields.map((field) => ({
+        [field]: {
+          contains: searchTerm,
+          mode: 'insensitive',
+        },
+      })),
+    });
+  }
+
+  if (Object.keys(filterData).length > 0) {
+    andConditions.push({
+      AND: Object.keys(filterData).map((key) => {
+        if (key === 'avalibilityStatus') {
+          return {
+            [key]: filterData[key as keyof typeof filterData] === 'true',
+          };
+        }
+        return {
+          [key]: {
+            equals: filterData[key as keyof typeof filterData],
+          },
+        };
+      }),
+    });
+  }
+
+  const whereConditions: Prisma.VehicleWhereInput =
+    andConditions.length > 0 ? { AND: andConditions } : {};
+
+  const result = await prisma.vehicle.findMany({
+    where: whereConditions,
+    skip,
+    take: limit,
+    orderBy:
+      options.sortBy && options.sortOrder
+        ? { [options.sortBy]: options.sortOrder }
+        : { createdAt: 'desc' },
+  });
+
+  const total = await prisma.vehicle.count({
+    where: whereConditions,
+  });
+
+  return {
+    meta: {
+      total,
+      page,
+      limit,
+    },
+    data: result,
+  };
+};
+
+const getSingleVehicle = async (id: string): Promise<Vehicle | null> => {
+  const result = await prisma.vehicle.findUnique({
+    where: {
+      id,
+    },
+  });
+  return result;
+};
+
+const updateVehicle = async (
+  id: string,
+  payload: Partial<Vehicle>,
+): Promise<Vehicle | null> => {
+  const result = await prisma.vehicle.update({
+    where: {
+      id,
+    },
+    data: payload,
+  });
+  return result;
+};
+
+const deleteVehicle = async (id: string): Promise<Vehicle | null> => {
+  const result = await prisma.vehicle.delete({
+    where: {
+      id,
+    },
+  });
+  return result;
+};
+
+export const VehicleService = {
+  createVehicle,
+  getAllVehicles,
+  getSingleVehicle,
+  updateVehicle,
+  deleteVehicle,
+};

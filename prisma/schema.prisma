@@ -1034,3 +1034,34 @@ model Craft {
   @@index([createdAt])
   @@map("Crafts")
 }
+
+model Vehicle {
+  id                   String   @id @default(auto()) @map("_id") @db.ObjectId
+  carBrand             String
+  carModel             String
+  yearOfManufature     Int
+  VIN                  String   @unique
+  licencePlateNumber   String   @unique
+  vehicleType          String
+  transsmissionType    String
+  fuelType             String
+  seatingCapacity      Int
+  cargoSpace           String
+  rentalperDay         Float
+  minimumRentalDuraton Int
+  lateReturnFee        Float
+  securityDeposit      Float
+  avalibilityStatus    Boolean  @default(true)
+  Extrafeature         String[] @default([])
+  thumbnail            String
+  content              String
+  vehiclePictures      String[] @default([])
+  performanceContent   String
+  performancePictures  String[] @default([])
+  functionalityContent String
+  functionalityPictures String[] @default([])
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@map("Vehicles")
+}
