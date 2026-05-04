@@ -733,7 +733,7 @@ const startDelivery = async (
       success: true,
       message: "Delivery started successfully",
       deliveryId,
-      status: DeliveryStatus.IN_PROGRESS,
+      status: DeliveryStatus.STARTED,
     });
 
     await NotificationService.sendSingleNotification(
