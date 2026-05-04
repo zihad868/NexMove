@@ -46,9 +46,7 @@ const create = z.object({
     }),
     avalibilityStatus: z.boolean().optional(),
     Extrafeature: z.array(z.string()).optional(),
-    thumbnail: z.string({
-      required_error: 'Thumbnail is required',
-    }),
+    thumbnail: z.string().optional(),
     content: z.string({
       required_error: 'Content is required',
     }),
