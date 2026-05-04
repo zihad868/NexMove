@@ -581,15 +581,15 @@ class RideSocket {
             },
             driver: ride.driver
               ? {
-                  id: ride.driver.id,
-                  firstName: ride.driver.user?.firstName,
-                  lastName: ride.driver.user?.lastName,
-                  phoneNumber: ride.driver.user?.phoneNumber,
-                  profileImage: ride.driver.user?.profileImage,
-                  vehicleDetails: ride.driver.vehicleDetails,
-                  licenseNumber: ride.driver.licenseNumber,
-                  currentLocation: driverLocation,
-                }
+                id: ride.driver.id,
+                firstName: ride.driver.user?.firstName,
+                lastName: ride.driver.user?.lastName,
+                phoneNumber: ride.driver.user?.phoneNumber,
+                profileImage: ride.driver.user?.profileImage,
+                vehicleDetails: ride.driver.vehicleDetails,
+                licenseNumber: ride.driver.licenseNumber,
+                currentLocation: driverLocation,
+              }
               : null,
             user: {
               firstName: ride.user.firstName,
@@ -1272,7 +1272,7 @@ class RideSocket {
             socket.emit("ride-make-offer", {
               success: true,
               data: offer,
-              
+
             });
           } catch (error: any) {
             console.error("Error in ride-make-offer:", error);
@@ -1344,10 +1344,10 @@ class RideSocket {
 
       socket.on(
         "available-courier",
-        async (data: {courierId: string; page: number; limit: number }) => {
+        async (data: { courierId: string; page: number; limit: number }) => {
           try {
             const parsed = typeof data === "string" ? JSON.parse(data) : data;
-            const {courierId, page = 1, limit = 10 } = parsed;
+            const { courierId, page = 1, limit = 10 } = parsed;
 
             const result = await CourierServices.getAvailableDeliveries(
               courierId,
@@ -1432,10 +1432,10 @@ class RideSocket {
 
       socket.on(
         "available-freight",
-        async (data: {driverId: string; page: number; limit: number }) => {
+        async (data: { driverId: string; page: number; limit: number }) => {
           try {
             const parsed = typeof data === "string" ? JSON.parse(data) : data;
-            const {driverId, page = 1, limit = 10 } = parsed;
+            const { driverId, page = 1, limit = 10 } = parsed;
 
             const result = await FreightService.getAvailableFreight(
               driverId,
