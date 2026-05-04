@@ -318,12 +318,19 @@ const acceptOffer = async (
     //   throw new ApiError(400, "Delivery is no longer available");
     // }
 
+    let pin = delivery.deliveryPin || delivery.pin;
+    if (!pin) {
+      pin = generateDeliveryPin();
+    }
+
     const updatedDelivery = await prisma.courierDelivery.update({
       where: { id: offer.deliveryId },
       data: {
         courierId: offer.courierId,
         status: "ACCEPTED",
         finalPrice: offer.offeredPrice,
+        deliveryPin: pin,
+        pin: pin,
         offers: {
           updateMany: {
             where: { id: { not: payload.offerId } },
@@ -981,6 +988,7 @@ const findDriver = async (
         receiverPhone: payload.receiverPhone,
         receiverEmail: payload.receiverEmail,
         deliveryPin: pin,
+        pin: pin,
         status: "PENDING", // Transition to PENDING to make it visible to drivers
       },
     });
@@ -995,7 +1003,7 @@ const findDriver = async (
     const destinationAddress = updatedDelivery.destinationAddress || "";
 
     // ── Enqueue PIN email for SENDER ────────────────────────────────────────
-    if (!pin) {
+    if (pin) {
       await courierPinEmailQueue.add(
         `pin-email-sender-${updatedDelivery.id}`,
         {
@@ -1014,7 +1022,7 @@ const findDriver = async (
     }
 
     // ── Enqueue PIN email for RECEIVER ──────────────────────────────────────
-    if (!pin) {
+    if (pin) {
       await courierPinEmailQueue.add(
         `pin-email-receiver-${updatedDelivery.id}`,
         {
