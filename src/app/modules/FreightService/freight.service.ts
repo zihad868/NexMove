@@ -950,6 +950,8 @@ const incrementViewRequest = async (freightId: string) => {
       select: { id: true, viewRequests: true, userId: true },
     });
 
+    console.log('userId for socket event:', existingFreight.userId);
+
     emitToUser(existingFreight.userId, "view-freight-request", {
       freightId: updatedFreight.id,
       viewRequests: updatedFreight.viewRequests,
