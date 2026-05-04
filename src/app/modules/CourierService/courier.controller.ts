@@ -257,6 +257,23 @@ const findDriver = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const userCompleteDelivery = catchAsync(async (req: Request, res: Response) => {
+  const { deliveryId } = req.params;
+  const userId = req.user?.userId;
+
+  if (!userId) {
+    throw new ApiError(401, "User not authenticated");
+  }
+
+  const result = await CourierServices.userCompleteDelivery(deliveryId, userId);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Delivery completed successfully",
+    data: result,
+  });
+});
+
 export const CourierController = {
   createDelivery,
   getAvailableDeliveries,
@@ -271,4 +288,5 @@ export const CourierController = {
   getUserDeliveryHistory,
   getCourierActiveDeliveries,
   findDriver,
+  userCompleteDelivery,
 };

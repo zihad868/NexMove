@@ -692,6 +692,41 @@ const getCourierActiveDeliveries = async (courierId: string) => {
   }
 };
 
+const userCompleteDelivery = async (
+  deliveryId: string,
+  userId: string,
+): Promise<CourierDelivery> => {
+  const delivery = await prisma.courierDelivery.findUnique({
+    where: { id: deliveryId },
+  });
+
+  if (!delivery) {
+    throw new ApiError(404, "Delivery not found");
+  }
+
+  if (delivery.userId !== userId) {
+    throw new ApiError(403, "Not authorized to complete this delivery");
+  }
+
+  const updated = await prisma.courierDelivery.update({
+    where: { id: deliveryId },
+    data: {
+      status: "COMPLETED",
+      completedAt: new Date(),
+    },
+  });
+
+  if (delivery.courierId) {
+    emitToUser(delivery.courierId, "delivery-completed", {
+      success: true,
+      deliveryId,
+      status: "COMPLETED",
+    });
+  }
+
+  return updated;
+};
+
 const findDriver = async (
   payload: IFindDriverRequest,
 ): Promise<CourierDelivery> => {
@@ -811,4 +846,5 @@ export const CourierServices = {
   getUserDeliveryHistory,
   getCourierActiveDeliveries,
   findDriver,
+  userCompleteDelivery,
 };

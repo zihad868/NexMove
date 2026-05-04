@@ -56,6 +56,13 @@ router.get(
   CourierController.getUserDeliveryHistory,
 );
 
+// POST /api/v1/courier/:deliveryId/user-complete — User completes delivery
+router.post(
+  "/:deliveryId/user-complete",
+  auth(UserRole.USER),
+  CourierController.userCompleteDelivery,
+);
+
 // ============ COURIER (DRIVER) ROUTES ============
 
 // GET /api/v1/courier/available — Courier views available deliveries
