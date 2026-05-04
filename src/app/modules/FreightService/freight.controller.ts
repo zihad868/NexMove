@@ -332,6 +332,18 @@ const driverConfirmPayment = catchAsync(async (req: Request, res: Response) => {
   })
 })
 
+const incrementViewRequest = catchAsync(async (req: Request, res: Response) => {
+  const { freightId } = req.params
+
+  const freight = await FreightService.incrementViewRequest(freightId)
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "View request incremented successfully",
+    data: freight,
+  })
+})
+
 export const FreightController = {
   createFreight,
   findDriver,
@@ -349,4 +361,5 @@ export const FreightController = {
   getDriverActive,
   userCompleteFreight,
   driverConfirmPayment,
+  incrementViewRequest,
 }

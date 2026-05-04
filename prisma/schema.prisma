@@ -642,6 +642,7 @@ model FreightDelivery {
   finalPrice         Float?
   autoAcceptEnabled  Boolean @default(false)
   autoAcceptPrice    Float?
+  viewRequests       Int     @default(0)
 
   cargoDescription    String?
   cargoPhotos         String[] @default([])

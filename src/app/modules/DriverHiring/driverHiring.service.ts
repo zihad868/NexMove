@@ -55,28 +55,28 @@ const createHiring = async (
         journeyTimeEstimate: journeyTimeEstimate ?? null,
         vehicleOwnership: payload.vehicleOwnership,
         ...(payload.vehicleOwnership === "USER_PROVIDES" &&
-        payload.userVehicle
+          payload.userVehicle
           ? {
-              userVehicle: {
-                create: {
-                  vehicleType: payload.userVehicle.vehicleType,
-                  carBrand: payload.userVehicle.carBrand,
-                  carModel: payload.userVehicle.carModel,
-                  transmission: payload.userVehicle.transmission,
-                  licensePlate: payload.userVehicle.licensePlate,
-                  carColor: payload.userVehicle.carColor,
-                  carImages: payload.userVehicle.carImages || [],
-                },
+            userVehicle: {
+              create: {
+                vehicleType: payload.userVehicle.vehicleType,
+                carBrand: payload.userVehicle.carBrand,
+                carModel: payload.userVehicle.carModel,
+                transmission: payload.userVehicle.transmission,
+                licensePlate: payload.userVehicle.licensePlate,
+                carColor: payload.userVehicle.carColor,
+                carImages: payload.userVehicle.carImages || [],
               },
-            }
+            },
+          }
           : {}),
         ...(payload.vehicleOwnership === "DRIVER_PROVIDES"
           ? {
-              requestedVehicleType: payload.requestedVehicleType,
-              requestedCarBrand: payload.requestedCarBrand,
-              requestedCarModel: payload.requestedCarModel,
-              requestedTransmission: payload.requestedTransmission,
-            }
+            requestedVehicleType: payload.requestedVehicleType,
+            requestedCarBrand: payload.requestedCarBrand,
+            requestedCarModel: payload.requestedCarModel,
+            requestedTransmission: payload.requestedTransmission,
+          }
           : {}),
         dailyRate: baseDailyRate,
         totalEstimatedCost: totalEstimatedCost,
@@ -88,16 +88,16 @@ const createHiring = async (
         requestStatus: "PENDING",
         ...(payload.stops && payload.stops.length > 0
           ? {
-              stops: {
-                create: payload.stops.map((stop) => ({
-                  sequence: stop.sequence,
-                  lat: stop.lat,
-                  lng: stop.lng,
-                  address: stop.address,
-                  status: "PENDING",
-                })),
-              },
-            }
+            stops: {
+              create: payload.stops.map((stop) => ({
+                sequence: stop.sequence,
+                lat: stop.lat,
+                lng: stop.lng,
+                address: stop.address,
+                status: "PENDING",
+              })),
+            },
+          }
           : {}),
       },
       include: {
@@ -304,84 +304,84 @@ const makeOffer = async (
     });
 
     const driverDetails = await prisma.driver.findUnique({
-        where: { id: payload.driverId },
-        include: {
-          user: {
-            select: {
-              firstName: true,
-              middleName: true,
-              lastName: true,
-              profileImage: true,
-              createdAt: true,
-            },
+      where: { id: payload.driverId },
+      include: {
+        user: {
+          select: {
+            firstName: true,
+            middleName: true,
+            lastName: true,
+            profileImage: true,
+            createdAt: true,
           },
-          registration: {
-            include: {
-              personalInfo: true,
-            },
-          },
-          rideRatings: { select: { rating: true } },
-          hiringRatings: { select: { rating: true } },
-          deliveryRatings: { select: { rating: true } },
-          freightRatings: { select: { rating: true } },
         },
-      });
+        registration: {
+          include: {
+            personalInfo: true,
+          },
+        },
+        rideRatings: { select: { rating: true } },
+        hiringRatings: { select: { rating: true } },
+        deliveryRatings: { select: { rating: true } },
+        freightRatings: { select: { rating: true } },
+      },
+    });
 
-      let averageRating = 0;
-      let experience = "Less than 1 year";
+    let averageRating = 0;
+    let experience = "Less than 1 year";
 
-      if (driverDetails) {
-        const allRatings = [
-          ...driverDetails.rideRatings.map((r) => r.rating),
-          ...driverDetails.hiringRatings.map((r) => r.rating),
-          ...driverDetails.deliveryRatings.map((r) => r.rating),
-          ...driverDetails.freightRatings.map((r) => r.rating),
-        ];
+    if (driverDetails) {
+      const allRatings = [
+        ...driverDetails.rideRatings.map((r) => r.rating),
+        ...driverDetails.hiringRatings.map((r) => r.rating),
+        ...driverDetails.deliveryRatings.map((r) => r.rating),
+        ...driverDetails.freightRatings.map((r) => r.rating),
+      ];
 
-        averageRating =
-          allRatings.length > 0
-            ? parseFloat(
-                (allRatings.reduce((sum, val) => sum + val, 0) / allRatings.length).toFixed(1)
-              )
-            : 0; // Default if no ratings
+      averageRating =
+        allRatings.length > 0
+          ? parseFloat(
+            (allRatings.reduce((sum, val) => sum + val, 0) / allRatings.length).toFixed(1)
+          )
+          : 0; // Default if no ratings
 
-        if (driverDetails.registration?.personalInfo?.experience) {
-          experience = driverDetails.registration.personalInfo.experience;
-        } else {
-          const joinedAt = driverDetails.user?.createdAt || driverDetails.createdAt;
-          const diffMs = new Date().getTime() - new Date(joinedAt).getTime();
-          const diffYears = Math.floor(diffMs / (1000 * 60 * 60 * 24 * 365));
-          if (diffYears > 0) {
-            experience = `${diffYears} year${diffYears > 1 ? "s" : ""}`;
-          }
+      if (driverDetails.registration?.personalInfo?.experience) {
+        experience = driverDetails.registration.personalInfo.experience;
+      } else {
+        const joinedAt = driverDetails.user?.createdAt || driverDetails.createdAt;
+        const diffMs = new Date().getTime() - new Date(joinedAt).getTime();
+        const diffYears = Math.floor(diffMs / (1000 * 60 * 60 * 24 * 365));
+        if (diffYears > 0) {
+          experience = `${diffYears} year${diffYears > 1 ? "s" : ""}`;
         }
       }
+    }
 
-      // PUSH real-time socket event to the User
-      emitToUser(hiring.userId, "new-hiring-offer", {
-        success: true,
-        offer: offer,
-        driver: driverDetails ? {
-          firstName: driverDetails.user?.firstName,
-          middleName: driverDetails.user?.middleName,
-          lastName: driverDetails.user?.lastName,
-          profileImage: driverDetails.user?.profileImage,
-          averageRating,
-          experience,
-        } : null,
-        message: `New offer received: ₦${payload.dailyRate}/day`,
+    // PUSH real-time socket event to the User
+    emitToUser(hiring.userId, "new-hiring-offer", {
+      success: true,
+      offer: offer,
+      driver: driverDetails ? {
+        firstName: driverDetails.user?.firstName,
+        middleName: driverDetails.user?.middleName,
+        lastName: driverDetails.user?.lastName,
+        profileImage: driverDetails.user?.profileImage,
+        averageRating,
+        experience,
+      } : null,
+      message: `New offer received: ₦${payload.dailyRate}/day`,
+      hiringId: payload.hiringId,
+    });
+
+    await NotificationService.sendSingleNotification(
+      payload.driverId,
+      hiring.userId,
+      {
+        title: "New Hiring Offer",
+        body: `A driver has made an offer of ₦${payload.dailyRate}/day`,
         hiringId: payload.hiringId,
-      });
-
-      await NotificationService.sendSingleNotification(
-        payload.driverId,
-        hiring.userId,
-        {
-          title: "New Hiring Offer",
-          body: `A driver has made an offer of ₦${payload.dailyRate}/day`,
-          hiringId: payload.hiringId,
-        },
-      );
+      },
+    );
 
     return offer;
   } catch (error) {
@@ -640,9 +640,9 @@ const getHiringTracking = async (hiringId: string, userId: string) => {
       status: hiring.requestStatus,
       currentLocation: hiring.hiredDriverId
         ? {
-            lat: hiring.pickupLat,
-            lng: hiring.pickupLng,
-          }
+          lat: hiring.pickupLat,
+          lng: hiring.pickupLng,
+        }
         : undefined,
       driver: hiring.hiredDriver
         ? {
@@ -857,10 +857,10 @@ const driverArrived = async (
     });
 
     // PUSH real-time socket event to the User
-      emitToUser(hiring.userId, "driver-arrived", {
-        success: true,
-        message: `Driver has arrived at the pickup location.`,  
-      });
+    emitToUser(hiring.userId, "driver-arrived", {
+      success: true,
+      message: `Driver has arrived at the pickup location.`,
+    });
 
     return updatedHiring;
   } catch (error) {
@@ -908,10 +908,10 @@ const startRide = async (
     });
 
     // PUSH real-time socket event to the User
-      emitToUser(hiring.userId, "ride-started", {
-        success: true,
-        message: `Driver has started the ride.`,
-      });
+    emitToUser(hiring.userId, "ride-started", {
+      success: true,
+      message: `Driver has started the ride.`,
+    });
 
     return updatedHiring;
   } catch (error) {
@@ -955,11 +955,11 @@ const driverCompleteRide = async (
     });
 
     // PUSH real-time socket event to the User
-      emitToUser(hiring.userId, "ride-completed", {
-        success: true,
-        "ride-status": true,
-        message: `Driver has completed the ride.`,
-      });
+    emitToUser(hiring.userId, "ride-completed", {
+      success: true,
+      "ride-status": true,
+      message: `Driver has completed the ride.`,
+    });
 
     return updatedHiring;
   } catch (error) {
@@ -1002,12 +1002,12 @@ const userCompleteRide = async (
     });
 
     // PUSH real-time socket event to the Driver
-      emitToDriver(hiring.hiredDriverId || "", "ride-completed", {
-        success: true,
-        "ride-status": true,
-        "payment-status": hiring.paymentStatus,
-        message: `User has completed the ride.`,
-      });
+    emitToDriver(hiring.hiredDriverId || "", "ride-completed", {
+      success: true,
+      "ride-status": true,
+      "payment-status": hiring.paymentStatus,
+      message: `User has completed the ride.`,
+    });
 
 
     return updatedHiring;
@@ -1052,10 +1052,10 @@ const paymentCompleted = async (
     });
 
     // PUSH real-time socket event to the User
-      emitToUser(hiring.userId, "driver-completed", {
-        success: true,
-        message: `Driver has completed the ride.`,
-      });
+    emitToUser(hiring.userId, "driver-completed", {
+      success: true,
+      message: `Driver has completed the ride.`,
+    });
 
     return updatedHiring;
   } catch (error) {
@@ -1090,6 +1090,8 @@ const incrementViewRequest = async (hiringId: string) => {
       },
       select: { id: true, viewRequests: true, userId: true },
     });
+
+    console.log('userId for socket event:', existingHiring.userId);
 
     emitToUser(existingHiring.userId, "new-view-request", {
       hiringId: updatedHiring.id,

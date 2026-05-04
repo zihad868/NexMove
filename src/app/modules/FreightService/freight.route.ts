@@ -191,4 +191,14 @@ router.post(
   FreightController.driverConfirmPayment,
 )
 
+/**
+ * PATCH /api/v1/freight/:freightId/view-request
+ * Increment view request counter
+ */
+router.patch(
+  "/:freightId/view-request",
+  authMiddleware(),
+  FreightController.incrementViewRequest,
+)
+
 export const freightRoutes = router

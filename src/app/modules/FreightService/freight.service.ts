@@ -928,6 +928,43 @@ const driverConfirmPayment = async (
   return updated
 }
 
+const incrementViewRequest = async (freightId: string) => {
+  try {
+    const existingFreight = await prisma.freightDelivery.findUnique({
+      where: { id: freightId },
+      select: { viewRequests: true, userId: true },
+    });
+
+    if (!existingFreight) {
+      throw new ApiError(404, "Freight request not found");
+    }
+
+    const currentViews = existingFreight.viewRequests || 0;
+    const newViews = currentViews + 1;
+
+    const updatedFreight = await prisma.freightDelivery.update({
+      where: { id: freightId },
+      data: {
+        viewRequests: newViews,
+      },
+      select: { id: true, viewRequests: true, userId: true },
+    });
+
+    emitToUser(existingFreight.userId, "view-freight-request", {
+      freightId: updatedFreight.id,
+      viewRequests: updatedFreight.viewRequests,
+    });
+
+    return updatedFreight;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(
+      400,
+      `Failed to update view request: ${(error as Error).message}`,
+    );
+  }
+};
+
 export const FreightService = {
   getVehicleMultiplier,
   generateDeliveryPin,
@@ -947,4 +984,5 @@ export const FreightService = {
   arriveFreight,
   userCompleteFreight,
   driverConfirmPayment,
+  incrementViewRequest,
 }
