@@ -215,10 +215,57 @@ const cancelCarRentByUser = async (
   return result;
 };
 
+const createRating = async (userId: string, data: any) => {
+  const { carRentId, rating, comment, tags } = data;
+
+  // Check if car rent exists
+  const carRent = await prisma.carRent.findUnique({
+    where: { id: carRentId },
+    include: { vehicle: true },
+  });
+
+  if (!carRent) {
+    throw new ApiError(httpStatus.NOT_FOUND, 'Car rental not found');
+  }
+
+  if (carRent.userId !== userId) {
+    throw new ApiError(httpStatus.FORBIDDEN, 'Unauthorized to rate this rental');
+  }
+
+  // Check if already rated
+  const isRated = await prisma.carRentRating.findUnique({
+    where: { carRentId },
+  });
+
+  if (isRated) {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'You have already rated this rental');
+  }
+
+  const result = await prisma.carRentRating.create({
+    data: {
+      carRentId,
+      userId,
+      vehicleId: carRent.vehicleId,
+      companyId: carRent.vehicle.companyId,
+      rating,
+      comment,
+      tags,
+    },
+    include: {
+      user: true,
+      vehicle: true,
+      company: true,
+    },
+  });
+
+  return result;
+};
+
 export const CarRentService = {
   applyCarRent,
   getAllCarRentals,
   getSingleCarRent,
   updateCarRentStatus,
   cancelCarRentByUser,
+  createRating,
 };

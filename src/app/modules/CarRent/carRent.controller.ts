@@ -75,6 +75,16 @@ const adminCancelCarRent = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const createRating = catchAsync(async (req: Request, res: Response) => {
+  const user = (req as any).user;
+  const result = await CarRentService.createRating(user.userId, req.body);
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: 'Rating submitted successfully',
+    data: result,
+  });
+});
+
 export const CarRentController = {
   applyCarRent,
   getAllCarRentals,
@@ -82,4 +92,5 @@ export const CarRentController = {
   updateCarRentStatus,
   cancelCarRentByUser,
   adminCancelCarRent,
+  createRating,
 };

@@ -76,13 +76,57 @@ const getAllVehicles = async (
   };
 };
 
-const getSingleVehicle = async (id: string): Promise<Vehicle | null> => {
-  const result = await prisma.vehicle.findUnique({
+const getSingleVehicle = async (id: string): Promise<any | null> => {
+  const vehicle = await prisma.vehicle.findUnique({
     where: {
       id,
     },
+    include: {
+      company: {
+        include: {
+          ratings: {
+            orderBy: {
+              createdAt: 'desc',
+            },
+            take: 3,
+            include: {
+              user: {
+                select: {
+                  firstName: true,
+                  lastName: true,
+                  profileImage: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
   });
-  return result;
+
+  if (!vehicle) return null;
+
+  // Calculate average rating for the company
+  const aggregateResult = await prisma.carRentRating.aggregate({
+    where: {
+      companyId: vehicle.companyId,
+    },
+    _avg: {
+      rating: true,
+    },
+    _count: {
+      rating: true,
+    },
+  });
+
+  return {
+    ...vehicle,
+    company: {
+      ...vehicle?.company,
+      avgRating: aggregateResult._avg.rating || 0,
+      totalRatings: aggregateResult._count.rating,
+    },
+  };
 };
 
 const updateVehicle = async (

@@ -27,6 +27,12 @@ router.patch(
   CarRentController.cancelCarRentByUser,
 );
 
+router.post(
+  '/rating',
+  auth(UserRole.USER, UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  CarRentController.createRating,
+);
+
 // Admin Routes
 router.get(
   '/all',
