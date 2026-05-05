@@ -66,7 +66,7 @@ router.post(
 // PATCH /api/v1/courier/:deliveryId/view-request — Increment view request
 router.patch(
   "/:deliveryId/view-request",
-  auth(UserRole.USER),
+  auth(),
   CourierController.incrementViewRequest,
 );
 
