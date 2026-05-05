@@ -11,4 +11,5 @@ export const vehicleSearchableFields: string[] = [
   'carModel',
   'licencePlateNumber',
   'vehicleType',
+  'VIN',
 ];
