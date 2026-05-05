@@ -1041,45 +1041,45 @@ model Craft {
 }
 
 model Vehicle {
-  id                   String   @id @default(auto()) @map("_id") @db.ObjectId
-  carBrand             String
-  carModel             String
-  yearOfManufature     Int
-  VIN                  String   @unique
-  licencePlateNumber   String   @unique
-  vehicleType          String
-  transsmissionType    String
-  fuelType             String
-  seatingCapacity      Int
-  cargoSpace           String
-  rentalperDay         Float
-  minimumRentalDuraton Int
-  lateReturnFee        Float
-  securityDeposit      Float
-  avalibilityStatus    Boolean  @default(true)
-  Extrafeature         String[] @default([])
-  thumbnail            String
-  content              String
-  vehiclePictures      String[] @default([])
-  performanceContent   String
-  performancePictures  String[] @default([])
-  functionalityContent String
+  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
+  carBrand              String
+  carModel              String
+  yearOfManufature      Int
+  VIN                   String   @unique
+  licencePlateNumber    String   @unique
+  vehicleType           String
+  transsmissionType     String
+  fuelType              String
+  seatingCapacity       Int
+  cargoSpace            String
+  rentalperDay          Float
+  minimumRentalDuraton  Int
+  lateReturnFee         Float
+  securityDeposit       Float
+  avalibilityStatus     Boolean  @default(true)
+  Extrafeature          String[] @default([])
+  thumbnail             String
+  content               String
+  vehiclePictures       String[] @default([])
+  performanceContent    String
+  performancePictures   String[] @default([])
+  functionalityContent  String
   functionalityPictures String[] @default([])
-  
-  // Add-ons Prices
-  childSeatPrice       Float?   @default(0)
-  dashCamPrice         Float?   @default(0)
-  cleaningFee          Float?   @default(0)
-  petFriendlyFee       Float?   @default(0)
-  
-  childSeatDescription       String?
-  dashCamDescription         String?
-  cleaningDescription        String?
-  petFriendlyDescription     String?
 
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
-  carRentals           CarRent[]
+  // Add-ons Prices
+  childSeatPrice Float? @default(0)
+  dashCamPrice   Float? @default(0)
+  cleaningFee    Float? @default(0)
+  petFriendlyFee Float? @default(0)
+
+  childSeatDescription   String?
+  dashCamDescription     String?
+  cleaningDescription    String?
+  petFriendlyDescription String?
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  carRentals CarRent[]
 
   @@map("Vehicles")
 }
@@ -1099,18 +1099,18 @@ model CarRent {
   returnDate    DateTime
 
   // Add-ons Selection
-  hasChildSeat     Boolean @default(false)
-  hasDashCam       Boolean @default(false)
-  hasCleaning      Boolean @default(false)
-  hasPetFriendly   Boolean @default(false)
+  hasChildSeat   Boolean @default(false)
+  hasDashCam     Boolean @default(false)
+  hasCleaning    Boolean @default(false)
+  hasPetFriendly Boolean @default(false)
 
   // Pricing
-  basePrice     Float?
-  addOnsPrice   Float?
-  totalPrice    Float?
+  basePrice   Float?
+  addOnsPrice Float?
+  totalPrice  Float?
 
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1123,4 +1123,5 @@ enum CarRentStatus {
   ACCEPTED
   REJECTED
   CANCELLED
+  COMPLETED
 }

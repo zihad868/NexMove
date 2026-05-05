@@ -3,6 +3,7 @@ export type ICarRentFilterRequest = {
   requestStatus?: string;
   vehicleId?: string;
   userId?: string;
+  filterType?: string;
 };
 
 export type ICarRent = {

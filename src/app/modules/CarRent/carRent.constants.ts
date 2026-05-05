@@ -3,6 +3,7 @@ export const carRentFilterableFields: string[] = [
   'requestStatus',
   'vehicleId',
   'userId',
+  'filterType',
 ];
 
 export const carRentSearchableFields: string[] = [

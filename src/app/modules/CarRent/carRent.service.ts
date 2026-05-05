@@ -58,8 +58,7 @@ const getAllCarRentals = async (
   options: IPaginationOptions,
 ) => {
   const { limit, page, skip } = paginationHelper.calculatePagination(options);
-  const { searchTerm, ...filterData } = filters;
-
+  const { searchTerm, filterType, ...filterData } = filters;
   const andConditions = [];
 
   if (searchTerm) {
@@ -71,6 +70,25 @@ const getAllCarRentals = async (
         },
       })),
     });
+  }
+
+  if (filterType) {
+    const now = new Date();
+    if (filterType === 'Ongoing') {
+      andConditions.push({
+        requestStatus: CarRentStatus.ACCEPTED,
+      });
+    } else if (filterType === 'Upcoming') {
+      andConditions.push({
+        requestStatus: { in: [CarRentStatus.PENDING] },
+      });
+    } else if (filterType === 'Past') {
+      andConditions.push({
+        OR: [
+          { requestStatus: { in: [CarRentStatus.CANCELLED, CarRentStatus.REJECTED, CarRentStatus.COMPLETED] } },
+        ],
+      });
+    }
   }
 
   if (Object.keys(filterData).length > 0) {
