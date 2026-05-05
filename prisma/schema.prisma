@@ -1065,6 +1065,18 @@ model Vehicle {
   performancePictures  String[] @default([])
   functionalityContent String
   functionalityPictures String[] @default([])
+  
+  // Add-ons Prices
+  childSeatPrice       Float?   @default(0)
+  dashCamPrice         Float?   @default(0)
+  cleaningFee          Float?   @default(0)
+  petFriendlyFee       Float?   @default(0)
+  
+  childSeatDescription       String?
+  dashCamDescription         String?
+  cleaningDescription        String?
+  petFriendlyDescription     String?
+
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
   carRentals           CarRent[]
@@ -1085,6 +1097,18 @@ model CarRent {
   returnAdress  String?
   pickupDate    DateTime
   returnDate    DateTime
+
+  // Add-ons Selection
+  hasChildSeat     Boolean @default(false)
+  hasDashCam       Boolean @default(false)
+  hasCleaning      Boolean @default(false)
+  hasPetFriendly   Boolean @default(false)
+
+  // Pricing
+  basePrice     Float?
+  addOnsPrice   Float?
+  totalPrice    Float?
+
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
 

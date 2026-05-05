@@ -25,6 +25,10 @@ const create = z.object({
     returnDate: z.string({
       required_error: 'Return date is required',
     }),
+    hasChildSeat: z.boolean().optional(),
+    hasDashCam: z.boolean().optional(),
+    hasCleaning: z.boolean().optional(),
+    hasPetFriendly: z.boolean().optional(),
   }),
 });
 

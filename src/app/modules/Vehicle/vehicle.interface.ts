@@ -31,6 +31,14 @@ export type IVehicle = {
   performancePictures: string[];
   functionalityContent: string;
   functionalityPictures: string[];
+  childSeatPrice?: number;
+  dashCamPrice?: number;
+  cleaningFee?: number;
+  petFriendlyFee?: number;
+  childSeatDescription?: string;
+  dashCamDescription?: string;
+  cleaningDescription?: string;
+  petFriendlyDescription?: string;
   createdAt: Date;
   updatedAt: Date;
 };

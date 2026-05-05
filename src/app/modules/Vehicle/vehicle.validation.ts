@@ -59,6 +59,10 @@ const create = z.object({
       required_error: 'Functionality content is required',
     }),
     functionalityPictures: z.array(z.string()).optional(),
+    childSeatPrice: z.number().optional(),
+    dashCamPrice: z.number().optional(),
+    cleaningFee: z.number().optional(),
+    petFriendlyFee: z.number().optional(),
   }),
 });
 
@@ -87,6 +91,10 @@ const update = z.object({
     performancePictures: z.array(z.string()).optional(),
     functionalityContent: z.string().optional(),
     functionalityPictures: z.array(z.string()).optional(),
+    childSeatPrice: z.number().optional(),
+    dashCamPrice: z.number().optional(),
+    cleaningFee: z.number().optional(),
+    petFriendlyFee: z.number().optional(),
   }),
 });
 

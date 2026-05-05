@@ -17,11 +17,32 @@ const applyCarRent = async (userId: string, data: CarRent): Promise<CarRent> => 
     throw new ApiError(httpStatus.NOT_FOUND, 'Vehicle not found');
   }
 
+  // Calculate duration in days
+  const start = new Date(data.pickupDate);
+  const end = new Date(data.returnDate);
+  const diffTime = Math.abs(end.getTime() - start.getTime());
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) || 1;
+
+  // Calculate Base Price
+  const basePrice = (vehicle.rentalperDay || 0) * diffDays;
+
+  // Calculate Add-ons Price
+  let addOnsPrice = 0;
+  if (data.hasChildSeat) addOnsPrice += vehicle.childSeatPrice || 0;
+  if (data.hasDashCam) addOnsPrice += vehicle.dashCamPrice || 0;
+  if (data.hasCleaning) addOnsPrice += vehicle.cleaningFee || 0;
+  if (data.hasPetFriendly) addOnsPrice += vehicle.petFriendlyFee || 0;
+
+  const totalPrice = basePrice + addOnsPrice;
+
   // Create rental request
   const result = await prisma.carRent.create({
     data: {
       ...data,
       userId,
+      basePrice,
+      addOnsPrice,
+      totalPrice,
       requestStatus: CarRentStatus.PENDING,
     },
     include: {
