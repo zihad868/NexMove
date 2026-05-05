@@ -15,6 +15,7 @@ import { ArtisanRoutes } from "../modules/Artisan/artisan.route";
 import { CraftRoutes } from "../modules/Craft/craft.route";
 import { VehicleRoutes } from "../modules/Vehicle/vehicle.route";
 import { CarRentRoutes } from "../modules/CarRent/carRent.route";
+import { CompanyRoutes } from "../modules/Company/company.route";
 
 const router = express.Router();
 
@@ -82,6 +83,10 @@ const moduleRoutes = [
   {
     path: "/car-rent",
     route: CarRentRoutes,
+  },
+  {
+    path: "/companies",
+    route: CompanyRoutes,
   },
 ];
 
