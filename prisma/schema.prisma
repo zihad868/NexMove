@@ -8,19 +8,20 @@ datasource db {
 }
 
 model User {
-  id                  String  @id @default(auto()) @map("_id") @db.ObjectId
-  firstName           String?
-  middleName          String?
-  lastName            String?
-  email               String  @unique
-  phoneNumber         String?
-  profileImage        String?
-  password            String?
-  isVerified          Boolean @default(false)
-  needsPasswordChange Boolean @default(false)
-  customerId          String? // Stripe Customer ID
-  fcmToken            String?
-  isPhoneVerified     Boolean @default(false)
+  id                     String  @id @default(auto()) @map("_id") @db.ObjectId
+  firstName              String?
+  middleName             String?
+  lastName               String?
+  email                  String  @unique
+  phoneNumber            String?
+  profileImage           String?
+  password               String?
+  isVerified             Boolean @default(false)
+  needsPasswordChange    Boolean @default(false)
+  customerId             String? // Stripe Customer ID
+  fcmToken               String?
+  isPhoneVerified        Boolean @default(false)
+  completeRentCarProfile Boolean @default(false)
 
   role      UserRole   @default(USER)
   status    UserStatus @default(ACTIVE)
@@ -28,6 +29,7 @@ model User {
   updatedAt DateTime   @updatedAt
 
   Driver            Driver?
+  company           Company?
   receiverDetails   Notifications[]   @relation("receiverDetails")
   rides             Ride[]            @relation("UserRides")
   deliveries        CourierDelivery[] @relation("UserDeliveries")
@@ -119,6 +121,26 @@ model DriverRegistration {
   driver Driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
 
   @@map("DriverRegistrations")
+}
+
+model Company {
+  id                         String             @id @default(auto()) @map("_id") @db.ObjectId
+  userId                     String             @unique @map("user_id") @db.ObjectId
+  companyName                String
+  companyEmail               String
+  companyPhone               String
+  businessRegistrationNumber String
+  fullAddress                String
+  city                       String
+  postalCode                 String
+  country                    String
+  status                     RegistrationStatus @default(PENDING)
+  createdAt                  DateTime           @default(now())
+  updatedAt                  DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("Companies")
 }
 
 model DriverPersonalInfo {
@@ -366,6 +388,7 @@ enum UserRole {
   DRIVER
   SUPER_ADMIN
   ADMIN
+  COMPANY
 }
 
 enum UserStatus {
