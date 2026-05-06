@@ -252,8 +252,7 @@ const updateUserIntoDb = async (payload: User, id: string) => {
 
 
 const switchDriverRole = async (
-  userId: string,
-  role: keyof typeof DriverRegistrationRole | null
+  userId: string
 ) => {
   // 1. find driver
   const driver = await prisma.driver.findUnique({
@@ -265,31 +264,17 @@ const switchDriverRole = async (
     throw new ApiError(httpStatus.NOT_FOUND, "Driver not found");
   }
 
-  // 2. validate role
-  const validRoles = [
-    "RIDE_SERVICE",
-    "COURIER_SERVICE",
-    "HIRE_DRIVER",
-    "RENT_A_CAR_DRIVER",
-    "FREIGHT_SERVICE",
-    "ARTISAN",
-  ];
-
-  if (role && !validRoles.includes(role)) {
-    throw new ApiError(httpStatus.BAD_REQUEST, "Invalid role");
-  }
-
   // 3. update OR create registration
   const result = await prisma.driverRegistration.upsert({
     where: {
       driverId: driver.id,
     },
     update: {
-      registrationRole: role,
+      registrationRole: "USER",
     },
     create: {
       driverId: driver.id,
-      registrationRole: role,
+      registrationRole: "USER",
     },
     select: {
       id: true,

@@ -85,9 +85,8 @@ const updateUser = catchAsync(async (req: Request, res: Response) => {
 
 const switchRole = catchAsync(async (req: Request, res: Response) => {
   const userId = req.user.id; // from auth middleware
-  const { role } = req.body;
 
-  const result = await userService.switchDriverRole(userId, role);
+  const result = await userService.switchDriverRole(userId);
 
   sendResponse(res, {
     statusCode: httpStatus.OK,

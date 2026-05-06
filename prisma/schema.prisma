@@ -449,6 +449,7 @@ enum DriverRegistrationRole {
   RENT_A_CAR_DRIVER
   FREIGHT_SERVICE
   ARTISAN
+  USER
 }
 
 enum RegistrationStatus {
