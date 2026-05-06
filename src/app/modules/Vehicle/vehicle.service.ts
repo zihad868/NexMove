@@ -1,13 +1,33 @@
 import { Prisma, Vehicle } from '@prisma/client';
+import ApiError from '../../../errors/ApiErrors';
+import httpStatus from 'http-status';
 import prisma from '../../../shared/prisma';
 import { IPaginationOptions } from '../../../interfaces/paginations';
 import { IVehicleFilterRequest } from './vehicle.interface';
 import { vehicleSearchableFields } from './vehicle.constants';
 import { paginationHelper } from '../../../helpers/paginationHelper';
 
-const createVehicle = async (data: Vehicle): Promise<Vehicle> => {
+const createVehicle = async (
+  userId: string,
+  data: Omit<Vehicle, 'id' | 'companyId' | 'createdAt' | 'updatedAt' | 'avalibilityStatus'>,
+): Promise<Vehicle> => {
+  // Look up the company that belongs to the authenticated user
+  const company = await prisma.company.findUnique({
+    where: { userId },
+  });
+
+  if (!company) {
+    throw new ApiError(
+      httpStatus.BAD_REQUEST,
+      'No company found for this user. Please register a company first.',
+    );
+  }
+
   const result = await prisma.vehicle.create({
-    data,
+    data: {
+      ...data,
+      companyId: company.id,
+    },
   });
   return result;
 };

@@ -65,7 +65,8 @@ const createVehicle = catchAsync(async (req: Request, res: Response) => {
     vehicleData.thumbnail = url;
   }
 
-  const result = await VehicleService.createVehicle(vehicleData);
+  const userId = (req as any).user?.id;
+  const result = await VehicleService.createVehicle(userId, vehicleData);
   sendResponse(res, {
     statusCode: httpStatus.OK,
     message: 'Vehicle created successfully',

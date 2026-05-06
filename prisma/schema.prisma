@@ -89,9 +89,9 @@ model DriverRegistration {
   driverId String @unique @map("driver_id") @db.ObjectId
 
   // Registration metadata
-  registrationRole DriverRegistrationRole @default(RIDE_SERVICE)
-  status           RegistrationStatus     @default(PENDING)
-  currentStep      RegistrationStep       @default(PERSONAL_INFO)
+  registrationRole DriverRegistrationRole? @default(RIDE_SERVICE)
+  status           RegistrationStatus      @default(PENDING)
+  currentStep      RegistrationStep        @default(PERSONAL_INFO)
 
   // Personal Information Step
   personalInfo DriverPersonalInfo?
@@ -1107,8 +1107,8 @@ model Vehicle {
 
   companyId String @map("company_id") @db.ObjectId
 
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
   carRentals CarRent[]
   ratings    CarRentRating[]
   company    Company         @relation(fields: [companyId], references: [id])
