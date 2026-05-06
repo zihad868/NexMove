@@ -7,13 +7,99 @@ import { CarRentalDashboardService } from "./carRentalDashboard.service"
 
 const getReviews = catchAsync(async (req: Request, res: Response) => {
   const options = pick(req.query, ["limit", "page", "sortBy", "sortOrder"])
-  const result = await CarRentalDashboardService.getReviewsFromDB(options)
+  const result = await CarRentalDashboardService.getReviewsFromDB(
+    req.user.id,
+    req.user.role,
+    options,
+  )
 
   sendResponse(res, {
     statusCode: httpStatus.OK,
     message: "Car rent reviews retrieved successfully",
     meta: result.meta,
     data: result.data,
+  })
+})
+
+const getMyVehicles = catchAsync(async (req: Request, res: Response) => {
+  const options = pick(req.query, ["limit", "page", "sortBy", "sortOrder"])
+  const result = await CarRentalDashboardService.getMyVehiclesFromDB(
+    req.user.id,
+    req.user.role,
+    options,
+  )
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "My vehicles retrieved successfully",
+    meta: result.meta,
+    data: {
+      stats: result.stats,
+      vehicles: result.data,
+    },
+  })
+})
+
+const updateVehicleStatus = catchAsync(async (req: Request, res: Response) => {
+  const { vehicleId } = req.params
+  const result = await CarRentalDashboardService.updateVehicleStatusIntoDB(
+    req.user.id,
+    req.user.role,
+    vehicleId,
+    req.body,
+  )
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Vehicle status updated successfully",
+    data: result,
+  })
+})
+
+const getTopEarningVehicles = catchAsync(
+  async (req: Request, res: Response) => {
+    const result = await CarRentalDashboardService.getTopEarningVehiclesFromDB(
+      req.user.id,
+      req.user.role,
+    )
+
+    sendResponse(res, {
+      statusCode: httpStatus.OK,
+      message: "Top earning vehicles retrieved successfully",
+      data: result,
+    })
+  },
+)
+
+const getBookings = catchAsync(async (req: Request, res: Response) => {
+  const options = pick(req.query, ["limit", "page", "sortBy", "sortOrder"])
+  const result = await CarRentalDashboardService.getBookingsFromDB(
+    req.user.id,
+    req.user.role,
+    options,
+  )
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Car rental bookings retrieved successfully",
+    meta: result.meta,
+    data: result.data,
+  })
+})
+
+const updateBookingStatus = catchAsync(async (req: Request, res: Response) => {
+  const { bookingId } = req.params
+  const result = await CarRentalDashboardService.updateBookingStatusIntoDB(
+    req.user.id,
+    req.user.role,
+    bookingId,
+    req.body,
+  )
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Booking status updated successfully",
+    data: result,
   })
 })
 
@@ -24,6 +110,7 @@ const replayReview = catchAsync(async (req: Request, res: Response) => {
   const result = await CarRentalDashboardService.replayReviewIntoDB(
     reviewId,
     adminId,
+    req.user.role,
     req.body,
   )
 
@@ -36,5 +123,10 @@ const replayReview = catchAsync(async (req: Request, res: Response) => {
 
 export const CarRentalDashboardController = {
   getReviews,
+  getMyVehicles,
+  updateVehicleStatus,
+  getTopEarningVehicles,
+  getBookings,
+  updateBookingStatus,
   replayReview,
 }

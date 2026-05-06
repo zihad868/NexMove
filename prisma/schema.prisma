@@ -1072,12 +1072,12 @@ model Craft {
 }
 
 model Vehicle {
-  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
+  id                    String    @id @default(auto()) @map("_id") @db.ObjectId
   carBrand              String
   carModel              String
   yearOfManufature      Int
-  VIN                   String   @unique
-  licencePlateNumber    String   @unique
+  VIN                   String    @unique
+  licencePlateNumber    String    @unique
   vehicleType           String
   transsmissionType     String
   fuelType              String
@@ -1087,15 +1087,16 @@ model Vehicle {
   minimumRentalDuraton  Int
   lateReturnFee         Float
   securityDeposit       Float
-  avalibilityStatus     Boolean  @default(true)
-  Extrafeature          String[] @default([])
+  avalibilityStatus     Boolean   @default(true)
+  Extrafeature          String[]  @default([])
   thumbnail             String
   content               String
-  vehiclePictures       String[] @default([])
+  vehiclePictures       String[]  @default([])
   performanceContent    String
-  performancePictures   String[] @default([])
+  performancePictures   String[]  @default([])
   functionalityContent  String
-  functionalityPictures String[] @default([])
+  functionalityPictures String[]  @default([])
+  carStatus             CarStatus @default(AVAILABLE)
 
   // Add-ons Prices
   childSeatPrice Float? @default(0)
@@ -1117,6 +1118,12 @@ model Vehicle {
   company    Company         @relation(fields: [companyId], references: [id])
 
   @@map("Vehicles")
+}
+
+enum CarStatus {
+  AVAILABLE
+  RENTED
+  MAINTENANCE
 }
 
 model CarRent {
