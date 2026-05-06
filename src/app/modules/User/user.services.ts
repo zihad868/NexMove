@@ -265,15 +265,11 @@ const switchDriverRole = async (
   }
 
   // 3. update OR create registration
-  const result = await prisma.driverRegistration.upsert({
+  const result = await prisma.driverRegistration.update({
     where: {
-      driverId: driver.id,
+      driverId: driver.id
     },
-    update: {
-      registrationRole: "USER",
-    },
-    create: {
-      driverId: driver.id,
+    data: {
       registrationRole: "USER",
     },
     select: {
@@ -281,9 +277,9 @@ const switchDriverRole = async (
       driverId: true,
       registrationRole: true,
       status: true,
-      updatedAt: true,
+      currentStep: true,
     },
-  });
+  })
 
   return result;
 };
