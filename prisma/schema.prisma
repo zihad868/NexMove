@@ -28,22 +28,24 @@ model User {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
-  Driver            Driver?
-  company           Company?
-  receiverDetails   Notifications[]   @relation("receiverDetails")
-  rides             Ride[]            @relation("UserRides")
-  deliveries        CourierDelivery[] @relation("UserDeliveries")
-  deliveryRatings   DeliveryRating[]  @relation("UserDeliveryRatings")
-  freightDeliveries FreightDelivery[] @relation("UserFreightDeliveries")
-  freightRatings    FreightRating[]   @relation("UserFreightRatings")
-  driverHirings     DriverHiring[]    @relation("UserHirings")
-  hiringRatings     HiringRating[]    @relation("UserHiringRatings")
-  sentMessages      Message[]         @relation("SentMessages")
-  receivedMessages  Message[]         @relation("ReceivedMessages")
-  rideRatings       RideRating[]      @relation("UserRideRatings")
-  Otp               Otp[]
-  carRentals        CarRent[]
-  carRentRatings    CarRentRating[]
+  Driver                         Driver?
+  company                        Company?
+  receiverDetails                Notifications[]      @relation("receiverDetails")
+  rides                          Ride[]               @relation("UserRides")
+  deliveries                     CourierDelivery[]    @relation("UserDeliveries")
+  deliveryRatings                DeliveryRating[]     @relation("UserDeliveryRatings")
+  freightDeliveries              FreightDelivery[]    @relation("UserFreightDeliveries")
+  freightRatings                 FreightRating[]      @relation("UserFreightRatings")
+  driverHirings                  DriverHiring[]       @relation("UserHirings")
+  hiringRatings                  HiringRating[]       @relation("UserHiringRatings")
+  sentMessages                   Message[]            @relation("SentMessages")
+  receivedMessages               Message[]            @relation("ReceivedMessages")
+  rideRatings                    RideRating[]         @relation("UserRideRatings")
+  Otp                            Otp[]
+  carRentals                     CarRent[]
+  carRentRatings                 CarRentRating[]
+  carRentalDashboardReplies      CarRentalDashboard[] @relation("CarRentalDashboardReplyReceiver")
+  adminCarRentalDashboardReplies CarRentalDashboard[] @relation("CarRentalDashboardReplyAdmin")
 
   @@map("Users")
 }
@@ -1168,12 +1170,31 @@ model CarRentRating {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  carRent CarRent @relation(fields: [carRentId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  carRent            CarRent             @relation(fields: [carRentId], references: [id], onDelete: Cascade)
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicle            Vehicle             @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  company            Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  carRentalDashboard CarRentalDashboard?
 
   @@map("CarRentRatings")
+}
+
+model CarRentalDashboard {
+  id              String  @id @default(auto()) @map("_id") @db.ObjectId
+  carRentRatingId String  @unique @map("car_rent_rating_id") @db.ObjectId
+  userId          String  @map("user_id") @db.ObjectId
+  adminId         String? @map("admin_id") @db.ObjectId
+
+  replay String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  carRentRating CarRentRating @relation(fields: [carRentRatingId], references: [id], onDelete: Cascade)
+  user          User          @relation("CarRentalDashboardReplyReceiver", fields: [userId], references: [id], onDelete: Cascade)
+  admin         User?         @relation("CarRentalDashboardReplyAdmin", fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@map("CarRentalDashboards")
 }
 
 enum CarRentStatus {

@@ -17,6 +17,7 @@ import { VehicleRoutes } from "../modules/Vehicle/vehicle.route";
 import { CarRentRoutes } from "../modules/CarRent/carRent.route";
 import { CompanyRoutes } from "../modules/Company/company.route";
 import { AdminRoutes } from "../modules/Admin/admin.route";
+import { CarRentalDashboardRoutes } from "../modules/CarRentalDashboard/carRentalDashboard.route";
 
 const router = express.Router();
 
@@ -88,6 +89,10 @@ const moduleRoutes = [
   {
     path: "/companies",
     route: CompanyRoutes,
+  },
+  {
+    path: "/car-rental-dashboard",
+    route: CarRentalDashboardRoutes,
   },
   {
     path: "/admin",
