@@ -27,6 +27,7 @@ import {
 } from "../../helpers/socketHelper"
 import redis from "../../../redis"
 import freightPinEmailQueue from "../../../queues/freightPinEmailQueue"
+import { firestore } from "firebase-admin"
 
 const getVehicleMultiplier = (size: FreightVehicleSize): number => {
   switch (size) {
@@ -84,15 +85,6 @@ const createFreight = async (
           ? new Date(payload.scheduledAt)
           : undefined,
       },
-    })
-
-    emitToDrivers("available-freight-list", {
-      success: true,
-      shouldRefetch: true,
-      event: "FREIGHT_CREATED",
-      freightId: freight.id,
-      message: "New freight request available",
-      timestamp: new Date().toISOString(),
     })
 
     return freight
@@ -157,6 +149,17 @@ const findDriver = async (
         user: true,
       },
     })
+
+    emitToDrivers("available-freight-list", {
+      success: true,
+      shouldRefetch: true,
+      event: "FREIGHT_CREATED",
+      freight: updatedFreight,
+      freightId: freight.id,
+      message: "New freight request available",
+      timestamp: new Date().toISOString(),
+    })
+
 
     return updatedFreight
   } catch (error) {
