@@ -8,9 +8,13 @@ import ApiError from '../../../errors/ApiErrors';
 import httpStatus from 'http-status';
 
 const applyCarRent = async (userId: string, data: CarRent): Promise<CarRent> => {
+  if (!data.vehicleId) {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'Vehicle ID is required');
+  }
+
   // Check if vehicle exists
   const vehicle = await prisma.vehicle.findUnique({
-    where: { id: data.vehicleId },
+    where: { id: data.vehicleId as string },
   });
 
   if (!vehicle) {
@@ -241,11 +245,15 @@ const createRating = async (userId: string, data: any) => {
     throw new ApiError(httpStatus.BAD_REQUEST, 'You have already rated this rental');
   }
 
+  if (!carRent.vehicleId || !carRent.vehicle) {
+    throw new ApiError(httpStatus.NOT_FOUND, 'Vehicle not found for this rental');
+  }
+
   const result = await prisma.carRentRating.create({
     data: {
       carRentId,
       userId,
-      vehicleId: carRent.vehicleId,
+      vehicleId: carRent.vehicleId as string,
       companyId: carRent.vehicle.companyId,
       rating,
       comment,
