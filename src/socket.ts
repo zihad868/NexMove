@@ -165,6 +165,7 @@ class RideSocket {
 
             // Join driver-specific room for notifications (ride-offer-accepted, etc.)
             socket.join(`driver:${driver.id}`);
+            socket.join("drivers");
             console.log(`Driver ${driver.id} joined driver-specific room`);
 
             // Confirm to driver

@@ -20,7 +20,11 @@ import {
   IRateFreightRequest,
 } from "./freight.interface"
 import { NotificationService } from "../Notification/notification.service"
-import { emitToDriver, emitToUser } from "../../helpers/socketHelper"
+import {
+  emitToDriver,
+  emitToDrivers,
+  emitToUser,
+} from "../../helpers/socketHelper"
 import redis from "../../../redis"
 import freightPinEmailQueue from "../../../queues/freightPinEmailQueue"
 
@@ -80,6 +84,15 @@ const createFreight = async (
           ? new Date(payload.scheduledAt)
           : undefined,
       },
+    })
+
+    emitToDrivers("available-freight-list", {
+      success: true,
+      shouldRefetch: true,
+      event: "FREIGHT_CREATED",
+      freightId: freight.id,
+      message: "New freight request available",
+      timestamp: new Date().toISOString(),
     })
 
     return freight
