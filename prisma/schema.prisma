@@ -1119,8 +1119,8 @@ model Vehicle {
 
 model CarRent {
   id            String        @id @default(auto()) @map("_id") @db.ObjectId
-  vehicleId     String        @db.ObjectId
-  userId        String        @db.ObjectId
+  vehicleId     String?       @db.ObjectId
+  userId        String?       @db.ObjectId
   pickupLat     String
   pickupLong    String
   pickupAdress  String?
@@ -1140,13 +1140,15 @@ model CarRent {
   // Pricing
   basePrice   Float?
   addOnsPrice Float?
+  lateFee     Float? @default(0)
+  damageFee   Float? @default(0)
   totalPrice  Float?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  vehicle Vehicle        @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  user    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  vehicle Vehicle?       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  user    User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
   rating  CarRentRating?
 
   @@map("CarRentals")
