@@ -36,4 +36,10 @@ router.put(
   userController.updateUser
 )
 
+router.patch(
+  "/switch-role",
+  auth(),
+  userController.switchRole
+);
+
 export const userRoutes = router

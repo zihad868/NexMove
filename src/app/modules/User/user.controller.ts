@@ -83,6 +83,19 @@ const updateUser = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const switchRole = catchAsync(async (req: Request, res: Response) => {
+  const userId = req.user.id; // from auth middleware
+  const { role } = req.body;
+
+  const result = await userService.switchDriverRole(userId, role);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Driver role switched successfully!",
+    data: result,
+  });
+});
+
 export const userController = {
   createUser,
   getUsers,
@@ -90,4 +103,5 @@ export const userController = {
   updateProfileImage,
   updateUser,
   verifyOtpAndRegister,
+  switchRole,
 };

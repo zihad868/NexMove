@@ -3,7 +3,7 @@ import ApiError from "../../../errors/ApiErrors"
 import * as bcrypt from "bcrypt"
 import { IPaginationOptions } from "../../../interfaces/paginations"
 import { paginationHelper } from "../../../helpers/paginationHelper"
-import { Prisma, User, UserRole, UserStatus } from "@prisma/client"
+import { DriverRegistrationRole, Prisma, User, UserRole, UserStatus } from "@prisma/client"
 import { userSearchAbleFields } from "./user.costant"
 import config from "../../../config"
 import httpStatus from "http-status"
@@ -26,8 +26,8 @@ const createUserIntoDb = async (
   })
 
 
-  
-  
+
+
 
   if (existingUser) {
     if (existingUser.email === payload.email) {
@@ -147,7 +147,7 @@ const updateProfile = async (user: User, payload: User) => {
   if (payload.password) {
     password = await bcrypt.hash(payload.password, 10)
   }
-  
+
 
   // Update the user profile with the new information
   const result = await prisma.user.update({
@@ -181,7 +181,7 @@ const updateProfile = async (user: User, payload: User) => {
   return result
 }
 
-const updateProfileImage = async (userId:string, profileImage: string) => {
+const updateProfileImage = async (userId: string, profileImage: string) => {
   const userInfo = await prisma.user.findUnique({
     where: {
       id: userId,
@@ -250,6 +250,59 @@ const updateUserIntoDb = async (payload: User, id: string) => {
   return result
 }
 
+
+const switchDriverRole = async (
+  userId: string,
+  role: keyof typeof DriverRegistrationRole | null
+) => {
+  // 1. find driver
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+    include: { registration: true },
+  });
+
+  if (!driver) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Driver not found");
+  }
+
+  // 2. validate role
+  const validRoles = [
+    "RIDE_SERVICE",
+    "COURIER_SERVICE",
+    "HIRE_DRIVER",
+    "RENT_A_CAR_DRIVER",
+    "FREIGHT_SERVICE",
+    "ARTISAN",
+  ];
+
+  if (role && !validRoles.includes(role)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Invalid role");
+  }
+
+  // 3. update OR create registration
+  const result = await prisma.driverRegistration.upsert({
+    where: {
+      driverId: driver.id,
+    },
+    update: {
+      registrationRole: role,
+    },
+    create: {
+      driverId: driver.id,
+      registrationRole: role,
+    },
+    select: {
+      id: true,
+      driverId: true,
+      registrationRole: true,
+      status: true,
+      updatedAt: true,
+    },
+  });
+
+  return result;
+};
+
 export const userService = {
   createUserIntoDb,
   verifyOtpAndRegister,
@@ -257,4 +310,5 @@ export const userService = {
   updateProfile,
   updateProfileImage,
   updateUserIntoDb,
+  switchDriverRole,
 }
