@@ -35,13 +35,17 @@ const initializeRegistration = async (
     where: { driverId },
   });
 
-  if (existingRegistration) {
-    return existingRegistration;
-  }
+
 
   // Create new registration
-  const registration = await prisma.driverRegistration.create({
-    data: {
+  const registration = await prisma.driverRegistration.upsert({
+    where: {
+      driverId
+    },
+    update: {
+      registrationRole,
+    },
+    create: {
       driverId,
       registrationRole,
       status: RegistrationStatus.PENDING,

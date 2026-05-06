@@ -30,7 +30,7 @@ const parseBody = (req: Request, res: Response, next: NextFunction) => {
 // Initialize registration (User/Driver)
 router.post(
   "/initialize",
-  auth(UserRole.USER, UserRole.USER),
+  auth(UserRole.USER, UserRole.USER, UserRole.ADMIN, UserRole.SUPER_ADMIN),
   DriverRegistrationController.initializeRegistration,
 )
 
