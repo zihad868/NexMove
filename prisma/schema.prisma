@@ -126,10 +126,15 @@ model DriverRegistration {
   @@map("DriverRegistrations")
 }
 
+enum COMPANY_TYPE {
+  COMPANY
+  INDIVIDUAL
+}
+
 model Company {
   id                         String             @id @default(auto()) @map("_id") @db.ObjectId
   userId                     String             @unique @map("user_id") @db.ObjectId
-  companyType                String?
+  companyType                COMPANY_TYPE?
   companyName                String
   companyEmail               String
   companyPhone               String
@@ -395,7 +400,7 @@ enum UserRole {
   DRIVER
   SUPER_ADMIN
   ADMIN
-  COMPANY
+  RENT_CAR
 }
 
 enum UserStatus {

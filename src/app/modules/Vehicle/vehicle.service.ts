@@ -12,8 +12,9 @@ const createVehicle = async (
   data: Omit<Vehicle, 'id' | 'companyId' | 'createdAt' | 'updatedAt' | 'avalibilityStatus'>,
 ): Promise<Vehicle> => {
   // Look up the company that belongs to the authenticated user
+  const cleanUserId = userId.trim()
   const company = await prisma.company.findUnique({
-    where: { userId },
+    where: { userId: cleanUserId },
   });
 
   if (!company) {
@@ -97,9 +98,10 @@ const getAllVehicles = async (
 };
 
 const getSingleVehicle = async (id: string): Promise<any | null> => {
+  const cleanId = id.trim();
   const vehicle = await prisma.vehicle.findUnique({
     where: {
-      id,
+      id: cleanId,
     },
     include: {
       company: {
@@ -153,9 +155,10 @@ const updateVehicle = async (
   id: string,
   payload: Partial<Vehicle>,
 ): Promise<Vehicle | null> => {
+  const cleanId = id.trim();
   const result = await prisma.vehicle.update({
     where: {
-      id,
+      id: cleanId,
     },
     data: payload,
   });
@@ -163,9 +166,10 @@ const updateVehicle = async (
 };
 
 const deleteVehicle = async (id: string): Promise<Vehicle | null> => {
+  const cleanId = id.trim();
   const result = await prisma.vehicle.delete({
     where: {
-      id,
+      id: cleanId,
     },
   });
   return result;

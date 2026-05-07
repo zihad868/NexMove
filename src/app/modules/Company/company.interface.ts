@@ -1,4 +1,4 @@
-import { Company } from "@prisma/client";
+import { Company, COMPANY_TYPE } from "@prisma/client";
 
 export type ICompanyRegistrationRequest = {
   // User (Owner) details
@@ -9,7 +9,7 @@ export type ICompanyRegistrationRequest = {
   phoneNumber?: string;
 
   // Company details
-  companyType?: string;
+  companyType?: COMPANY_TYPE;
   companyName: string;
   companyEmail: string;
   companyPhone: string;

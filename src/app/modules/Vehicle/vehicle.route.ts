@@ -48,7 +48,7 @@ router.get('/:id', VehicleController.getSingleVehicle);
 
 router.post(
   '/',
-  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.COMPANY),
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.RENT_CAR),
   upload.fields([
     { name: 'vehiclePictures', maxCount: 10 },
     { name: 'performancePictures', maxCount: 10 },

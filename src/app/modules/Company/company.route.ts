@@ -15,7 +15,7 @@ router.post(
 
 router.get(
   "/my-company",
-  auth(UserRole.COMPANY, UserRole.SUPER_ADMIN, UserRole.ADMIN),
+  auth(UserRole.RENT_CAR, UserRole.SUPER_ADMIN, UserRole.ADMIN),
   CompanyController.getMyCompany
 );
 

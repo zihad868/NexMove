@@ -41,7 +41,7 @@ const registerCompany = async (payload: ICompanyRegistrationRequest) => {
         email,
         password: hashedPassword,
         phoneNumber,
-        role: UserRole.COMPANY,
+        role: UserRole.RENT_CAR,
         isVerified: false, // User needs to verify email via OTP
       },
     });

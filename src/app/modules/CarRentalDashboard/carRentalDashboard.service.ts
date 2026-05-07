@@ -16,8 +16,9 @@ const userSelect = {
 }
 
 const getCompanyScope = async (userId: string, role?: string) => {
+  const cleanUserId = userId.trim()
   const company = await prisma.company.findUnique({
-    where: { userId },
+    where: { userId: cleanUserId },
     select: { id: true },
   })
 
@@ -179,6 +180,7 @@ const updateVehicleStatusIntoDB = async (
   vehicleId: string,
   payload: { carStatus?: CarStatus; status?: CarStatus },
 ) => {
+  const cleanVehicleId = vehicleId.trim()
   const carStatus = payload.carStatus || payload.status
 
   if (!carStatus || !Object.values(CarStatus).includes(carStatus)) {
@@ -190,7 +192,7 @@ const updateVehicleStatusIntoDB = async (
 
   const scope = await getCompanyScope(userId, role)
   const vehicle = await prisma.vehicle.findUnique({
-    where: { id: vehicleId },
+    where: { id: cleanVehicleId },
   })
 
   if (!vehicle) {
@@ -205,7 +207,7 @@ const updateVehicleStatusIntoDB = async (
   }
 
   return prisma.vehicle.update({
-    where: { id: vehicleId },
+    where: { id: cleanVehicleId },
     data: {
       carStatus,
       avalibilityStatus: carStatus === CarStatus.AVAILABLE,
@@ -314,6 +316,7 @@ const updateBookingStatusIntoDB = async (
   bookingId: string,
   payload: { requestStatus?: CarRentStatus; status?: CarRentStatus },
 ) => {
+  const cleanBookingId = bookingId.trim()
   const requestStatus = payload.requestStatus || payload.status
 
   if (!requestStatus || !Object.values(CarRentStatus).includes(requestStatus)) {
@@ -325,7 +328,7 @@ const updateBookingStatusIntoDB = async (
 
   const scope = await getCompanyScope(userId, role)
   const booking = await prisma.carRent.findUnique({
-    where: { id: bookingId },
+    where: { id: cleanBookingId },
     include: {
       vehicle: true,
       user: {
@@ -360,7 +363,7 @@ const updateBookingStatusIntoDB = async (
 
   const result = await prisma.$transaction(async (tx) => {
     const updatedBooking = await tx.carRent.update({
-      where: { id: bookingId },
+      where: { id: cleanBookingId },
       data: {
         requestStatus,
       },
@@ -405,6 +408,7 @@ const replayReviewIntoDB = async (
   role: string | undefined,
   payload: { replay?: string },
 ) => {
+  const cleanReviewId = reviewId.trim()
   const replay = payload.replay?.trim()
 
   if (!replay) {
@@ -412,7 +416,7 @@ const replayReviewIntoDB = async (
   }
 
   const review = await prisma.carRentRating.findUnique({
-    where: { id: reviewId },
+    where: { id: cleanReviewId },
     select: {
       id: true,
       userId: true,
