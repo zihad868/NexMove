@@ -40,6 +40,11 @@ const createUserIntoDb = async (
 
   payload.role = role
 
+  if (payload.password) {
+    const hashedPassword = await bcrypt.hash(payload.password, 12)
+    payload.password = hashedPassword
+  }
+
   const result = await prismaClient.user.create({
     data: { ...payload },
     select: {
