@@ -34,6 +34,18 @@ const getSingleCustomer = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const updateUserStatus = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { status } = req.body;
+  const result = await AdminService.updateUserStatusIntoDB(id, status);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "User status updated successfully",
+    data: result,
+  });
+});
+
 const getAllDrivers = catchAsync(async (req: Request, res: Response) => {
   const result = await AdminService.getAllDriversFromDB(req.query);
   sendResponse(res, {
@@ -128,6 +140,7 @@ export const AdminController = {
   getDashboardData,
   getAllCustomers,
   getSingleCustomer,
+  updateUserStatus,
   getAllDrivers,
   getSingleDriver,
   getAllServices,

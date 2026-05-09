@@ -367,6 +367,21 @@ const getSingleCustomerFromDB = async (id: string) => {
   };
 };
 
+const updateUserStatusIntoDB = async (id: string, status: UserStatus) => {
+  const user = await prisma.user.findUnique({
+    where: { id },
+  });
+
+  if (!user) {
+    throw new ApiError(httpStatus.NOT_FOUND, "User not found");
+  }
+
+  return await prisma.user.update({
+    where: { id },
+    data: { status },
+  });
+};
+
 const getAllDriversFromDB = async (query: Record<string, any>) => {
   const driverQuery = new QueryBuilder<Prisma.DriverWhereInput>(
     prisma.driver as any,
@@ -954,6 +969,7 @@ export const AdminService = {
   getDashboardDataFromDB,
   getAllCustomersFromDB,
   getSingleCustomerFromDB,
+  updateUserStatusIntoDB,
   getAllDriversFromDB,
   getSingleDriverFromDB,
   getAllServicesFromDB,

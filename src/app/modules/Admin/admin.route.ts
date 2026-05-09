@@ -23,6 +23,12 @@ router.get(
   AdminController.getSingleCustomer,
 );
 
+router.patch(
+  "/users/status/:id",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  AdminController.updateUserStatus,
+);
+
 router.get(
   "/drivers",
   auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
