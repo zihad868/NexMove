@@ -23,4 +23,22 @@ router.get(
   AdminController.getAllDrivers,
 );
 
+router.get(
+  "/services",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  AdminController.getAllServices,
+);
+
+router.patch(
+  "/services/:id",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  AdminController.updateService,
+);
+
+router.delete(
+  "/services/:id",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  AdminController.deleteService,
+);
+
 export const AdminRoutes = router;

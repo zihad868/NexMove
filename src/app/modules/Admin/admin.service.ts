@@ -1,12 +1,15 @@
 import {
   CarRentStatus,
   DeliveryStatus,
+  DriverRegistrationRole,
   FreightStatus,
   HiringStatus,
   Prisma,
   RideStatus,
   UserRole,
 } from "@prisma/client";
+import httpStatus from "http-status";
+import ApiError from "../../../errors/ApiErrors";
 import prisma from "../../../shared/prisma";
 import { QueryBuilder } from "../../utils/queryBuilder";
 
@@ -398,8 +401,135 @@ const getAllDriversFromDB = async (query: Record<string, any>) => {
   };
 };
 
+const getAllServicesFromDB = async (
+  serviceRole: DriverRegistrationRole,
+  query: Record<string, any>,
+) => {
+  const serviceQuery = new QueryBuilder<Prisma.DriverRegistrationWhereInput>(
+    prisma.driverRegistration as any,
+    query,
+    {
+      searchableFields: [
+        "driver.user.firstName",
+        "driver.user.lastName",
+        "driver.user.email",
+        "driver.licenseNumber",
+        "driver.vehicleDetails",
+      ],
+      filterableFields: ["status", "driver.isVerified", "driver.isAvailable"],
+    },
+  )
+    .search()
+    .filter()
+    .sort()
+    .paginate()
+    .where({ registrationRole: serviceRole })
+    .include({
+      driver: {
+        include: {
+          user: true,
+        },
+      },
+      personalInfo: true,
+      documentVerification: true,
+      driverLicense: true,
+      vehicleInformation: true,
+      vehicleDocuments: true,
+      bankAccounts: true,
+      artisan: true,
+    });
+
+  const result = await serviceQuery.execute();
+
+  const data = result.data.map((reg: any) => ({
+    id: reg.id,
+    registrationRole: reg.registrationRole,
+    status: reg.status,
+    currentStep: reg.currentStep,
+    createdAt: reg.createdAt,
+    driverInfo: {
+      driverId: reg.driverId,
+      licenseNumber: reg.driver?.licenseNumber,
+      vehicleDetails: reg.driver?.vehicleDetails,
+      isAvailable: reg.driver?.isAvailable,
+      isVerified: reg.driver?.isVerified,
+    },
+    userInfo: {
+      firstName: reg.driver?.user?.firstName,
+      lastName: reg.driver?.user?.lastName,
+      email: reg.driver?.user?.email,
+      phoneNumber: reg.driver?.user?.phoneNumber,
+      profileImage: reg.driver?.user?.profileImage,
+    },
+    registrationRelatedInfo: {
+      personalInfo: reg.personalInfo,
+      documentVerification: reg.documentVerification,
+      driverLicense: reg.driverLicense,
+      vehicleInformation: reg.vehicleInformation,
+      vehicleDocuments: reg.vehicleDocuments,
+      bankAccounts: reg.bankAccounts,
+      artisan: reg.artisan,
+    },
+  }));
+
+  return {
+    meta: result.meta,
+    data,
+  };
+};
+
+const updateServiceIntoDB = async (id: string, payload: any) => {
+  const { isVerified, isAvailable, ...registrationData } = payload;
+
+  const registration = await prisma.driverRegistration.findUnique({
+    where: { id },
+  });
+
+  if (!registration) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Service registration not found");
+  }
+
+  return await prisma.$transaction(async (tx) => {
+    // Update Registration
+    const updatedRegistration = await tx.driverRegistration.update({
+      where: { id },
+      data: registrationData,
+    });
+
+    // Update Driver if needed
+    if (isVerified !== undefined || isAvailable !== undefined) {
+      await tx.driver.update({
+        where: { id: registration.driverId },
+        data: {
+          ...(isVerified !== undefined && { isVerified }),
+          ...(isAvailable !== undefined && { isAvailable }),
+        },
+      });
+    }
+
+    return updatedRegistration;
+  });
+};
+
+const deleteServiceFromDB = async (id: string) => {
+  const registration = await prisma.driverRegistration.findUnique({
+    where: { id },
+  });
+
+  if (!registration) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Service registration not found");
+  }
+
+  return await prisma.driverRegistration.delete({
+    where: { id },
+  });
+};
+
 export const AdminService = {
   getDashboardDataFromDB,
   getAllCustomersFromDB,
   getAllDriversFromDB,
+  getAllServicesFromDB,
+  updateServiceIntoDB,
+  deleteServiceFromDB,
 };

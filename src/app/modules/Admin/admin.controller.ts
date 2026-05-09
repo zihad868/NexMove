@@ -36,8 +36,45 @@ const getAllDrivers = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const getAllServices = catchAsync(async (req: Request, res: Response) => {
+  const { service } = req.body;
+  const result = await AdminService.getAllServicesFromDB(service, req.query);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Services retrieved successfully",
+    meta: result.meta,
+    data: result.data,
+  });
+});
+
+const updateService = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const result = await AdminService.updateServiceIntoDB(id, req.body);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Service updated successfully",
+    data: result,
+  });
+});
+
+const deleteService = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const result = await AdminService.deleteServiceFromDB(id);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Service deleted successfully",
+    data: result,
+  });
+});
+
 export const AdminController = {
   getDashboardData,
   getAllCustomers,
   getAllDrivers,
+  getAllServices,
+  updateService,
+  deleteService,
 };
