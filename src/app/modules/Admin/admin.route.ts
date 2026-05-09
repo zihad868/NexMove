@@ -41,4 +41,23 @@ router.delete(
   AdminController.deleteService,
 );
 
+// Analytics Routes
+router.get(
+  "/analytics/service-performance",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  AdminController.getServicePerformanceAnalytics,
+);
+
+router.get(
+  "/analytics/user-analytics",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  AdminController.getUserAnalytics,
+);
+
+router.get(
+  "/analytics/financial-reports",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  AdminController.getFinancialReports,
+);
+
 export const AdminRoutes = router;
