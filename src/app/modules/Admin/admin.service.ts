@@ -324,6 +324,31 @@ const getSingleCustomerFromDB = async (id: string) => {
       freightRatings: { select: { rating: true } },
       hiringRatings: { select: { rating: true } },
       carRentRatings: { select: { rating: true } },
+      // Fetch recent history
+      rides: {
+        take: 10,
+        orderBy: { createdAt: "desc" },
+        include: { driver: { include: { user: { select: { firstName: true, lastName: true } } } } },
+      },
+      deliveries: {
+        take: 10,
+        orderBy: { createdAt: "desc" },
+        include: { courier: { include: { user: { select: { firstName: true, lastName: true } } } } },
+      },
+      freightDeliveries: {
+        take: 10,
+        orderBy: { createdAt: "desc" },
+        include: { driver: { include: { user: { select: { firstName: true, lastName: true } } } } },
+      },
+      driverHirings: {
+        take: 10,
+        orderBy: { createdAt: "desc" },
+        include: { hiredDriver: { include: { user: { select: { firstName: true, lastName: true } } } } },
+      },
+      carRentals: {
+        take: 10,
+        orderBy: { createdAt: "desc" },
+      },
     },
   });
 
@@ -331,14 +356,15 @@ const getSingleCustomerFromDB = async (id: string) => {
     throw new ApiError(httpStatus.NOT_FOUND, "Customer not found");
   }
 
-  const totalRides =
+  // Calculate stats
+  const totalRidesCount =
     (user._count?.rides || 0) +
     (user._count?.deliveries || 0) +
     (user._count?.freightDeliveries || 0) +
     (user._count?.driverHirings || 0) +
     (user._count?.carRentals || 0);
 
-  const allRatings = [
+  const ratings = [
     ...user.rideRatings.map((r: any) => r.rating),
     ...user.deliveryRatings.map((r: any) => r.rating),
     ...user.freightRatings.map((r: any) => r.rating),
@@ -347,23 +373,77 @@ const getSingleCustomerFromDB = async (id: string) => {
   ];
 
   const averageRating =
-    allRatings.length > 0
-      ? allRatings.reduce((a, b) => a + b, 0) / allRatings.length
-      : 0;
+    ratings.length > 0 ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0;
+
+  // Consolidate Transaction History
+  const transactions = [
+    ...user.rides.map((r: any) => ({
+      id: r.id,
+      type: "Ride",
+      amount: r.finalPrice || 0,
+      status: r.paymentStatus,
+      method: r.paymentMethod,
+      date: r.createdAt,
+    })),
+    ...user.deliveries.map((d: any) => ({
+      id: d.id,
+      type: "Courier",
+      amount: d.finalPrice || 0,
+      status: d.paymentStatus,
+      method: d.paymentMethod,
+      date: d.createdAt,
+    })),
+    ...user.freightDeliveries.map((f: any) => ({
+      id: f.id,
+      type: "Freight",
+      amount: f.finalPrice || 0,
+      status: f.paymentStatus,
+      method: f.paymentMethod,
+      date: f.createdAt,
+    })),
+    ...user.driverHirings.map((h: any) => ({
+      id: h.id,
+      type: "Driver Hiring",
+      amount: h.finalPrice || 0,
+      status: h.paymentStatus,
+      method: h.paymentMethod,
+      date: h.createdAt,
+    })),
+    ...user.carRentals.map((cr: any) => ({
+      id: cr.id,
+      type: "Car Rent",
+      amount: cr.totalPrice || 0,
+      status: "PAID", // Default for completed rent
+      method: "CARD",
+      date: cr.createdAt,
+    })),
+  ]
+    .sort((a, b) => b.date.getTime() - a.date.getTime())
+    .slice(0, 15);
 
   return {
-    id: user.id,
-    fullName: [user.firstName, user.middleName, user.lastName]
-      .filter(Boolean)
-      .join(" "),
-    email: user.email,
-    phoneNumber: user.phoneNumber,
-    profileImage: user.profileImage,
-    status: user.status,
-    totalRides,
-    averageRating: parseFloat(averageRating.toFixed(2)),
-    createdAt: user.createdAt,
-    updatedAt: user.updatedAt,
+    profile: {
+      id: user.id,
+      fullName: [user.firstName, user.middleName, user.lastName]
+        .filter(Boolean)
+        .join(" "),
+      email: user.email,
+      phoneNumber: user.phoneNumber,
+      profileImage: user.profileImage,
+      status: user.status,
+      totalRides: totalRidesCount,
+      averageRating: parseFloat(averageRating.toFixed(2)),
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    },
+    history: {
+      rides: user.rides,
+      deliveries: user.deliveries,
+      freightDeliveries: user.freightDeliveries,
+      driverHirings: user.driverHirings,
+      carRentals: user.carRentals,
+    },
+    transactions,
   };
 };
 
@@ -483,6 +563,27 @@ const getSingleDriverFromDB = async (id: string) => {
       deliveryRatings: { select: { rating: true } },
       freightRatings: { select: { rating: true } },
       hiringRatings: { select: { rating: true } },
+      // Fetch recent history
+      rides: {
+        take: 10,
+        orderBy: { createdAt: "desc" },
+        include: { user: { select: { firstName: true, lastName: true } } },
+      },
+      deliveries: {
+        take: 10,
+        orderBy: { createdAt: "desc" },
+        include: { user: { select: { firstName: true, lastName: true } } },
+      },
+      freightDeliveries: {
+        take: 10,
+        orderBy: { createdAt: "desc" },
+        include: { user: { select: { firstName: true, lastName: true } } },
+      },
+      driverHirings: {
+        take: 10,
+        orderBy: { createdAt: "desc" },
+        include: { user: { select: { firstName: true, lastName: true } } },
+      },
     },
   });
 
@@ -490,13 +591,13 @@ const getSingleDriverFromDB = async (id: string) => {
     throw new ApiError(httpStatus.NOT_FOUND, "Driver not found");
   }
 
-  const totalRides =
+  const totalTrips =
     (driver._count?.rides || 0) +
     (driver._count?.deliveries || 0) +
     (driver._count?.freightDeliveries || 0) +
     (driver._count?.driverHirings || 0);
 
-  const allRatings = [
+  const ratings = [
     ...driver.rideRatings.map((r: any) => r.rating),
     ...driver.deliveryRatings.map((r: any) => r.rating),
     ...driver.freightRatings.map((r: any) => r.rating),
@@ -504,31 +605,72 @@ const getSingleDriverFromDB = async (id: string) => {
   ];
 
   const averageRating =
-    allRatings.length > 0
-      ? allRatings.reduce((a, b) => a + b, 0) / allRatings.length
-      : 0;
+    ratings.length > 0 ? ratings.reduce((a, b) => a + b, 0) / ratings.length : 0;
+
+  // Consolidated Earnings History
+  const earnings = [
+    ...driver.rides.map((r: any) => ({
+      id: r.id,
+      type: "Ride",
+      amount: r.finalPrice || 0,
+      status: r.paymentStatus,
+      date: r.createdAt,
+    })),
+    ...driver.deliveries.map((d: any) => ({
+      id: d.id,
+      type: "Courier",
+      amount: d.finalPrice || 0,
+      status: d.paymentStatus,
+      date: d.createdAt,
+    })),
+    ...driver.freightDeliveries.map((f: any) => ({
+      id: f.id,
+      type: "Freight",
+      amount: f.finalPrice || 0,
+      status: f.paymentStatus,
+      date: f.createdAt,
+    })),
+    ...driver.driverHirings.map((h: any) => ({
+      id: h.id,
+      type: "Driver Hiring",
+      amount: h.finalPrice || 0,
+      status: h.paymentStatus,
+      date: h.createdAt,
+    })),
+  ]
+    .sort((a, b) => b.date.getTime() - a.date.getTime())
+    .slice(0, 15);
 
   return {
-    id: driver.id,
-    fullName: [
-      driver.user.firstName,
-      driver.user.middleName,
-      driver.user.lastName,
-    ]
-      .filter(Boolean)
-      .join(" "),
-    email: driver.user.email,
-    phoneNumber: driver.user.phoneNumber,
-    profileImage: driver.user.profileImage,
-    licenseNumber: driver.licenseNumber,
-    vehicleDetails: driver.vehicleDetails,
-    isAvailable: driver.isAvailable,
-    isVerified: driver.isVerified,
-    status: driver.user.status,
-    totalRides,
-    averageRating: parseFloat(averageRating.toFixed(2)),
-    createdAt: driver.createdAt,
-    updatedAt: driver.updatedAt,
+    profile: {
+      id: driver.id,
+      fullName: [
+        driver.user.firstName,
+        driver.user.middleName,
+        driver.user.lastName,
+      ]
+        .filter(Boolean)
+        .join(" "),
+      email: driver.user.email,
+      phoneNumber: driver.user.phoneNumber,
+      profileImage: driver.user.profileImage,
+      licenseNumber: driver.licenseNumber,
+      vehicleDetails: driver.vehicleDetails,
+      isAvailable: driver.isAvailable,
+      isVerified: driver.isVerified,
+      status: driver.user.status,
+      totalTrips,
+      averageRating: parseFloat(averageRating.toFixed(2)),
+      createdAt: driver.createdAt,
+      updatedAt: driver.updatedAt,
+    },
+    history: {
+      rides: driver.rides,
+      deliveries: driver.deliveries,
+      freightDeliveries: driver.freightDeliveries,
+      driverHirings: driver.driverHirings,
+    },
+    earnings,
   };
 };
 
