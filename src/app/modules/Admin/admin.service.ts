@@ -3,9 +3,12 @@ import {
   DeliveryStatus,
   FreightStatus,
   HiringStatus,
+  Prisma,
   RideStatus,
+  UserRole,
 } from "@prisma/client";
 import prisma from "../../../shared/prisma";
+import { QueryBuilder } from "../../utils/queryBuilder";
 
 const getDashboardDataFromDB = async () => {
   const now = new Date();
@@ -237,6 +240,166 @@ const getDashboardDataFromDB = async () => {
   };
 };
 
+const getAllCustomersFromDB = async (query: Record<string, any>) => {
+  const customerQuery = new QueryBuilder<Prisma.UserWhereInput>(
+    prisma.user as any,
+    query,
+    {
+      searchableFields: ["firstName", "lastName", "email", "phoneNumber"],
+      filterableFields: ["status"],
+    },
+  )
+    .search()
+    .filter()
+    .sort()
+    .paginate()
+    .where({ role: UserRole.USER })
+    .include({
+      _count: {
+        select: {
+          rides: true,
+          deliveries: true,
+          freightDeliveries: true,
+          driverHirings: true,
+          carRentals: true,
+        },
+      },
+      rideRatings: { select: { rating: true } },
+      deliveryRatings: { select: { rating: true } },
+      freightRatings: { select: { rating: true } },
+      hiringRatings: { select: { rating: true } },
+      carRentRatings: { select: { rating: true } },
+    });
+
+  const result = await customerQuery.execute();
+
+  const data = result.data.map((user: any) => {
+    const totalRides =
+      (user._count?.rides || 0) +
+      (user._count?.deliveries || 0) +
+      (user._count?.freightDeliveries || 0) +
+      (user._count?.driverHirings || 0) +
+      (user._count?.carRentals || 0);
+
+    const allRatings = [
+      ...user.rideRatings.map((r: any) => r.rating),
+      ...user.deliveryRatings.map((r: any) => r.rating),
+      ...user.freightRatings.map((r: any) => r.rating),
+      ...user.hiringRatings.map((r: any) => r.rating),
+      ...user.carRentRatings.map((r: any) => r.rating),
+    ];
+
+    const averageRating =
+      allRatings.length > 0
+        ? allRatings.reduce((a, b) => a + b, 0) / allRatings.length
+        : 0;
+
+    return {
+      id: user.id,
+      fullName: [user.firstName, user.middleName, user.lastName]
+        .filter(Boolean)
+        .join(" "),
+      email: user.email,
+      phoneNumber: user.phoneNumber,
+      profileImage: user.profileImage,
+      status: user.status,
+      totalRides,
+      averageRating: parseFloat(averageRating.toFixed(2)),
+      createdAt: user.createdAt,
+    };
+  });
+
+  return {
+    meta: result.meta,
+    data,
+  };
+};
+
+const getAllDriversFromDB = async (query: Record<string, any>) => {
+  const driverQuery = new QueryBuilder<Prisma.DriverWhereInput>(
+    prisma.driver as any,
+    query,
+    {
+      searchableFields: [
+        "user.firstName",
+        "user.lastName",
+        "user.email",
+        "licenseNumber",
+        "vehicleDetails",
+      ],
+      filterableFields: ["status", "isAvailable", "isVerified"],
+    },
+  )
+    .search()
+    .filter()
+    .sort()
+    .paginate()
+    .include({
+      user: true,
+      _count: {
+        select: {
+          rides: true,
+          deliveries: true,
+          freightDeliveries: true,
+          driverHirings: true,
+        },
+      },
+      rideRatings: { select: { rating: true } },
+      deliveryRatings: { select: { rating: true } },
+      freightRatings: { select: { rating: true } },
+      hiringRatings: { select: { rating: true } },
+    });
+
+  const result = await driverQuery.execute();
+
+  const data = result.data.map((driver: any) => {
+    const totalRides =
+      (driver._count?.rides || 0) +
+      (driver._count?.deliveries || 0) +
+      (driver._count?.freightDeliveries || 0) +
+      (driver._count?.driverHirings || 0);
+
+    const allRatings = [
+      ...driver.rideRatings.map((r: any) => r.rating),
+      ...driver.deliveryRatings.map((r: any) => r.rating),
+      ...driver.freightRatings.map((r: any) => r.rating),
+      ...driver.hiringRatings.map((r: any) => r.rating),
+    ];
+
+    const averageRating =
+      allRatings.length > 0
+        ? allRatings.reduce((a, b) => a + b, 0) / allRatings.length
+        : 0;
+
+    return {
+      id: driver.id,
+      fullName: driver.user
+        ? [driver.user.firstName, driver.user.middleName, driver.user.lastName]
+            .filter(Boolean)
+            .join(" ")
+        : "Unknown",
+      email: driver.user?.email,
+      phoneNumber: driver.user?.phoneNumber,
+      profileImage: driver.user?.profileImage,
+      licenseNumber: driver.licenseNumber,
+      vehicleDetails: driver.vehicleDetails,
+      isAvailable: driver.isAvailable,
+      isVerified: driver.isVerified,
+      status: driver.user?.status,
+      totalRides,
+      averageRating: parseFloat(averageRating.toFixed(2)),
+      createdAt: driver.createdAt,
+    };
+  });
+
+  return {
+    meta: result.meta,
+    data,
+  };
+};
+
 export const AdminService = {
   getDashboardDataFromDB,
+  getAllCustomersFromDB,
+  getAllDriversFromDB,
 };

@@ -11,4 +11,16 @@ router.get(
   AdminController.getDashboardData,
 );
 
+router.get(
+  "/customers",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  AdminController.getAllCustomers,
+);
+
+router.get(
+  "/drivers",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  AdminController.getAllDrivers,
+);
+
 export const AdminRoutes = router;
