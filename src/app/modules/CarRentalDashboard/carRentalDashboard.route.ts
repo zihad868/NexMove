@@ -53,4 +53,13 @@ router.patch(
   CarRentalDashboardController.replayReview,
 )
 
+// ------------------
+router.get('/customers', CarRentalDashboardController.getAllCustomers);
+router.get('/earnings/summary', CarRentalDashboardController.getEarningsSummary);
+router.get('/earnings/trend', CarRentalDashboardController.getEarningsTrend);
+router.get('/earnings/breakdown', CarRentalDashboardController.getRevenueBreakdown);
+router.get('/earnings/transactions', CarRentalDashboardController.getTransactions);
+
+
+
 export const CarRentalDashboardRoutes = router

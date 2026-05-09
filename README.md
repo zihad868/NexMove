@@ -1,7 +1,6 @@
 # API Documentation
 
 
-
 ## Table of Contents
 - [Auth Routes](#auth-routes)
 

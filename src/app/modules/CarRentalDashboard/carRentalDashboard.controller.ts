@@ -121,6 +121,75 @@ const replayReview = catchAsync(async (req: Request, res: Response) => {
   })
 })
 
+
+
+// --------------
+
+const getAllCustomers = catchAsync(async (req: Request, res: Response) => {
+  const filters = pick(req.query, ["searchTerm", "status", "role"]);
+  const options = pick(req.query, ["limit", "page", "sortBy", "sortOrder"]);
+
+  const result = await CarRentalDashboardService.getAllCustomersFromDB(
+    filters,
+    options,
+  );
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Customers retrieved successfully",
+    meta: result.meta,
+    data: result.data,
+  });
+});
+
+const getEarningsSummary = catchAsync(async (req: Request, res: Response) => {
+  const result = await CarRentalDashboardService.getEarningsSummaryFromDB();
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+
+    message: "Earnings summary retrieved successfully",
+    data: result,
+  });
+});
+
+const getEarningsTrend = catchAsync(async (req: Request, res: Response) => {
+  const result = await CarRentalDashboardService.getEarningsTrendFromDB();
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Earnings trend retrieved successfully",
+    data: result,
+  });
+});
+
+const getRevenueBreakdown = catchAsync(async (req: Request, res: Response) => {
+  const result = await CarRentalDashboardService.getRevenueBreakdownFromDB();
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Revenue breakdown retrieved successfully",
+    data: result,
+  });
+});
+
+const getTransactions = catchAsync(async (req: Request, res: Response) => {
+  const filters = pick(req.query, ["searchTerm"]);
+  const options = pick(req.query, ["limit", "page", "sortBy", "sortOrder"]);
+
+  const result = await CarRentalDashboardService.getTransactionsFromDB(
+    filters,
+    options,
+  );
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Transactions retrieved successfully",
+    meta: result.meta,
+    data: result.data,
+  });
+});
+
 export const CarRentalDashboardController = {
   getReviews,
   getMyVehicles,
@@ -129,4 +198,9 @@ export const CarRentalDashboardController = {
   getBookings,
   updateBookingStatus,
   replayReview,
+  getAllCustomers,
+  getEarningsSummary,
+  getEarningsTrend,
+  getRevenueBreakdown,
+  getTransactions,
 }
