@@ -18,15 +18,33 @@ router.get(
 );
 
 router.get(
+  "/customers/:id",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  AdminController.getSingleCustomer,
+);
+
+router.get(
   "/drivers",
   auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
   AdminController.getAllDrivers,
 );
 
 router.get(
+  "/drivers/:id",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  AdminController.getSingleDriver,
+);
+
+router.get(
   "/services",
   auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
   AdminController.getAllServices,
+);
+
+router.get(
+  "/services/:id",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  AdminController.getSingleService,
 );
 
 router.patch(

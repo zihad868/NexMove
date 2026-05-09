@@ -23,6 +23,17 @@ const getAllCustomers = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const getSingleCustomer = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const result = await AdminService.getSingleCustomerFromDB(id);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Customer retrieved successfully",
+    data: result,
+  });
+});
+
 const getAllDrivers = catchAsync(async (req: Request, res: Response) => {
   const result = await AdminService.getAllDriversFromDB(req.query);
   sendResponse(res, {
@@ -30,6 +41,17 @@ const getAllDrivers = catchAsync(async (req: Request, res: Response) => {
     message: "Drivers retrieved successfully",
     meta: result.meta,
     data: result.data,
+  });
+});
+
+const getSingleDriver = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const result = await AdminService.getSingleDriverFromDB(id);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Driver retrieved successfully",
+    data: result,
   });
 });
 
@@ -41,6 +63,17 @@ const getAllServices = catchAsync(async (req: Request, res: Response) => {
     message: "Services retrieved successfully",
     meta: result.meta,
     data: result.data,
+  });
+});
+
+const getSingleService = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const result = await AdminService.getSingleServiceFromDB(id);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Service retrieved successfully",
+    data: result,
   });
 });
 
@@ -94,8 +127,11 @@ const getFinancialReports = catchAsync(async (req: Request, res: Response) => {
 export const AdminController = {
   getDashboardData,
   getAllCustomers,
+  getSingleCustomer,
   getAllDrivers,
+  getSingleDriver,
   getAllServices,
+  getSingleService,
   updateService,
   deleteService,
   getServicePerformanceAnalytics,

@@ -306,6 +306,67 @@ const getAllCustomersFromDB = async (query: Record<string, any>) => {
   };
 };
 
+const getSingleCustomerFromDB = async (id: string) => {
+  const user: any = await prisma.user.findUnique({
+    where: { id, role: UserRole.USER },
+    include: {
+      _count: {
+        select: {
+          rides: true,
+          deliveries: true,
+          freightDeliveries: true,
+          driverHirings: true,
+          carRentals: true,
+        },
+      },
+      rideRatings: { select: { rating: true } },
+      deliveryRatings: { select: { rating: true } },
+      freightRatings: { select: { rating: true } },
+      hiringRatings: { select: { rating: true } },
+      carRentRatings: { select: { rating: true } },
+    },
+  });
+
+  if (!user) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Customer not found");
+  }
+
+  const totalRides =
+    (user._count?.rides || 0) +
+    (user._count?.deliveries || 0) +
+    (user._count?.freightDeliveries || 0) +
+    (user._count?.driverHirings || 0) +
+    (user._count?.carRentals || 0);
+
+  const allRatings = [
+    ...user.rideRatings.map((r: any) => r.rating),
+    ...user.deliveryRatings.map((r: any) => r.rating),
+    ...user.freightRatings.map((r: any) => r.rating),
+    ...user.hiringRatings.map((r: any) => r.rating),
+    ...user.carRentRatings.map((r: any) => r.rating),
+  ];
+
+  const averageRating =
+    allRatings.length > 0
+      ? allRatings.reduce((a, b) => a + b, 0) / allRatings.length
+      : 0;
+
+  return {
+    id: user.id,
+    fullName: [user.firstName, user.middleName, user.lastName]
+      .filter(Boolean)
+      .join(" "),
+    email: user.email,
+    phoneNumber: user.phoneNumber,
+    profileImage: user.profileImage,
+    status: user.status,
+    totalRides,
+    averageRating: parseFloat(averageRating.toFixed(2)),
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+  };
+};
+
 const getAllDriversFromDB = async (query: Record<string, any>) => {
   const driverQuery = new QueryBuilder<Prisma.DriverWhereInput>(
     prisma.driver as any,
@@ -390,6 +451,72 @@ const getAllDriversFromDB = async (query: Record<string, any>) => {
   };
 };
 
+const getSingleDriverFromDB = async (id: string) => {
+  const driver: any = await prisma.driver.findUnique({
+    where: { id },
+    include: {
+      user: true,
+      _count: {
+        select: {
+          rides: true,
+          deliveries: true,
+          freightDeliveries: true,
+          driverHirings: true,
+        },
+      },
+      rideRatings: { select: { rating: true } },
+      deliveryRatings: { select: { rating: true } },
+      freightRatings: { select: { rating: true } },
+      hiringRatings: { select: { rating: true } },
+    },
+  });
+
+  if (!driver || !driver.user) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Driver not found");
+  }
+
+  const totalRides =
+    (driver._count?.rides || 0) +
+    (driver._count?.deliveries || 0) +
+    (driver._count?.freightDeliveries || 0) +
+    (driver._count?.driverHirings || 0);
+
+  const allRatings = [
+    ...driver.rideRatings.map((r: any) => r.rating),
+    ...driver.deliveryRatings.map((r: any) => r.rating),
+    ...driver.freightRatings.map((r: any) => r.rating),
+    ...driver.hiringRatings.map((r: any) => r.rating),
+  ];
+
+  const averageRating =
+    allRatings.length > 0
+      ? allRatings.reduce((a, b) => a + b, 0) / allRatings.length
+      : 0;
+
+  return {
+    id: driver.id,
+    fullName: [
+      driver.user.firstName,
+      driver.user.middleName,
+      driver.user.lastName,
+    ]
+      .filter(Boolean)
+      .join(" "),
+    email: driver.user.email,
+    phoneNumber: driver.user.phoneNumber,
+    profileImage: driver.user.profileImage,
+    licenseNumber: driver.licenseNumber,
+    vehicleDetails: driver.vehicleDetails,
+    isAvailable: driver.isAvailable,
+    isVerified: driver.isVerified,
+    status: driver.user.status,
+    totalRides,
+    averageRating: parseFloat(averageRating.toFixed(2)),
+    createdAt: driver.createdAt,
+    updatedAt: driver.updatedAt,
+  };
+};
+
 const getAllServicesFromDB = async (
   serviceRole: DriverRegistrationRole,
   query: Record<string, any>,
@@ -467,6 +594,61 @@ const getAllServicesFromDB = async (
   return {
     meta: result.meta,
     data,
+  };
+};
+
+const getSingleServiceFromDB = async (id: string) => {
+  const reg = await prisma.driverRegistration.findUnique({
+    where: { id },
+    include: {
+      driver: {
+        include: {
+          user: true,
+        },
+      },
+      personalInfo: true,
+      documentVerification: true,
+      driverLicense: true,
+      vehicleInformation: true,
+      vehicleDocuments: true,
+      bankAccounts: true,
+      artisan: true,
+    },
+  });
+
+  if (!reg) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Service registration not found");
+  }
+
+  return {
+    id: reg.id,
+    registrationRole: reg.registrationRole,
+    status: reg.status,
+    currentStep: reg.currentStep,
+    createdAt: reg.createdAt,
+    driverInfo: {
+      driverId: reg.driverId,
+      licenseNumber: reg.driver?.licenseNumber,
+      vehicleDetails: reg.driver?.vehicleDetails,
+      isAvailable: reg.driver?.isAvailable,
+      isVerified: reg.driver?.isVerified,
+    },
+    userInfo: {
+      firstName: reg.driver?.user?.firstName,
+      lastName: reg.driver?.user?.lastName,
+      email: reg.driver?.user?.email,
+      phoneNumber: reg.driver?.user?.phoneNumber,
+      profileImage: reg.driver?.user?.profileImage,
+    },
+    registrationRelatedInfo: {
+      personalInfo: reg.personalInfo,
+      documentVerification: reg.documentVerification,
+      driverLicense: reg.driverLicense,
+      vehicleInformation: reg.vehicleInformation,
+      vehicleDocuments: reg.vehicleDocuments,
+      bankAccounts: reg.bankAccounts,
+      artisan: reg.artisan,
+    },
   };
 };
 
@@ -771,8 +953,11 @@ const getFinancialReportsFromDB = async () => {
 export const AdminService = {
   getDashboardDataFromDB,
   getAllCustomersFromDB,
+  getSingleCustomerFromDB,
   getAllDriversFromDB,
+  getSingleDriverFromDB,
   getAllServicesFromDB,
+  getSingleServiceFromDB,
   updateServiceIntoDB,
   deleteServiceFromDB,
   getServicePerformanceAnalyticsFromDB,
