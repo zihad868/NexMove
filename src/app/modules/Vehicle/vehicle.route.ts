@@ -62,7 +62,7 @@ router.post(
 
 router.patch(
   '/:id',
-  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.RENT_CAR),
   upload.fields([
     { name: 'vehiclePictures', maxCount: 10 },
     { name: 'performancePictures', maxCount: 10 },
@@ -76,7 +76,7 @@ router.patch(
 
 router.delete(
   '/:id',
-  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN, UserRole.RENT_CAR),
   VehicleController.deleteVehicle,
 );
 
