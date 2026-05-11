@@ -95,6 +95,16 @@ const switchRole = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const getRecentActivity = catchAsync(async (req: Request & { user?: any }, res: Response) => {
+  const userId = req.user.id;
+  const result = await userService.getUserRecentActivity(userId, req.query);
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Recent activity retrieved successfully!",
+    data: result,
+  });
+});
+
 export const userController = {
   createUser,
   getUsers,
@@ -103,4 +113,5 @@ export const userController = {
   updateUser,
   verifyOtpAndRegister,
   switchRole,
+  getRecentActivity,
 };

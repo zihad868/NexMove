@@ -257,37 +257,222 @@ const updateUserIntoDb = async (payload: User, id: string) => {
 
 
 const switchDriverRole = async (
-  userId: string
-) => {
-  // 1. find driver
-  const driver = await prisma.driver.findUnique({
-    where: { userId },
-    include: { registration: true },
-  });
+   userId: string
+ ) => {
+   // 1. find driver
+   const driver = await prisma.driver.findUnique({
+     where: { userId },
+     include: { registration: true },
+   });
 
-  if (!driver) {
-    throw new ApiError(httpStatus.NOT_FOUND, "Driver not found");
+   if (!driver) {
+     throw new ApiError(httpStatus.NOT_FOUND, "Driver not found");
+   }
+
+   // 3. update OR create registration
+   const result = await prisma.driverRegistration.update({
+     where: {
+       driverId: driver.id
+     },
+     data: {
+       registrationRole: "USER",
+     },
+     select: {
+       id: true,
+       driverId: true,
+       registrationRole: true,
+       status: true,
+       currentStep: true,
+     },
+   })
+
+   return result;
+ };
+
+const getUserRecentActivity = async (userId: string, query: any) => {
+  const { page = 1, limit = 10 } = query
+  const skip = (Number(page) - 1) * Number(limit)
+  const take = Number(limit)
+
+  // Fetch all activity types in parallel
+  const [rides, courierDeliveries, driverHirings, freightDeliveries, carRents] = await Promise.all([
+    prisma.ride.findMany({
+      where: { userId },
+      skip,
+      take,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        pickupAddress: true,
+        destinationAddress: true,
+        status: true,
+        finalPrice: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.courierDelivery.findMany({
+      where: { userId },
+      skip,
+      take,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        pickupAddress: true,
+        destinationAddress: true,
+        status: true,
+        finalPrice: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.driverHiring.findMany({
+      where: { userId },
+      skip,
+      take,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        pickupAddress: true,
+        destinationAddress: true,
+        requestStatus: true,
+        finalPrice: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.freightDelivery.findMany({
+      where: { userId },
+      skip,
+      take,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        pickupAddress: true,
+        destinationAddress: true,
+        status: true,
+        finalPrice: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.carRent.findMany({
+      where: { userId },
+      skip,
+      take,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        pickupAdress: true,
+        returnAdress: true,
+        bookingStatus: true,
+        totalPrice: true,
+        createdAt: true,
+        updatedAt: true,
+        vehicle: {
+          select: {
+            carBrand: true,
+            carModel: true,
+          },
+        },
+      },
+    }),
+  ])
+
+  // Get total counts for each type
+  const [totalRides, totalCourier, totalHiring, totalFreight, totalRent] = await Promise.all([
+    prisma.ride.count({ where: { userId } }),
+    prisma.courierDelivery.count({ where: { userId } }),
+    prisma.driverHiring.count({ where: { userId } }),
+    prisma.freightDelivery.count({ where: { userId } }),
+    prisma.carRent.count({ where: { userId } }),
+  ])
+
+  // Transform data into unified activity format
+  const activities: any[] = []
+
+  rides.forEach(r => activities.push({
+    id: r.id,
+    type: "Ride",
+    title: "Ride Request",
+    pickup: r.pickupAddress,
+    destination: r.destinationAddress,
+    status: r.status,
+    price: r.finalPrice,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+  }))
+
+  courierDeliveries.forEach(d => activities.push({
+    id: d.id,
+    type: "CourierDelivery",
+    title: "Courier Delivery",
+    pickup: d.pickupAddress,
+    destination: d.destinationAddress,
+    status: d.status,
+    price: d.finalPrice,
+    createdAt: d.createdAt,
+    updatedAt: d.updatedAt,
+  }))
+
+  driverHirings.forEach(h => activities.push({
+    id: h.id,
+    type: "DriverHiring",
+    title: "Driver Hiring",
+    pickup: h.pickupAddress,
+    destination: h.destinationAddress,
+    status: h.requestStatus,
+    price: h.finalPrice,
+    createdAt: h.createdAt,
+    updatedAt: h.updatedAt,
+  }))
+
+  freightDeliveries.forEach(f => activities.push({
+    id: f.id,
+    type: "FreightDelivery",
+    title: "Freight Delivery",
+    pickup: f.pickupAddress,
+    destination: f.destinationAddress,
+    status: f.status,
+    price: f.finalPrice,
+    createdAt: f.createdAt,
+    updatedAt: f.updatedAt,
+  }))
+
+  carRents.forEach(r => activities.push({
+    id: r.id,
+    type: "CarRent",
+    title: "Car Rental",
+    pickup: r.pickupAdress,
+    destination: r.returnAdress,
+    status: r.bookingStatus,
+    price: r.totalPrice,
+    vehicle: r.vehicle,
+    createdAt: r.createdAt,
+    updatedAt: r.updatedAt,
+  }))
+
+  // Sort by createdAt desc
+  activities.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+
+  // Apply pagination to combined results
+  const paginatedActivities = activities.slice(skip, skip + take)
+  const total = activities.length
+
+  return {
+    meta: {
+      page: Number(page),
+      limit: Number(limit),
+      total,
+      totalRides,
+      totalCourierDeliveries: totalCourier,
+      totalDriverHirings: totalHiring,
+      totalFreightDeliveries: totalFreight,
+      totalCarRents: totalRent,
+    },
+    data: paginatedActivities,
   }
-
-  // 3. update OR create registration
-  const result = await prisma.driverRegistration.update({
-    where: {
-      driverId: driver.id
-    },
-    data: {
-      registrationRole: "USER",
-    },
-    select: {
-      id: true,
-      driverId: true,
-      registrationRole: true,
-      status: true,
-      currentStep: true,
-    },
-  })
-
-  return result;
-};
+}
 
 export const userService = {
   createUserIntoDb,
@@ -297,4 +482,5 @@ export const userService = {
   updateProfileImage,
   updateUserIntoDb,
   switchDriverRole,
+  getUserRecentActivity,
 }

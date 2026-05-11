@@ -42,4 +42,10 @@ router.patch(
   userController.switchRole
 );
 
+router.get(
+  "/recent-activity",
+  auth(),
+  userController.getRecentActivity
+);
+
 export const userRoutes = router

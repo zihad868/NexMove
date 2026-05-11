@@ -430,6 +430,7 @@ model Notifications {
   deliveryId String?  @map("delivery_id") @db.ObjectId
   hiringId   String?  @map("hiring_id") @db.ObjectId
   freightId  String?  @map("freight_id") @db.ObjectId
+  rentalId   String?  @map("rental_id") @db.ObjectId
   read       Boolean  @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -439,6 +440,7 @@ model Notifications {
   delivery CourierDelivery? @relation(fields: [deliveryId], references: [id])
   hiring   DriverHiring?    @relation(fields: [hiringId], references: [id])
   freight  FreightDelivery? @relation(fields: [freightId], references: [id])
+  rental   CarRent?         @relation(fields: [rentalId], references: [id])
 
   @@map("Notifications")
 }
@@ -1167,9 +1169,10 @@ model CarRent {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  vehicle Vehicle?       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  user    User?          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  rating  CarRentRating?
+  vehicle       Vehicle?        @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  user          User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating        CarRentRating?
+  notifications Notifications[]
 
   @@map("CarRentals")
 }
