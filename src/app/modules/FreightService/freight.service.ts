@@ -292,6 +292,20 @@ const makeOffer = async (
           : 0 // Default if no ratings
     }
 
+    const [
+      completedRidesCount,
+      completedCourierCount,
+      completedFreightCount,
+      completedHiringCount,
+    ] = await Promise.all([
+      prisma.ride.count({ where: { driverId: driver.id, status: "COMPLETED" } }),
+      prisma.courierDelivery.count({ where: { courierId: driver.id, status: "COMPLETED" } }),
+      prisma.freightDelivery.count({ where: { driverId: driver.id, status: "COMPLETED" } }),
+      prisma.driverHiring.count({ where: { hiredDriverId: driver.id, requestStatus: "COMPLETED" } }),
+    ])
+
+    const totalCompletedRides = completedRidesCount + completedCourierCount + completedFreightCount + completedHiringCount
+
     // PUSH real-time socket event to the User
     emitToUser(freight.userId, "new-freight-offer", {
       success: true,
@@ -304,6 +318,7 @@ const makeOffer = async (
           profileImage: driverDetails.user?.profileImage,
           averageRating,
           experience: driverDetails.registration?.personalInfo?.experience || 0,
+          completedRides: totalCompletedRides,
         }
         : null,
       message: `New freight offer received: ₦${payload.offeredPrice}`,
