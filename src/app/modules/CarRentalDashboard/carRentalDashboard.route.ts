@@ -31,13 +31,13 @@ router.patch(
 
 router.get(
   "/top-earning-vehicles",
-  auth(UserRole.RENT_CAR, UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  auth(UserRole.RENT_CAR, UserRole.USER, UserRole.ADMIN, UserRole.SUPER_ADMIN),
   CarRentalDashboardController.getTopEarningVehicles,
 )
 
 router.get(
   "/bookings",
-  auth(UserRole.RENT_CAR, UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  auth(UserRole.RENT_CAR, UserRole.USER, UserRole.ADMIN, UserRole.SUPER_ADMIN),
   CarRentalDashboardController.getBookings,
 )
 
