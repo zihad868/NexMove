@@ -1132,24 +1132,30 @@ enum CarStatus {
 }
 
 model CarRent {
-  id            String        @id @default(auto()) @map("_id") @db.ObjectId
-  vehicleId     String?       @db.ObjectId
-  userId        String?       @db.ObjectId
-  pickupLat     String
-  pickupLong    String
-  pickupAdress  String?
-  requestStatus CarRentStatus @default(PENDING)
-  returnLat     String
-  returnLong    String
-  returnAdress  String?
-  pickupDate    DateTime
-  returnDate    DateTime
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  vehicleId    String?  @db.ObjectId
+  userId       String?  @db.ObjectId
+  pickupLat    String
+  pickupLong   String
+  pickupAdress String?
+  returnLat    String
+  returnLong   String
+  returnAdress String?
+  pickupDate   DateTime
+  returnDate   DateTime
 
   // Add-ons Selection
   hasChildSeat   Boolean @default(false)
   hasDashCam     Boolean @default(false)
   hasCleaning    Boolean @default(false)
   hasPetFriendly Boolean @default(false)
+
+  bookingStatus         CarRentStatus        @default(PENDING)
+  vehicleHandoverStatus CarHandoverStatus    @default(PENDING)
+  activeRentalStatus    ActiveStatus         @default(PENDING)
+  vehicleReturned       VehicleReturned      @default(PENDING)
+  inspectionStatus      InspectionStatus     @default(PENDING)
+  conpleteRentalStatus  CompleteRentalStatus @default(PENDING)
 
   // Pricing
   basePrice   Float?
@@ -1215,4 +1221,34 @@ enum CarRentStatus {
   REJECTED
   CANCELLED
   COMPLETED
+}
+
+enum CarHandoverStatus {
+  PENDING
+  COMPLETED
+  RETURNED
+}
+
+enum ActiveStatus {
+  PENDING
+  COMPLETED
+  RETURNED
+}
+
+enum VehicleReturned {
+  PENDING
+  COMPLETED
+  RETURNED
+}
+
+enum InspectionStatus {
+  PENDING
+  COMPLETED
+  RETURNED
+}
+
+enum CompleteRentalStatus {
+  PENDING
+  COMPLETED
+  RETURNED
 }
