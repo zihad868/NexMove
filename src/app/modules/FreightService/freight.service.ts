@@ -220,8 +220,16 @@ const makeOffer = async (
       throw new ApiError(400, "Freight request is not available")
     }
 
+    const driver = await prisma.driver.findUnique({
+      where: { userId: payload.driverId },
+    })
+
+    if (!driver) {
+      throw new ApiError(404, "Driver not found")
+    }
+
     const existingOffer = await prisma.freightOffer.findFirst({
-      where: { freightId: payload.freightId, driverId: payload.driverId },
+      where: { freightId: payload.freightId, driverId: driver.id },
     })
 
     if (existingOffer) {
@@ -231,7 +239,7 @@ const makeOffer = async (
     const offer = await prisma.freightOffer.create({
       data: {
         freightId: payload.freightId,
-        driverId: payload.driverId,
+        driverId: driver.id,
         offeredPrice: payload.offeredPrice,
         estimatedTimeMin: payload.estimatedTimeMin,
         message: payload.message,
@@ -239,7 +247,7 @@ const makeOffer = async (
     })
 
     const driverDetails = await prisma.driver.findUnique({
-      where: { id: payload.driverId },
+      where: { id: driver.id },
       include: {
         user: {
           select: {
@@ -267,10 +275,10 @@ const makeOffer = async (
 
     if (driverDetails) {
       const allRatings = [
-        ...driverDetails.rideRatings.map((r) => r.rating),
-        ...driverDetails.hiringRatings.map((r) => r.rating),
-        ...driverDetails.deliveryRatings.map((r) => r.rating),
-        ...driverDetails.freightRatings.map((r) => r.rating),
+        ...(driverDetails.rideRatings?.map((r) => r.rating) || []),
+        ...(driverDetails.hiringRatings?.map((r) => r.rating) || []),
+        ...(driverDetails.deliveryRatings?.map((r) => r.rating) || []),
+        ...(driverDetails.freightRatings?.map((r) => r.rating) || []),
       ]
 
       averageRating =
@@ -282,18 +290,6 @@ const makeOffer = async (
             ).toFixed(1),
           )
           : 0 // Default if no ratings
-
-      if (driverDetails.registration?.personalInfo?.experience) {
-        experience = driverDetails.registration.personalInfo.experience
-      } else {
-        const joinedAt =
-          driverDetails.user?.createdAt || driverDetails.createdAt
-        const diffMs = new Date().getTime() - new Date(joinedAt).getTime()
-        const diffYears = Math.floor(diffMs / (1000 * 60 * 60 * 24 * 365))
-        if (diffYears > 0) {
-          experience = `${diffYears} year${diffYears > 1 ? "s" : ""}`
-        }
-      }
     }
 
     // PUSH real-time socket event to the User
@@ -307,8 +303,7 @@ const makeOffer = async (
           lastName: driverDetails.user?.lastName,
           profileImage: driverDetails.user?.profileImage,
           averageRating,
-          experience,
-          driver: driverDetails
+          experience: driverDetails.registration?.personalInfo?.experience || 0,
         }
         : null,
       message: `New freight offer received: ₦${payload.offeredPrice}`,
