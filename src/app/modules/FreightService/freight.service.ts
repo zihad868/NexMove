@@ -28,6 +28,7 @@ import {
 import redis from "../../../redis"
 import freightPinEmailQueue from "../../../queues/freightPinEmailQueue"
 import { firestore } from "firebase-admin"
+import { locationTrackingService } from "../Location/location-tracking.service"
 
 const getVehicleMultiplier = (size: FreightVehicleSize): number => {
   switch (size) {
@@ -591,6 +592,10 @@ const startFreight = async (
         freightId: freight.id,
       },
     )
+
+    await locationTrackingService.setDriverStatus(driverId, "IN_RIDE")
+
+
 
     const updated = await prisma.freightDelivery.update({
       where: { id: freightId },
