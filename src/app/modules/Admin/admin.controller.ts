@@ -158,6 +158,42 @@ const updateDriver = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const createNotification = catchAsync(async (req: Request, res: Response) => {
+  const user = (req as any).user;
+  const result = await AdminService.createNotificationIntoDB({
+    ...req.body,
+    senderId: user?.id,
+  });
+
+  sendResponse(res, {
+    statusCode: httpStatus.CREATED,
+    message: "Notification created successfully",
+    data: result,
+  });
+});
+
+const getAllNotifications = catchAsync(async (req: Request, res: Response) => {
+  const result = await AdminService.getAllNotificationsFromDB(req.query);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Notifications retrieved successfully",
+    meta: result.meta,
+    data: result.data,
+  });
+});
+
+const updateNotification = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const result = await AdminService.updateNotificationIntoDB(id, req.body);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Notification updated successfully",
+    data: result,
+  });
+});
+
 export const AdminController = {
   getDashboardData,
   getAllCustomers,
@@ -174,4 +210,7 @@ export const AdminController = {
   getServicePerformanceAnalytics,
   getUserAnalytics,
   getFinancialReports,
+  createNotification,
+  getAllNotifications,
+  updateNotification,
 };
