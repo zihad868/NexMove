@@ -271,6 +271,8 @@ const getBookingsFromDB = async (
   role: string | undefined,
   options: IPaginationOptions,
 ) => {
+  console.log(userId, role, options);
+
   const { limit, page, skip } = paginationHelper.calculatePagination(options)
   const scope = await getCompanyScope(userId, role)
   const whereConditions: Prisma.CarRentWhereInput = scope.companyId
@@ -281,24 +283,48 @@ const getBookingsFromDB = async (
     }
     : {}
 
-  const [bookings, total] = await Promise.all([
-    prisma.carRent.findMany({
-      where: whereConditions,
-      skip,
-      take: limit,
-      orderBy:
-        options.sortBy && options.sortOrder
-          ? { [options.sortBy]: options.sortOrder }
-          : { createdAt: "desc" },
-      include: {
-        vehicle: true,
-        user: {
-          select: userSelect,
+  const [bookings, total, activeRentalCount, pendingRentalCount, totalEarning] =
+    await Promise.all([
+      prisma.carRent.findMany({
+        where: whereConditions,
+        skip,
+        take: limit,
+        orderBy:
+          options.sortBy && options.sortOrder
+            ? { [options.sortBy]: options.sortOrder }
+            : { createdAt: "desc" },
+        include: {
+          vehicle: true,
+          user: {
+            select: userSelect,
+          },
         },
-      },
-    }),
-    prisma.carRent.count({ where: whereConditions }),
-  ])
+      }),
+      prisma.carRent.count({ where: whereConditions }),
+      prisma.carRent.count({
+        where: {
+          ...whereConditions,
+          activeRentalStatus: ActiveStatus.COMPLETED,
+        },
+      }),
+      prisma.carRent.count({
+        where: {
+          ...whereConditions,
+          bookingStatus: CarRentStatus.PENDING,
+        },
+      }),
+      prisma.carRent.aggregate({
+        where: {
+          ...whereConditions,
+          bookingStatus: {
+            in: [CarRentStatus.ACCEPTED, CarRentStatus.COMPLETED],
+          },
+        },
+        _sum: {
+          totalPrice: true,
+        },
+      }),
+    ])
 
   return {
     meta: {
@@ -306,6 +332,9 @@ const getBookingsFromDB = async (
       page,
       limit,
     },
+    activeRantal: activeRentalCount,
+    pendinRantal: pendingRentalCount,
+    toalEarningRental: totalEarning._sum.totalPrice || 0,
     data: bookings,
   }
 }
