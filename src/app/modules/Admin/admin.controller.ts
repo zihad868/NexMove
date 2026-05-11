@@ -136,13 +136,37 @@ const getFinancialReports = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const updateCustomer = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const result = await AdminService.updateCustomerIntoDB(id, req.body);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Customer updated successfully",
+    data: result,
+  });
+});
+
+const updateDriver = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const result = await AdminService.updateDriverIntoDB(id, req.body);
+
+  sendResponse(res, {
+    statusCode: httpStatus.OK,
+    message: "Driver updated successfully",
+    data: result,
+  });
+});
+
 export const AdminController = {
   getDashboardData,
   getAllCustomers,
   getSingleCustomer,
   updateUserStatus,
+  updateCustomer,
   getAllDrivers,
   getSingleDriver,
+  updateDriver,
   getAllServices,
   getSingleService,
   updateService,

@@ -1,7 +1,9 @@
 import { UserRole } from "@prisma/client";
 import express from "express";
 import auth from "../../middlewares/auth";
+import validateRequest from "../../middlewares/validateRequest";
 import { AdminController } from "./admin.controller";
+import { AdminValidation } from "./admin.validation";
 
 const router = express.Router();
 
@@ -24,6 +26,13 @@ router.get(
 );
 
 router.patch(
+  "/customers/:id",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  validateRequest(AdminValidation.updateCustomer),
+  AdminController.updateCustomer,
+);
+
+router.patch(
   "/users/status/:id",
   auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
   AdminController.updateUserStatus,
@@ -39,6 +48,13 @@ router.get(
   "/drivers/:id",
   auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
   AdminController.getSingleDriver,
+);
+
+router.patch(
+  "/drivers/:id",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  validateRequest(AdminValidation.updateDriver),
+  AdminController.updateDriver,
 );
 
 router.get(

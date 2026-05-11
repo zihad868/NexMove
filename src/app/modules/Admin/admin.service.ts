@@ -1107,13 +1107,65 @@ const getFinancialReportsFromDB = async () => {
   };
 };
 
+const updateCustomerIntoDB = async (id: string, payload: any) => {
+  const user = await prisma.user.findUnique({
+    where: { id, role: UserRole.USER },
+  });
+
+  if (!user) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Customer not found");
+  }
+
+  const result = await prisma.user.update({
+    where: { id },
+    data: payload,
+  });
+
+  return result;
+};
+
+const updateDriverIntoDB = async (id: string, payload: any) => {
+  const { user: userData, ...driverData } = payload;
+
+  const driver = await prisma.driver.findUnique({
+    where: { id },
+  });
+
+  if (!driver) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Driver not found");
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    // Update user if user data is provided
+    if (userData) {
+      await tx.user.update({
+        where: { id: driver.userId },
+        data: userData,
+      });
+    }
+
+    // Update driver
+    const updatedDriver = await tx.driver.update({
+      where: { id },
+      include: { user: true },
+      data: driverData,
+    });
+
+    return updatedDriver;
+  });
+
+  return result;
+};
+
 export const AdminService = {
   getDashboardDataFromDB,
   getAllCustomersFromDB,
   getSingleCustomerFromDB,
   updateUserStatusIntoDB,
+  updateCustomerIntoDB,
   getAllDriversFromDB,
   getSingleDriverFromDB,
+  updateDriverIntoDB,
   getAllServicesFromDB,
   getSingleServiceFromDB,
   updateServiceIntoDB,
