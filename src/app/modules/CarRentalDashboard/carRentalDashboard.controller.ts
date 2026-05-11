@@ -83,7 +83,12 @@ const getBookings = catchAsync(async (req: Request, res: Response) => {
     statusCode: httpStatus.OK,
     message: "Car rental bookings retrieved successfully",
     meta: result.meta,
-    data: result.data,
+    data: {
+      activeRantal: result.activeRantal,
+      pendinRantal: result.pendinRantal,
+      toalEarningRental: result.toalEarningRental,
+      bookings: result.data,
+    },
   })
 })
 
