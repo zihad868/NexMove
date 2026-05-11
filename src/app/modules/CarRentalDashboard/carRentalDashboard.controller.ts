@@ -72,10 +72,19 @@ const getTopEarningVehicles = catchAsync(
 )
 
 const getBookings = catchAsync(async (req: Request, res: Response) => {
+  const filters = pick(req.query, [
+    "bookingStatus",
+    "vehicleHandoverStatus",
+    "activeRentalStatus",
+    "vehicleReturned",
+    "inspectionStatus",
+    "conpleteRentalStatus",
+  ]);
   const options = pick(req.query, ["limit", "page", "sortBy", "sortOrder"])
   const result = await CarRentalDashboardService.getBookingsFromDB(
     req.user.id,
     req.user.role,
+    filters,
     options,
   )
 
@@ -87,6 +96,7 @@ const getBookings = catchAsync(async (req: Request, res: Response) => {
       activeRantal: result.activeRantal,
       pendinRantal: result.pendinRantal,
       toalEarningRental: result.toalEarningRental,
+      cancelBoking: result.cancelBoking,
       bookings: result.data,
     },
   })

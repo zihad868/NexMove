@@ -595,7 +595,11 @@ const startFreight = async (
 
     await locationTrackingService.setDriverStatus(driverId, "IN_RIDE")
 
+    const driverStatus = await locationTrackingService.getDriverStatus(
+      driverId,
+    );
 
+    console.log("Driver status:", driverStatus);
 
     const updated = await prisma.freightDelivery.update({
       where: { id: freightId },
@@ -663,6 +667,7 @@ const confirmDelivery = async (
     )
 
     // TODO: credit driver wallet and allocate admin share once wallet service is available
+    await locationTrackingService.setDriverStatus(payload.driverId, "ONLINE_AVAILABLE")
 
     return completed
   } catch (error) {
@@ -774,6 +779,7 @@ const cancelFreight = async (
     })
 
     if (freight.driverId) {
+      await locationTrackingService.setDriverStatus(freight.driverId, "ONLINE_AVAILABLE")
       await NotificationService.sendSingleNotification(
         userId,
         freight.driverId,

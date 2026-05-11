@@ -269,62 +269,96 @@ const getTopEarningVehiclesFromDB = async (
 const getBookingsFromDB = async (
   userId: string,
   role: string | undefined,
+  filters: {
+    bookingStatus?: CarRentStatus;
+    vehicleHandoverStatus?: CarHandoverStatus;
+    activeRentalStatus?: ActiveStatus;
+    vehicleReturned?: VehicleReturned;
+    inspectionStatus?: InspectionStatus;
+    conpleteRentalStatus?: CompleteRentalStatus;
+  },
   options: IPaginationOptions,
 ) => {
-  console.log(userId, role, options);
-
   const { limit, page, skip } = paginationHelper.calculatePagination(options)
   const scope = await getCompanyScope(userId, role)
-  const whereConditions: Prisma.CarRentWhereInput = scope.companyId
-    ? {
+
+  const andConditions: Prisma.CarRentWhereInput[] = []
+
+  if (scope.companyId) {
+    andConditions.push({
       vehicle: {
         companyId: scope.companyId,
       },
-    }
-    : {}
+    })
+  }
 
-  const [bookings, total, activeRentalCount, pendingRentalCount, totalEarning] =
-    await Promise.all([
-      prisma.carRent.findMany({
-        where: whereConditions,
-        skip,
-        take: limit,
-        orderBy:
-          options.sortBy && options.sortOrder
-            ? { [options.sortBy]: options.sortOrder }
-            : { createdAt: "desc" },
-        include: {
-          vehicle: true,
-          user: {
-            select: userSelect,
-          },
+  if (Object.keys(filters).length > 0) {
+    andConditions.push({
+      AND: Object.keys(filters).map((key) => ({
+        [key]: {
+          equals: (filters as any)[key],
         },
-      }),
-      prisma.carRent.count({ where: whereConditions }),
-      prisma.carRent.count({
-        where: {
-          ...whereConditions,
-          activeRentalStatus: ActiveStatus.COMPLETED,
+      })),
+    })
+  }
+
+  const whereConditions: Prisma.CarRentWhereInput =
+    andConditions.length > 0 ? { AND: andConditions } : {}
+
+  const [
+    bookings,
+    total,
+    activeRentalCount,
+    pendingRentalCount,
+    cancelBookingCount,
+    totalEarning,
+  ] = await Promise.all([
+    prisma.carRent.findMany({
+      where: whereConditions,
+      skip,
+      take: limit,
+      orderBy:
+        options.sortBy && options.sortOrder
+          ? { [options.sortBy]: options.sortOrder }
+          : { createdAt: "desc" },
+      include: {
+        vehicle: true,
+        user: {
+          select: userSelect,
         },
-      }),
-      prisma.carRent.count({
-        where: {
-          ...whereConditions,
-          bookingStatus: CarRentStatus.PENDING,
+      },
+    }),
+    prisma.carRent.count({ where: whereConditions }),
+    prisma.carRent.count({
+      where: {
+        ...whereConditions,
+        activeRentalStatus: ActiveStatus.COMPLETED,
+      },
+    }),
+    prisma.carRent.count({
+      where: {
+        ...whereConditions,
+        bookingStatus: CarRentStatus.PENDING,
+      },
+    }),
+    prisma.carRent.count({
+      where: {
+        ...whereConditions,
+        bookingStatus: CarRentStatus.CANCELLED,
+      },
+    }),
+    prisma.carRent.aggregate({
+      where: {
+        ...whereConditions,
+        bookingStatus: {
+          in: [CarRentStatus.ACCEPTED, CarRentStatus.COMPLETED],
         },
-      }),
-      prisma.carRent.aggregate({
-        where: {
-          ...whereConditions,
-          bookingStatus: {
-            in: [CarRentStatus.ACCEPTED, CarRentStatus.COMPLETED],
-          },
-        },
-        _sum: {
-          totalPrice: true,
-        },
-      }),
-    ])
+      },
+      _sum: {
+        totalPrice: true,
+      },
+    }),
+  ])
 
   return {
     meta: {
@@ -335,6 +369,7 @@ const getBookingsFromDB = async (
     activeRantal: activeRentalCount,
     pendinRantal: pendingRentalCount,
     toalEarningRental: totalEarning._sum.totalPrice || 0,
+    cancelBoking: cancelBookingCount,
     data: bookings,
   }
 }

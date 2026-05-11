@@ -21,6 +21,7 @@ import { NotificationService } from "../Notification/notification.service";
 import redis from "../../../redis";
 import courierPinEmailQueue from "../../../queues/courierPinEmailQueue";
 import { emitToUser } from "../../helpers/socketHelper";
+import { locationTrackingService } from "../Location/location-tracking.service";
 
 // ============ HELPER FUNCTIONS ============
 
@@ -361,6 +362,7 @@ const acceptOffer = async (
         deliveryId: offer.deliveryId,
       },
     );
+    await locationTrackingService.setDriverStatus(offer.courierId, "IN_RIDE");
 
     return updatedDelivery;
   } catch (error) {
@@ -475,6 +477,8 @@ const confirmDelivery = async (
         deliveryId: delivery.id,
       },
     );
+
+    await locationTrackingService.setDriverStatus(delivery.courierId!, "ONLINE_AVAILABLE");
 
     return completedDelivery;
   } catch (error) {
@@ -687,6 +691,7 @@ const cancelDelivery = async (
     });
 
     if (delivery.courierId) {
+      await locationTrackingService.setDriverStatus(delivery.courierId, "ONLINE_AVAILABLE");
       await NotificationService.sendSingleNotification(
         delivery.userId,
         delivery.courierId,
@@ -760,6 +765,8 @@ const startDelivery = async (
         startedAt: new Date(),
       },
     });
+
+    await locationTrackingService.setDriverStatus(courierId, "IN_RIDE");
 
     return startedDelivery;
   } catch (error) {

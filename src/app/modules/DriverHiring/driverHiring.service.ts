@@ -11,6 +11,7 @@ import {
 import { NotificationService } from "../Notification/notification.service";
 import { emitToDriver, emitToUser } from "../../helpers/socketHelper";
 import { calculateJourneyTimeEstimate } from "../../utils/googleMaps";
+import { locationTrackingService } from "../Location/location-tracking.service";
 
 const createHiring = async (
   payload: ICreateHiringRequest,
@@ -240,6 +241,8 @@ const acceptOffer = async (
         hiringId: offer.hiringId,
       },
     );
+
+    await locationTrackingService.setDriverStatus(offer.driverId, "IN_RIDE");
 
     return updatedHiring;
   } catch (error) {
@@ -483,6 +486,8 @@ const startHiring = async (
       hiringId,
     });
 
+    await locationTrackingService.setDriverStatus(driverId, "IN_RIDE");
+
     return startedHiring;
   } catch (error) {
     if (error instanceof ApiError) throw error;
@@ -526,6 +531,8 @@ const completeHiring = async (
       body: "The hiring service has been completed!",
       hiringId: hiring.id,
     });
+
+    await locationTrackingService.setDriverStatus(hiring.hiredDriverId!, "ONLINE_AVAILABLE");
 
     return completedHiring;
   } catch (error) {
@@ -699,6 +706,7 @@ const cancelHiring = async (
     });
 
     if (hiring.hiredDriverId) {
+      await locationTrackingService.setDriverStatus(hiring.hiredDriverId, "ONLINE_AVAILABLE");
       await NotificationService.sendSingleNotification(userId, hiring.hiredDriverId, {
         title: "Hiring Cancelled",
         body: `The user has cancelled the hiring. Reason: ${reason}`,

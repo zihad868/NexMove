@@ -218,6 +218,8 @@ class RideSocket {
             driver.id,
           );
 
+          console.log("Driver status:", driverStatus);
+
           if (driverStatus === "IN_RIDE") {
             socket.emit("error", {
               message:
