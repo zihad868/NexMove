@@ -81,6 +81,26 @@ router.delete(
   AdminController.deleteService,
 );
 
+router.post(
+  "/notifications",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  validateRequest(AdminValidation.createNotification),
+  AdminController.createNotification,
+);
+
+router.get(
+  "/notifications",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  AdminController.getAllNotifications,
+);
+
+router.patch(
+  "/notifications/:id",
+  auth(UserRole.ADMIN, UserRole.SUPER_ADMIN),
+  validateRequest(AdminValidation.updateNotification),
+  AdminController.updateNotification,
+);
+
 // Analytics Routes
 router.get(
   "/analytics/service-performance",

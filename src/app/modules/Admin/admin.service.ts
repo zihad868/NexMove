@@ -1157,6 +1157,86 @@ const updateDriverIntoDB = async (id: string, payload: any) => {
   return result;
 };
 
+const createNotificationIntoDB = async (payload: any) => {
+  const { receiverId, rideId, deliveryId, hiringId, freightId } = payload;
+
+  // Validate receiver existence
+  const receiver = await prisma.user.findUnique({
+    where: { id: receiverId },
+  });
+  if (!receiver) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Receiver not found");
+  }
+
+  // Validate optional related entities
+  if (rideId) {
+    const ride = await prisma.ride.findUnique({ where: { id: rideId } });
+    if (!ride) throw new ApiError(httpStatus.NOT_FOUND, "Ride not found");
+  }
+  if (deliveryId) {
+    const delivery = await prisma.courierDelivery.findUnique({
+      where: { id: deliveryId },
+    });
+    if (!delivery)
+      throw new ApiError(httpStatus.NOT_FOUND, "Courier Delivery not found");
+  }
+  if (hiringId) {
+    const hiring = await prisma.driverHiring.findUnique({
+      where: { id: hiringId },
+    });
+    if (!hiring)
+      throw new ApiError(httpStatus.NOT_FOUND, "Driver Hiring not found");
+  }
+  if (freightId) {
+    const freight = await prisma.freightDelivery.findUnique({
+      where: { id: freightId },
+    });
+    if (!freight)
+      throw new ApiError(httpStatus.NOT_FOUND, "Freight Delivery not found");
+  }
+
+  const result = await prisma.notifications.create({
+    data: payload,
+  });
+
+  return result;
+};
+
+const getAllNotificationsFromDB = async (query: Record<string, any>) => {
+  const notificationQuery = new QueryBuilder<Prisma.NotificationsWhereInput>(
+    prisma.notifications as any,
+    query,
+    {
+      searchableFields: ["title", "body"],
+      filterableFields: ["read", "receiverId", "senderId"],
+    },
+  )
+    .search()
+    .filter()
+    .sort()
+    .paginate();
+
+  const result = await notificationQuery.execute();
+  return result;
+};
+
+const updateNotificationIntoDB = async (id: string, payload: any) => {
+  const notification = await prisma.notifications.findUnique({
+    where: { id },
+  });
+
+  if (!notification) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Notification not found");
+  }
+
+  const result = await prisma.notifications.update({
+    where: { id },
+    data: payload,
+  });
+
+  return result;
+};
+
 export const AdminService = {
   getDashboardDataFromDB,
   getAllCustomersFromDB,
@@ -1173,4 +1253,7 @@ export const AdminService = {
   getServicePerformanceAnalyticsFromDB,
   getUserAnalyticsFromDB,
   getFinancialReportsFromDB,
+  createNotificationIntoDB,
+  getAllNotificationsFromDB,
+  updateNotificationIntoDB,
 };
