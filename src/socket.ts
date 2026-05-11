@@ -1527,53 +1527,68 @@ class RideSocket {
         if (socket.data.role === "driver" && socket.data.userId) {
           try {
             const driverUserId = socket.data.userId;
-            const driverStatus =
-              await locationTrackingService.getDriverStatus(driverUserId);
+            const driver = await prisma.driver.findUnique({
+              where: { userId: driverUserId },
+              select: { id: true },
+            });
 
-            // Only mark as OFFLINE if they're not in an active ride
-            // If they're IN_RIDE and disconnect, keep them IN_RIDE
-            // (they might reconnect soon - give them grace period)
+            if (!driver) {
+              console.log(`Driver profile not found for user ${driverUserId}`);
+              return;
+            }
+
+            const driverId = driver.id;
+            const driverStatus =
+              await locationTrackingService.getDriverStatus(driverId);
+
+            // Check for active services across all service types
+            const [activeRide, activeHiring, activeFreight] = await Promise.all([
+              prisma.ride.findFirst({
+                where: { driverId, status: { in: ["ACCEPTED", "IN_PROGRESS"] } },
+                select: { id: true },
+              }),
+              prisma.driverHiring.findFirst({
+                where: { hiredDriverId: driverId, requestStatus: { in: ["ACCEPTED", "IN_PROGRESS"] } },
+                select: { id: true },
+              }),
+              prisma.freightDelivery.findFirst({
+                where: { driverId, status: { in: ["ACCEPTED", "IN_PROGRESS"] } },
+                select: { id: true },
+              }),
+            ]);
+
+            const hasActiveService = activeRide || activeHiring || activeFreight;
+
             if (driverStatus === "ONLINE_AVAILABLE") {
-              await locationTrackingService.setDriverStatus(
-                driverUserId,
-                "OFFLINE",
-              );
-              await locationTrackingService.setDriverOffline(driverUserId);
+              // No active service - mark offline immediately
+              await locationTrackingService.forceDriverOffline(driverId);
               console.log(
                 `Driver ${driverUserId} auto-marked OFFLINE due to disconnect`,
               );
-            } else if (driverStatus === "IN_RIDE") {
+            } else if (hasActiveService) {
+              // Has active service - preserve IN_RIDE status with grace period
               console.log(
-                `Driver ${driverUserId} disconnected but IN_RIDE - status preserved for reconnection`,
+                `Driver ${driverUserId} disconnected but has active service - status preserved for reconnection`,
+                { activeRide: !!activeRide, activeHiring: !!activeHiring, activeFreight: !!activeFreight },
               );
               // Set a timer to auto-offline if they don't reconnect within 5 minutes
               setTimeout(
                 async () => {
                   try {
-                    // Check if still IN_RIDE and hasn't reconnected
                     const currentStatus =
-                      await locationTrackingService.getDriverStatus(
-                        driverUserId,
-                      );
+                      await locationTrackingService.getDriverStatus(driverId);
                     const location =
-                      await locationTrackingService.getDriverLocation(
-                        driverUserId,
-                      );
+                      await locationTrackingService.getDriverLocation(driverId);
 
-                    // If still IN_RIDE and no location update in 5 mins, something is wrong
                     if (currentStatus === "IN_RIDE" && location) {
                       const lastUpdate = new Date(location.lastUpdated);
                       const timeSinceUpdate = Date.now() - lastUpdate.getTime();
 
                       if (timeSinceUpdate > 5 * 60 * 1000) {
-                        // 5 minutes
                         console.log(
                           `Driver ${driverUserId} hasn't reconnected in 5 mins - marking OFFLINE`,
                         );
-                        await locationTrackingService.setDriverStatus(
-                          driverUserId,
-                          "OFFLINE",
-                        );
+                        await locationTrackingService.forceDriverOffline(driverId);
                       }
                     }
                   } catch (error) {
@@ -1584,7 +1599,13 @@ class RideSocket {
                   }
                 },
                 5 * 60 * 1000,
-              ); // 5 minutes grace period
+              );
+            } else {
+              // IN_RIDE but no active service found - force offline
+              await locationTrackingService.forceDriverOffline(driverId);
+              console.log(
+                `Driver ${driverUserId} had IN_RIDE status but no active service - force OFFLINE`,
+              );
             }
           } catch (error) {
             console.error("Error handling driver disconnect:", error);

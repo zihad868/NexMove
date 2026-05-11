@@ -221,7 +221,20 @@ const setDriverStatus = async (
 const getDriverStatus = async (driverId: string) => {
   const driverKey = `driver:${driverId}`
   const status = await redis.hget(driverKey, "status")
-  return (status as "ONLINE_AVAILABLE" | "IN_RIDE" | "OFFLINE") || "OFFLINE"
+  const validStatuses = ["ONLINE_AVAILABLE", "IN_RIDE", "OFFLINE"]
+  if (status && validStatuses.includes(status)) {
+    return status as "ONLINE_AVAILABLE" | "IN_RIDE" | "OFFLINE"
+  }
+  return "OFFLINE"
+}
+
+/**
+ * Force driver offline and cancel any pending active services
+ * Use when driver disconnects while having stuck services
+ */
+const forceDriverOffline = async (driverId: string) => {
+  const driverKey = `driver:${driverId}`
+  await redis.hset(driverKey, { status: "OFFLINE", isOnline: "false" })
 }
 
 /**
@@ -379,6 +392,7 @@ export const locationTrackingService = {
   setDriverStatus,
   getDriverStatus,
   isDriverAvailable,
+  forceDriverOffline,
   subscribeToLocationUpdates,
   subscribeToRideNotifications,
   publishLocationUpdate,

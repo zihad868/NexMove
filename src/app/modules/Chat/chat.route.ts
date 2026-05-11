@@ -6,17 +6,17 @@ import { UserRole } from "@prisma/client"
 const router = Router()
 
 // All chat routes require authentication
-router.post("/send", auth(UserRole.USER, UserRole.DRIVER), ChatController.sendMessage)
+router.post("/send", auth(), ChatController.sendMessage)
 
 router.get(
   "/conversations",
-  auth(UserRole.USER, UserRole.DRIVER),
+  auth(),
   ChatController.getMyConversations,
 )
 
 router.get(
   "/conversation/:otherUserId",
-  auth(UserRole.USER, UserRole.DRIVER),
+  auth(),
   ChatController.getConversation,
 )
 
