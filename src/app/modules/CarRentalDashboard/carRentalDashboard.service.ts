@@ -1,4 +1,4 @@
-import { CarRentStatus, CarStatus, Prisma, User, UserRole } from "@prisma/client"
+import { ActiveStatus, CarHandoverStatus, CarRentStatus, CarStatus, CompleteRentalStatus, InspectionStatus, Prisma, User, UserRole, VehicleReturned } from "@prisma/client"
 import httpStatus from "http-status"
 import ApiError from "../../../errors/ApiErrors"
 import { paginationHelper } from "../../../helpers/paginationHelper"
@@ -86,7 +86,7 @@ const getReviewsFromDB = async (
         carRent: {
           select: {
             id: true,
-            requestStatus: true,
+            bookingStatus: true,
             pickupDate: true,
             returnDate: true,
             totalPrice: true,
@@ -229,14 +229,14 @@ const getTopEarningVehiclesFromDB = async (
     include: {
       carRentals: {
         where: {
-          requestStatus: {
+          bookingStatus: {
             in: [CarRentStatus.ACCEPTED, CarRentStatus.COMPLETED],
           },
         },
         select: {
           id: true,
           totalPrice: true,
-          requestStatus: true,
+          bookingStatus: true,
           createdAt: true,
         },
       },
@@ -314,19 +314,38 @@ const updateBookingStatusIntoDB = async (
   userId: string,
   role: string | undefined,
   bookingId: string,
-  payload: { requestStatus?: CarRentStatus; status?: CarRentStatus },
+  payload: {
+    bookingStatus?: CarRentStatus;
+    vehicleHandoverStatus?: CarHandoverStatus;
+    activeRentalStatus?: ActiveStatus;
+    vehicleReturned?: VehicleReturned;
+    inspectionStatus?: InspectionStatus;
+    conpleteRentalStatus?: CompleteRentalStatus;
+  },
 ) => {
-  const cleanBookingId = bookingId.trim()
-  const requestStatus = payload.requestStatus || payload.status
+  const cleanBookingId = bookingId.trim();
 
-  if (!requestStatus || !Object.values(CarRentStatus).includes(requestStatus)) {
-    throw new ApiError(
-      httpStatus.BAD_REQUEST,
-      "Invalid status. Use PENDING, ACCEPTED, REJECTED, CANCELLED, or COMPLETED",
-    )
+  // Validate fields if provided
+  if (payload.bookingStatus && !Object.values(CarRentStatus).includes(payload.bookingStatus)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Invalid bookingStatus");
+  }
+  if (payload.vehicleHandoverStatus && !Object.values(CarHandoverStatus).includes(payload.vehicleHandoverStatus)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Invalid vehicleHandoverStatus");
+  }
+  if (payload.activeRentalStatus && !Object.values(ActiveStatus).includes(payload.activeRentalStatus)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Invalid activeRentalStatus");
+  }
+  if (payload.vehicleReturned && !Object.values(VehicleReturned).includes(payload.vehicleReturned)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Invalid vehicleReturned");
+  }
+  if (payload.inspectionStatus && !Object.values(InspectionStatus).includes(payload.inspectionStatus)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Invalid inspectionStatus");
+  }
+  if (payload.conpleteRentalStatus && !Object.values(CompleteRentalStatus).includes(payload.conpleteRentalStatus)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, "Invalid conpleteRentalStatus");
   }
 
-  const scope = await getCompanyScope(userId, role)
+  const scope = await getCompanyScope(userId, role);
   const booking = await prisma.carRent.findUnique({
     where: { id: cleanBookingId },
     include: {
@@ -335,45 +354,47 @@ const updateBookingStatusIntoDB = async (
         select: userSelect,
       },
     },
-  })
+  });
 
   if (!booking) {
-    throw new ApiError(httpStatus.NOT_FOUND, "Car rental booking not found")
+    throw new ApiError(httpStatus.NOT_FOUND, "Car rental booking not found");
   }
 
   if (!booking.vehicleId || !booking.vehicle) {
-    throw new ApiError(httpStatus.NOT_FOUND, "Vehicle not found for booking")
+    throw new ApiError(httpStatus.NOT_FOUND, "Vehicle not found for booking");
   }
 
   if (scope.companyId && booking.vehicle.companyId !== scope.companyId) {
     throw new ApiError(
       httpStatus.FORBIDDEN,
       "You are not allowed to update this booking",
-    )
+    );
   }
 
-  const nextVehicleStatus =
-    requestStatus === CarRentStatus.ACCEPTED
-      ? CarStatus.RENTED
-      : requestStatus === CarRentStatus.COMPLETED ||
-        requestStatus === CarRentStatus.REJECTED ||
-        requestStatus === CarRentStatus.CANCELLED
-        ? CarStatus.AVAILABLE
-        : undefined
+  // Determine next vehicle status
+  let nextVehicleStatus: CarStatus | undefined;
+  if (payload.bookingStatus === CarRentStatus.ACCEPTED) {
+    nextVehicleStatus = CarStatus.RENTED;
+  } else if (
+    payload.bookingStatus === CarRentStatus.COMPLETED ||
+    payload.bookingStatus === CarRentStatus.REJECTED ||
+    payload.bookingStatus === CarRentStatus.CANCELLED ||
+    payload.conpleteRentalStatus === CompleteRentalStatus.COMPLETED
+  ) {
+    nextVehicleStatus = CarStatus.AVAILABLE;
+  }
 
   const result = await prisma.$transaction(async (tx) => {
     const updatedBooking = await tx.carRent.update({
       where: { id: cleanBookingId },
-      data: {
-        requestStatus,
-      },
+      data: payload,
       include: {
         vehicle: true,
         user: {
           select: userSelect,
         },
       },
-    })
+    });
 
     if (nextVehicleStatus) {
       await tx.vehicle.update({
@@ -382,25 +403,30 @@ const updateBookingStatusIntoDB = async (
           carStatus: nextVehicleStatus,
           avalibilityStatus: nextVehicleStatus === CarStatus.AVAILABLE,
         },
-      })
+      });
     }
 
-    return updatedBooking
-  })
+    return updatedBooking;
+  });
 
   if (booking.userId) {
     try {
+      const statusUpdates = Object.entries(payload)
+        .filter(([_, value]) => value !== undefined)
+        .map(([key, value]) => `${key} updated to ${value}`)
+        .join(", ");
+
       await NotificationService.sendSingleNotification(userId, booking.userId, {
-        title: "Car rental booking updated",
-        body: `Your car rental booking status is ${requestStatus}`,
-      })
+        title: "Car rental status updated",
+        body: `Your car rental: ${statusUpdates}`,
+      });
     } catch (error) {
-      console.error("Failed to send booking status notification:", error)
+      console.error("Failed to send status notification:", error);
     }
   }
 
-  return result
-}
+  return result;
+};
 
 const replayReviewIntoDB = async (
   reviewId: string,
