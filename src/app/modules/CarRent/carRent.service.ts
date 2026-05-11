@@ -47,7 +47,7 @@ const applyCarRent = async (userId: string, data: CarRent): Promise<CarRent> => 
       basePrice,
       addOnsPrice,
       totalPrice,
-      requestStatus: CarRentStatus.PENDING,
+      bookingStatus: CarRentStatus.PENDING,
     },
     include: {
       vehicle: true,
@@ -80,16 +80,16 @@ const getAllCarRentals = async (
     const now = new Date();
     if (filterType === 'Ongoing') {
       andConditions.push({
-        requestStatus: CarRentStatus.ACCEPTED,
+        bookingStatus: CarRentStatus.ACCEPTED,
       });
     } else if (filterType === 'Upcoming') {
       andConditions.push({
-        requestStatus: { in: [CarRentStatus.PENDING] },
+        bookingStatus: { in: [CarRentStatus.PENDING] },
       });
     } else if (filterType === 'Past') {
       andConditions.push({
         OR: [
-          { requestStatus: { in: [CarRentStatus.CANCELLED, CarRentStatus.REJECTED, CarRentStatus.COMPLETED] } },
+          { bookingStatus: { in: [CarRentStatus.CANCELLED, CarRentStatus.REJECTED, CarRentStatus.COMPLETED] } },
         ],
       });
     }
@@ -176,7 +176,7 @@ const updateCarRentStatus = async (
       id,
     },
     data: {
-      requestStatus: status,
+      bookingStatus: status,
     },
     include: {
       vehicle: true,
@@ -203,7 +203,7 @@ const cancelCarRentByUser = async (
     throw new ApiError(httpStatus.FORBIDDEN, 'Unauthorized to cancel this request');
   }
 
-  if (isExist.requestStatus !== CarRentStatus.PENDING) {
+  if (isExist.bookingStatus !== CarRentStatus.PENDING) {
     throw new ApiError(httpStatus.BAD_REQUEST, 'Can only cancel pending requests');
   }
 
@@ -212,7 +212,7 @@ const cancelCarRentByUser = async (
       id,
     },
     data: {
-      requestStatus: CarRentStatus.CANCELLED,
+      bookingStatus: CarRentStatus.CANCELLED,
     },
   });
 

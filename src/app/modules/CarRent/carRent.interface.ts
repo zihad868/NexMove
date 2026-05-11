@@ -1,6 +1,6 @@
 export type ICarRentFilterRequest = {
   searchTerm?: string;
-  requestStatus?: string;
+  bookingStatus?: string;
   vehicleId?: string;
   userId?: string;
   filterType?: string;

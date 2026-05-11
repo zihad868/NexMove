@@ -60,7 +60,7 @@ const getDashboardDataFromDB = async () => {
       _count: { _all: true },
     }),
     prisma.carRent.aggregate({
-      where: { requestStatus: CarRentStatus.COMPLETED },
+      where: { bookingStatus: CarRentStatus.COMPLETED },
       _sum: { totalPrice: true },
       _count: { _all: true },
     }),
@@ -151,7 +151,7 @@ const getDashboardDataFromDB = async () => {
       select: { finalPrice: true, createdAt: true },
     }),
     prisma.carRent.findMany({
-      where: { requestStatus: CarRentStatus.COMPLETED, createdAt: { gte: twelveMonthsAgo } },
+      where: { bookingStatus: CarRentStatus.COMPLETED, createdAt: { gte: twelveMonthsAgo } },
       select: { totalPrice: true, createdAt: true },
     }),
   ]);
@@ -523,8 +523,8 @@ const getAllDriversFromDB = async (query: Record<string, any>) => {
       id: driver.id,
       fullName: driver.user
         ? [driver.user.firstName, driver.user.middleName, driver.user.lastName]
-            .filter(Boolean)
-            .join(" ")
+          .filter(Boolean)
+          .join(" ")
         : "Unknown",
       email: driver.user?.email,
       phoneNumber: driver.user?.phoneNumber,
@@ -849,7 +849,7 @@ const getServicePerformanceAnalyticsFromDB = async () => {
     prisma.courierDelivery.findMany({ select: { status: true, createdAt: true, startedAt: true } }),
     prisma.freightDelivery.findMany({ select: { status: true, createdAt: true, acceptedAt: true, startedAt: true } }),
     prisma.driverHiring.findMany({ select: { requestStatus: true, createdAt: true, acceptedAt: true, startedAt: true } }),
-    prisma.carRent.findMany({ select: { requestStatus: true, createdAt: true } }),
+    prisma.carRent.findMany({ select: { bookingStatus: true, createdAt: true } }),
   ]);
 
   const allServices = [
@@ -857,7 +857,7 @@ const getServicePerformanceAnalyticsFromDB = async () => {
     ...couriers.map(s => ({ ...s, service: "Courier", status: s.status, isCompleted: s.status === DeliveryStatus.COMPLETED, isCancelled: s.status === DeliveryStatus.CANCELLED })),
     ...freights.map(s => ({ ...s, service: "Freight", status: s.status, isCompleted: s.status === FreightStatus.COMPLETED, isCancelled: s.status === FreightStatus.CANCELLED })),
     ...hirings.map(s => ({ ...s, service: "Driver Hiring", status: s.requestStatus, isCompleted: s.requestStatus === HiringStatus.COMPLETED, isCancelled: s.requestStatus === HiringStatus.CANCELLED })),
-    ...carRents.map(s => ({ ...s, service: "Car Rent", status: s.requestStatus, isCompleted: s.requestStatus === CarRentStatus.COMPLETED, isCancelled: s.requestStatus === CarRentStatus.CANCELLED })),
+    ...carRents.map(s => ({ ...s, service: "Car Rent", status: s.bookingStatus, isCompleted: s.bookingStatus === CarRentStatus.COMPLETED, isCancelled: s.bookingStatus === CarRentStatus.CANCELLED })),
   ];
 
   const total = allServices.length;
@@ -1049,7 +1049,7 @@ const getFinancialReportsFromDB = async () => {
     prisma.courierDelivery.findMany({ where: { status: DeliveryStatus.COMPLETED }, select: { finalPrice: true, createdAt: true, paymentStatus: true } }),
     prisma.freightDelivery.findMany({ where: { status: FreightStatus.COMPLETED }, select: { finalPrice: true, createdAt: true, paymentStatus: true } }),
     prisma.driverHiring.findMany({ where: { requestStatus: HiringStatus.COMPLETED }, select: { finalPrice: true, createdAt: true, paymentStatus: true } }),
-    prisma.carRent.findMany({ where: { requestStatus: CarRentStatus.COMPLETED }, select: { totalPrice: true, createdAt: true } }),
+    prisma.carRent.findMany({ where: { bookingStatus: CarRentStatus.COMPLETED }, select: { totalPrice: true, createdAt: true } }),
   ]);
 
   const allRevenueItems = [
@@ -1070,7 +1070,7 @@ const getFinancialReportsFromDB = async () => {
   const serviceRevenueMap: Record<string, number> = { "Ride": 0, "Courier": 0, "Freight": 0, "Driver Hiring": 0, "Car Rent": 0 };
   allRevenueItems.forEach(i => serviceRevenueMap[i.service] += i.revenue);
   const revenueByService = Object.entries(serviceRevenueMap).map(([service, revenue]) => ({ service, revenue: parseFloat(revenue.toFixed(2)) }));
-  
+
   const highestRevenueService = revenueByService.sort((a, b) => b.revenue - a.revenue)[0]?.service || "N/A";
 
   // Monthly Revenue (last 12 months)
