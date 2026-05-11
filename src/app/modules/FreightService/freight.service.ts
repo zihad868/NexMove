@@ -308,6 +308,7 @@ const makeOffer = async (
           profileImage: driverDetails.user?.profileImage,
           averageRating,
           experience,
+          driver: driverDetails
         }
         : null,
       message: `New freight offer received: ₦${payload.offeredPrice}`,
@@ -335,116 +336,116 @@ const makeOffer = async (
 }
 
 const acceptOffer = async (
-   payload: IAcceptFreightOfferRequest,
+  payload: IAcceptFreightOfferRequest,
 ): Promise<FreightDelivery> => {
-   try {
-     const offer = await prisma.freightOffer.findUnique({
-       where: { id: payload.offerId },
-     })
+  try {
+    const offer = await prisma.freightOffer.findUnique({
+      where: { id: payload.offerId },
+    })
 
-     if (!offer) {
-       throw new ApiError(404, "Offer not found")
-     }
+    if (!offer) {
+      throw new ApiError(404, "Offer not found")
+    }
 
-     const freight = await prisma.freightDelivery.findUnique({
-       where: { id: offer.freightId },
-     })
+    const freight = await prisma.freightDelivery.findUnique({
+      where: { id: offer.freightId },
+    })
 
-     if (!freight) {
-       throw new ApiError(404, "Freight request not found")
-     }
+    if (!freight) {
+      throw new ApiError(404, "Freight request not found")
+    }
 
-     if (freight.userId !== payload.userId) {
-       throw new ApiError(403, "Unauthorized to accept this offer")
-     }
+    if (freight.userId !== payload.userId) {
+      throw new ApiError(403, "Unauthorized to accept this offer")
+    }
 
-     // if (freight.status !== "PENDING") {
-     //   throw new ApiError(400, "Freight request is no longer open")
-     // }
+    // if (freight.status !== "PENDING") {
+    //   throw new ApiError(400, "Freight request is no longer open")
+    // }
 
-     let pin = freight.deliveryPin
-     if (!pin) {
-       pin = generateDeliveryPin()
-     }
+    let pin = freight.deliveryPin
+    if (!pin) {
+      pin = generateDeliveryPin()
+    }
 
-     const updatedFreight = await prisma.freightDelivery.update({
-       where: { id: offer.freightId },
-       data: {
-         driverId: offer.driverId,
-         status: FreightStatus.ACCEPTED,
-         finalPrice: offer.offeredPrice,
-         deliveryPin: pin,
-         offers: {
-           updateMany: {
-             where: { id: { not: payload.offerId } },
-             data: { status: OfferStatus.REJECTED },
-           },
-         },
-       },
-       include: {
-         user: true,
-       },
-     })
+    const updatedFreight = await prisma.freightDelivery.update({
+      where: { id: offer.freightId },
+      data: {
+        driverId: offer.driverId,
+        status: FreightStatus.ACCEPTED,
+        finalPrice: offer.offeredPrice,
+        deliveryPin: pin,
+        offers: {
+          updateMany: {
+            where: { id: { not: payload.offerId } },
+            data: { status: OfferStatus.REJECTED },
+          },
+        },
+      },
+      include: {
+        user: true,
+      },
+    })
 
-     await prisma.freightOffer.update({
-       where: { id: payload.offerId },
-       data: { status: OfferStatus.ACCEPTED },
-     })
+    await prisma.freightOffer.update({
+      where: { id: payload.offerId },
+      data: { status: OfferStatus.ACCEPTED },
+    })
 
-     await NotificationService.sendSingleNotification(
-       payload.userId,
-       offer.driverId,
-       {
-         title: "Offer accepted",
-         body: "Your freight offer was accepted",
-         freightId: offer.freightId,
-       },
-     )
+    await NotificationService.sendSingleNotification(
+      payload.userId,
+      offer.driverId,
+      {
+        title: "Offer accepted",
+        body: "Your freight offer was accepted",
+        freightId: offer.freightId,
+      },
+    )
 
-emitToUser(offer.driverId, "freight-offer-accepted", {
-       success: true,
-       message: "Offer accepted successfully",
-       freightId: offer.freightId,
-       status: FreightStatus.ACCEPTED,
-     });
+    emitToUser(offer.driverId, "freight-offer-accepted", {
+      success: true,
+      message: "Offer accepted successfully",
+      freightId: offer.freightId,
+      status: FreightStatus.ACCEPTED,
+    });
 
-     await locationTrackingService.setDriverStatus(offer.driverId, "IN_RIDE");
+    await locationTrackingService.setDriverStatus(offer.driverId, "IN_RIDE");
 
-     const senderEmail = updatedFreight.user?.email
-     const senderName =
-       `${updatedFreight.user?.firstName} ${updatedFreight.user?.lastName}`.trim() ||
-       "Sender"
-     const receiverName = updatedFreight.receiverName || "Receiver"
-     const pickupAddress = updatedFreight.pickupAddress || ""
-     const destinationAddress = updatedFreight.destinationAddress || ""
+    const senderEmail = updatedFreight.user?.email
+    const senderName =
+      `${updatedFreight.user?.firstName} ${updatedFreight.user?.lastName}`.trim() ||
+      "Sender"
+    const receiverName = updatedFreight.receiverName || "Receiver"
+    const pickupAddress = updatedFreight.pickupAddress || ""
+    const destinationAddress = updatedFreight.destinationAddress || ""
 
-     if (senderEmail && pin) {
-       await freightPinEmailQueue.add(
-         `pin-email-sender-${updatedFreight.id}`,
-         {
-           recipientEmail: senderEmail,
-           recipientName: senderName,
-           role: "sender",
-           pin,
-           freightId: updatedFreight.id,
-           senderName,
-           receiverName,
-           pickupAddress,
-           destinationAddress,
-         },
-         { jobId: `sender-pin-${updatedFreight.id}-${Date.now()}` },
-       )
-     }
+    if (senderEmail && pin) {
+      await freightPinEmailQueue.add(
+        `pin-email-sender-${updatedFreight.id}`,
+        {
+          recipientEmail: senderEmail,
+          recipientName: senderName,
+          role: "sender",
+          pin,
+          freightId: updatedFreight.id,
+          senderName,
+          receiverName,
+          pickupAddress,
+          destinationAddress,
+        },
+        { jobId: `sender-pin-${updatedFreight.id}-${Date.now()}` },
+      )
+    }
 
-     return updatedFreight
-   } catch (error) {
-     if (error instanceof ApiError) throw error
-     throw new ApiError(
-       400,
-       `Failed to accept offer: ${(error as Error).message}`,
-     )
-   }
- }
+    return updatedFreight
+  } catch (error) {
+    if (error instanceof ApiError) throw error
+    throw new ApiError(
+      400,
+      `Failed to accept offer: ${(error as Error).message}`,
+    )
+  }
+}
 
 const getFreightDetails = async (freightId: string, requesterId: string) => {
   try {
@@ -883,49 +884,49 @@ const getDriverActiveFreight = async (driverId: string) => {
 }
 
 const userCompleteFreight = async (
-   freightId: string,
-   userId: string,
- ): Promise<FreightDelivery> => {
-   const freight = await prisma.freightDelivery.findUnique({
-     where: { id: freightId },
-   })
+  freightId: string,
+  userId: string,
+): Promise<FreightDelivery> => {
+  const freight = await prisma.freightDelivery.findUnique({
+    where: { id: freightId },
+  })
 
-   if (!freight) {
-     throw new ApiError(404, "Freight request not found")
-   }
+  if (!freight) {
+    throw new ApiError(404, "Freight request not found")
+  }
 
-   if (freight.userId !== userId) {
-     throw new ApiError(403, "Not authorized to complete this freight")
-   }
+  if (freight.userId !== userId) {
+    throw new ApiError(403, "Not authorized to complete this freight")
+  }
 
-   const updated = await prisma.freightDelivery.update({
-     where: { id: freightId },
-     data: {
-       status: FreightStatus.COMPLETED,
-       completedAt: new Date(),
-     },
-   })
+  const updated = await prisma.freightDelivery.update({
+    where: { id: freightId },
+    data: {
+      status: FreightStatus.COMPLETED,
+      completedAt: new Date(),
+    },
+  })
 
-   if (freight.driverId) {
-     await locationTrackingService.setDriverStatus(freight.driverId, "ONLINE_AVAILABLE")
-   }
+  if (freight.driverId) {
+    await locationTrackingService.setDriverStatus(freight.driverId, "ONLINE_AVAILABLE")
+  }
 
-   emitToUser(freight.driverId || "", "freight-completed", {
-     success: true,
-     freightId,
-     status: FreightStatus.COMPLETED,
-   })
+  emitToUser(freight.driverId || "", "freight-completed", {
+    success: true,
+    freightId,
+    status: FreightStatus.COMPLETED,
+  })
 
-   if (freight.driverId) {
-     emitToUser(freight.driverId, "freight-completed", {
-       success: true,
-       freightId,
-       status: FreightStatus.COMPLETED,
-     })
-   }
+  if (freight.driverId) {
+    emitToUser(freight.driverId, "freight-completed", {
+      success: true,
+      freightId,
+      status: FreightStatus.COMPLETED,
+    })
+  }
 
-   return updated
- }
+  return updated
+}
 
 const driverConfirmPayment = async (
   freightId: string,
