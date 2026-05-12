@@ -1196,6 +1196,133 @@ const getRidePerformance = async (userId: string) => {
   }
 }
 
+const getEarningOverview = async (userId: string) => {
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+    include: { registration: true },
+  })
+
+  if (!driver) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Driver profile not found")
+  }
+
+  const role = driver.registration?.registrationRole
+  const now = new Date()
+
+  const startOfYear5 = new Date(now.getFullYear() - 4, 0, 1)
+  const startOfYear = new Date(now.getFullYear(), 0, 1)
+  const last7Days = new Date(now)
+  last7Days.setDate(last7Days.getDate() - 6)
+  last7Days.setHours(0, 0, 0, 0)
+
+  let data: { completedAt: Date | null; finalPrice: number | null }[] = []
+
+  if (role === DriverRegistrationRole.RIDE_SERVICE) {
+    data = await prisma.ride.findMany({
+      where: {
+        driverId: driver.id,
+        status: RideStatus.COMPLETED,
+        completedAt: { gte: startOfYear5 },
+      },
+      select: { completedAt: true, finalPrice: true },
+    })
+  } else if (role === DriverRegistrationRole.COURIER_SERVICE) {
+    data = await prisma.courierDelivery.findMany({
+      where: {
+        courierId: driver.id,
+        status: DeliveryStatus.COMPLETED,
+        completedAt: { gte: startOfYear5 },
+      },
+      select: { completedAt: true, finalPrice: true },
+    })
+  } else if (role === DriverRegistrationRole.FREIGHT_SERVICE) {
+    data = await prisma.freightDelivery.findMany({
+      where: {
+        driverId: driver.id,
+        status: FreightStatus.COMPLETED,
+        completedAt: { gte: startOfYear5 },
+      },
+      select: { completedAt: true, finalPrice: true },
+    })
+  } else if (role === DriverRegistrationRole.HIRE_DRIVER) {
+    data = await prisma.driverHiring.findMany({
+      where: {
+        hiredDriverId: driver.id,
+        requestStatus: HiringStatus.COMPLETED,
+        completedAt: { gte: startOfYear5 },
+      },
+      select: { completedAt: true, finalPrice: true },
+    })
+  }
+
+  const daily: Record<string, number> = { Saturday: 0, Sunday: 0, Monday: 0, Tuesday: 0, Wednesday: 0, Thursday: 0, Friday: 0 }
+  const monthly: Record<string, number> = {
+    january: 0, february: 0, march: 0, april: 0, may: 0, june: 0,
+    july: 0, august: 0, september: 0, october: 0, november: 0, december: 0
+  }
+  const yearly: Record<string, number> = {}
+  for (let i = 0; i < 5; i++) {
+    yearly[now.getFullYear() - i] = 0
+  }
+
+  const dayNames = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+  const monthNames = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
+
+  let totalearning = 0
+  let dailyEarning = 0
+  let monthlyEarning = 0
+  let yearlyEarning = 0
+
+  data.forEach((item) => {
+    if (!item.completedAt || !item.finalPrice) return
+    const date = new Date(item.completedAt)
+    const price = item.finalPrice
+
+    totalearning += price
+
+    if (date >= last7Days) {
+      const dayName = dayNames[date.getDay()]
+      if (daily[dayName] !== undefined) {
+        daily[dayName] += price
+        dailyEarning += price
+      }
+    }
+
+    if (date >= startOfYear) {
+      const monthName = monthNames[date.getMonth()]
+      if (monthly[monthName] !== undefined) {
+        monthly[monthName] += price
+        monthlyEarning += price
+      }
+    }
+
+    const year = date.getFullYear()
+    if (yearly[year] !== undefined) {
+      yearly[year] += price
+      yearlyEarning += price
+    }
+  })
+
+  // Format numbers to 2 decimal places
+  const format = (num: number) => parseFloat(num.toFixed(2))
+
+  return {
+    totalearning: format(totalearning),
+    daily: {
+      ...Object.fromEntries(Object.entries(daily).map(([k, v]) => [k, format(v)])),
+      earning: format(dailyEarning),
+    },
+    monthly: {
+      ...Object.fromEntries(Object.entries(monthly).map(([k, v]) => [k, format(v)])),
+      earning: format(monthlyEarning),
+    },
+    yearly: {
+      ...Object.fromEntries(Object.entries(yearly).map(([k, v]) => [k, format(v)])),
+      earning: format(yearlyEarning),
+    },
+  }
+}
+
 export const DriverServices = {
   createDriver,
   getDriverById,
@@ -1206,4 +1333,5 @@ export const DriverServices = {
   getDriverEarnings,
   getTodayRideStats,
   getRidePerformance,
+  getEarningOverview,
 }

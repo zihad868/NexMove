@@ -180,6 +180,17 @@ const getRidePerformance = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const getEarningOverview = catchAsync(async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  const result = await DriverServices.getEarningOverview(userId);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Ride earning overview fetched successfully",
+    data: result,
+  });
+});
+
 export const DriverController = {
   createDriver,
   getAllDrivers,
@@ -190,5 +201,6 @@ export const DriverController = {
   getDriverEarnings,
   getTodayRide,
   getRidePerformance,
+  getEarningOverview,
 };
 

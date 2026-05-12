@@ -51,14 +51,16 @@ model User {
 }
 
 model Driver {
-  id             String   @id @default(auto()) @map("_id") @db.ObjectId
-  userId         String   @unique @map("user_id") @db.ObjectId
-  licenseNumber  String?
-  vehicleDetails String?
-  isAvailable    Boolean  @default(true)
-  isVerified     Boolean  @default(false)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId            String   @unique @map("user_id") @db.ObjectId
+  licenseNumber     String?
+  vehicleDetails    String?
+  isAvailable       Boolean  @default(true)
+  isVerified        Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  totalEarnings     Float    @default(0)
+  withdrawnEarnings Float    @default(0)
 
   user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   rides        Ride[]              @relation("DriverRides")

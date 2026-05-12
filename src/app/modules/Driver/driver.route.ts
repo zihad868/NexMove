@@ -56,6 +56,13 @@ router.get(
   DriverController.getRidePerformance
 )
 
+// Ride earning overview
+router.get(
+  "/get-earning-overview",
+  auth(UserRole.USER),
+  DriverController.getEarningOverview
+)
+
 // Get driver by ID - must be last to avoid catching other routes
 router.get(
   "/:id",
