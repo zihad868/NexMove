@@ -256,11 +256,16 @@ const makeOffer = async (
             lastName: true,
             profileImage: true,
             createdAt: true,
+            phoneNumber: true,
+            email: true,
           },
         },
         registration: {
           include: {
             personalInfo: true,
+            vehicleInformation: true,
+            driverLicense: true,
+            vehicleDocuments: true,
           },
         },
         rideRatings: { select: { rating: true } },
@@ -271,14 +276,13 @@ const makeOffer = async (
     })
 
     let averageRating = 0
-    let experience = "0"
 
     if (driverDetails) {
       const allRatings = [
-        ...(driverDetails.rideRatings?.map((r) => r.rating) || []),
-        ...(driverDetails.hiringRatings?.map((r) => r.rating) || []),
-        ...(driverDetails.deliveryRatings?.map((r) => r.rating) || []),
-        ...(driverDetails.freightRatings?.map((r) => r.rating) || []),
+        ...((driverDetails as any).rideRatings?.map((r: any) => r.rating) || []),
+        ...((driverDetails as any).hiringRatings?.map((r: any) => r.rating) || []),
+        ...((driverDetails as any).deliveryRatings?.map((r: any) => r.rating) || []),
+        ...((driverDetails as any).freightRatings?.map((r: any) => r.rating) || []),
       ]
 
       averageRating =
@@ -312,13 +316,18 @@ const makeOffer = async (
       offer: offer,
       driver: driverDetails
         ? {
-          firstName: driverDetails.user?.firstName,
-          middleName: driverDetails.user?.middleName,
-          lastName: driverDetails.user?.lastName,
-          profileImage: driverDetails.user?.profileImage,
+          id: driverDetails.id,
+          firstName: (driverDetails as any).user?.firstName,
+          middleName: (driverDetails as any).user?.middleName,
+          lastName: (driverDetails as any).user?.lastName,
+          profileImage: (driverDetails as any).user?.profileImage,
+          phoneNumber: (driverDetails as any).user?.phoneNumber,
+          email: (driverDetails as any).user?.email,
+          isVerified: driverDetails.isVerified,
           averageRating,
-          experience: driverDetails.registration?.personalInfo?.experience || 0,
+          experience: (driverDetails as any).registration?.personalInfo?.experience || 0,
           completedRides: totalCompletedRides,
+          registration: (driverDetails as any).registration,
         }
         : null,
       message: `New freight offer received: ₦${payload.offeredPrice}`,
