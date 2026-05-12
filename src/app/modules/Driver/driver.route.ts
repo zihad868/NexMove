@@ -63,6 +63,13 @@ router.get(
   DriverController.getEarningOverview
 )
 
+// Get ride metrics
+router.get(
+  "/get-ride-metrics",
+  auth(UserRole.USER),
+  DriverController.getRideMetrics
+)
+
 // Get driver by ID - must be last to avoid catching other routes
 router.get(
   "/:id",

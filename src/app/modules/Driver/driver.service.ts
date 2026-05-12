@@ -7,6 +7,27 @@ import { userService } from "../User/user.services"
 import httpStatus from "http-status"
 
 
+// Helper function to calculate distance using Haversine formula
+const calculateDistance = (
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number,
+): number => {
+  const R = 6371 // Earth's radius in km
+  const dLat = ((lat2 - lat1) * Math.PI) / 180
+  const dLon = ((lon2 - lon1) * Math.PI) / 180
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+    Math.cos((lat2 * Math.PI) / 180) *
+    Math.sin(dLon / 2) *
+    Math.sin(dLon / 2)
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  return R * c
+}
+
+
 const createDriver = async (payload: {
   UserData: User
   DriverData: {
@@ -388,25 +409,6 @@ const getDriverPerformance = async (
     orderBy: { completedAt: "asc" },
   })
 
-  // Helper function to calculate distance using Haversine formula
-  const calculateDistance = (
-    lat1: number,
-    lon1: number,
-    lat2: number,
-    lon2: number,
-  ): number => {
-    const R = 6371 // Earth's radius in km
-    const dLat = ((lat2 - lat1) * Math.PI) / 180
-    const dLon = ((lon2 - lon1) * Math.PI) / 180
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2)
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-    return R * c
-  }
 
   // Calculate day-wise breakdown
   const dayWiseData: Record<
@@ -1324,6 +1326,162 @@ const getEarningOverview = async (userId: string) => {
   }
 }
 
+const getRideMetrics = async (userId: string) => {
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+    include: { registration: true },
+  })
+
+  if (!driver) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Driver profile not found")
+  }
+
+  const role = driver.registration?.registrationRole
+  let totalCompleteTrips = 0
+  let avgTripTime = 0
+  let totalDistanceCovered = 0
+  let AverageCustomerRating = 0
+
+  if (role === DriverRegistrationRole.RIDE_SERVICE) {
+    const rides = await prisma.ride.findMany({
+      where: {
+        driverId: driver.id,
+        status: RideStatus.COMPLETED,
+      },
+      include: {
+        rating: true,
+      },
+    })
+
+    totalCompleteTrips = rides.length
+    if (totalCompleteTrips > 0) {
+      let totalTime = 0
+      let totalDistance = 0
+      let totalRating = 0
+      let ratingCount = 0
+
+      rides.forEach((ride) => {
+        if (ride.startedAt && ride.completedAt) {
+          totalTime += (new Date(ride.completedAt).getTime() - new Date(ride.startedAt).getTime()) / (1000 * 60)
+        }
+        totalDistance += calculateDistance(ride.pickupLat, ride.pickupLng, ride.destinationLat, ride.destinationLng)
+        if (ride.rating) {
+          totalRating += ride.rating.rating
+          ratingCount++
+        }
+      })
+
+      avgTripTime = totalTime / totalCompleteTrips
+      totalDistanceCovered = totalDistance
+      AverageCustomerRating = ratingCount > 0 ? totalRating / ratingCount : 0
+    }
+  } else if (role === DriverRegistrationRole.COURIER_SERVICE) {
+    const deliveries = await prisma.courierDelivery.findMany({
+      where: {
+        courierId: driver.id,
+        status: DeliveryStatus.COMPLETED,
+      },
+      include: {
+        rating: true,
+      },
+    })
+
+    totalCompleteTrips = deliveries.length
+    if (totalCompleteTrips > 0) {
+      let totalTime = 0
+      let totalDistance = 0
+      let totalRating = 0
+      let ratingCount = 0
+
+      deliveries.forEach((delivery) => {
+        if (delivery.startedAt && delivery.completedAt) {
+          totalTime += (new Date(delivery.completedAt).getTime() - new Date(delivery.startedAt).getTime()) / (1000 * 60)
+        }
+        totalDistance += calculateDistance(delivery.pickupLat, delivery.pickupLng, delivery.destinationLat, delivery.destinationLng)
+        if (delivery.rating) {
+          totalRating += delivery.rating.rating
+          ratingCount++
+        }
+      })
+
+      avgTripTime = totalTime / totalCompleteTrips
+      totalDistanceCovered = totalDistance
+      AverageCustomerRating = ratingCount > 0 ? totalRating / ratingCount : 0
+    }
+  } else if (role === DriverRegistrationRole.FREIGHT_SERVICE) {
+    const deliveries = await prisma.freightDelivery.findMany({
+      where: {
+        driverId: driver.id,
+        status: FreightStatus.COMPLETED,
+      },
+      include: {
+        rating: true,
+      },
+    })
+
+    totalCompleteTrips = deliveries.length
+    if (totalCompleteTrips > 0) {
+      let totalTime = 0
+      let totalDistance = 0
+      let totalRating = 0
+      let ratingCount = 0
+
+      deliveries.forEach((delivery) => {
+        if (delivery.startedAt && delivery.completedAt) {
+          totalTime += (new Date(delivery.completedAt).getTime() - new Date(delivery.startedAt).getTime()) / (1000 * 60)
+        }
+        totalDistance += calculateDistance(delivery.pickupLat, delivery.pickupLng, delivery.destinationLat, delivery.destinationLng)
+        if (delivery.rating) {
+          totalRating += delivery.rating.rating
+          ratingCount++
+        }
+      })
+
+      avgTripTime = totalTime / totalCompleteTrips
+      totalDistanceCovered = totalDistance
+      AverageCustomerRating = ratingCount > 0 ? totalRating / ratingCount : 0
+    }
+  } else if (role === DriverRegistrationRole.HIRE_DRIVER) {
+    const hirings = await prisma.driverHiring.findMany({
+      where: {
+        hiredDriverId: driver.id,
+        requestStatus: HiringStatus.COMPLETED,
+      },
+      include: {
+        rating: true,
+      },
+    })
+
+    totalCompleteTrips = hirings.length
+    if (totalCompleteTrips > 0) {
+      let totalTime = 0
+      let totalRating = 0
+      let ratingCount = 0
+
+      hirings.forEach((hiring) => {
+        if (hiring.startedAt && hiring.completedAt) {
+          totalTime += (new Date(hiring.completedAt).getTime() - new Date(hiring.startedAt).getTime()) / (1000 * 60)
+        }
+        if (hiring.rating) {
+          totalRating += hiring.rating.rating
+          ratingCount++
+        }
+      })
+
+      avgTripTime = totalTime / totalCompleteTrips
+      totalDistanceCovered = 0 // Not tracked for hiring
+      AverageCustomerRating = ratingCount > 0 ? totalRating / ratingCount : 0
+    }
+  }
+
+  return {
+    totalCompleteTrips,
+    avgTripTime: parseFloat(avgTripTime.toFixed(1)),
+    totalDistanceCovered: parseFloat(totalDistanceCovered.toFixed(2)),
+    AverageCustomerRating: parseFloat(AverageCustomerRating.toFixed(1)),
+  }
+}
+
 export const DriverServices = {
   createDriver,
   getDriverById,
@@ -1335,4 +1493,5 @@ export const DriverServices = {
   getTodayRideStats,
   getRidePerformance,
   getEarningOverview,
+  getRideMetrics,
 }
