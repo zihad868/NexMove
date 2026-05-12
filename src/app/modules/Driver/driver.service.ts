@@ -1145,6 +1145,10 @@ const getRidePerformance = async (userId: string) => {
   ]
 
   // Aggregate data
+  let dailyRide = 0
+  let monthlyRide = 0
+  let yearlyRide = 0
+
   data.forEach((item) => {
     if (!item.completedAt) return
     const date = new Date(item.completedAt)
@@ -1154,6 +1158,7 @@ const getRidePerformance = async (userId: string) => {
       const dayName = dayNames[date.getDay()]
       if (daily[dayName] !== undefined) {
         daily[dayName]++
+        dailyRide++
       }
     }
 
@@ -1162,6 +1167,7 @@ const getRidePerformance = async (userId: string) => {
       const monthName = monthNames[date.getMonth()]
       if (monthly[monthName] !== undefined) {
         monthly[monthName]++
+        monthlyRide++
       }
     }
 
@@ -1169,13 +1175,24 @@ const getRidePerformance = async (userId: string) => {
     const year = date.getFullYear()
     if (yearly[year] !== undefined) {
       yearly[year]++
+      yearlyRide++
     }
   })
 
   return {
-    daily,
-    monthly,
-    yearly,
+    totalride: data.length,
+    daily: {
+      ...daily,
+      ride: dailyRide,
+    },
+    monthly: {
+      ...monthly,
+      ride: monthlyRide,
+    },
+    yearly: {
+      ...yearly,
+      ride: yearlyRide,
+    },
   }
 }
 
