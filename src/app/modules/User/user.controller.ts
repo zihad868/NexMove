@@ -115,3 +115,4 @@ export const userController = {
   switchRole,
   getRecentActivity,
 };
+

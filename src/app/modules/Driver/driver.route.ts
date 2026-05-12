@@ -42,6 +42,13 @@ router.get(
   DriverController.getDriverEarnings
 )
 
+// Driver today ride stats
+router.get(
+  "/today-ride",
+  auth(),
+  DriverController.getTodayRide
+)
+
 // Get driver by ID - must be last to avoid catching other routes
 router.get(
   "/:id",

@@ -1,9 +1,11 @@
-import { User, UserRole } from "@prisma/client"
+import { DeliveryStatus, DriverRegistrationRole, FreightStatus, HiringStatus, Prisma, RideStatus, User, UserRole } from "@prisma/client"
 import prisma from "../../../shared/prisma"
 import ApiError from "../../../errors/ApiErrors"
 import redis from "../../../redis"
 import { AuthServices } from "../Auth/auth.service"
 import { userService } from "../User/user.services"
+import httpStatus from "http-status"
+
 
 const createDriver = async (payload: {
   UserData: User
@@ -941,6 +943,110 @@ const getDriverEarnings = async (
   }
 }
 
+const getTodayRideStats = async (userId: string) => {
+  const driver = await prisma.driver.findUnique({
+    where: { userId },
+    include: { registration: true },
+  })
+
+  if (!driver) {
+    throw new ApiError(httpStatus.NOT_FOUND, "Driver profile not found")
+  }
+
+  const role = driver.registration?.registrationRole
+  const startOfDay = new Date()
+  startOfDay.setHours(0, 0, 0, 0)
+  const endOfDay = new Date()
+  endOfDay.setHours(23, 59, 59, 999)
+
+  let todayEarning = 0
+  let rideCount = 0
+
+  if (role === DriverRegistrationRole.RIDE_SERVICE) {
+    const stats = await prisma.ride.aggregate({
+      where: {
+        driverId: driver.id,
+        status: RideStatus.COMPLETED,
+        completedAt: {
+          gte: startOfDay,
+          lte: endOfDay,
+        },
+      },
+      _sum: {
+        finalPrice: true,
+      },
+      _count: {
+        _all: true,
+      },
+    })
+    todayEarning = stats._sum.finalPrice || 0
+    rideCount = stats._count._all
+  } else if (role === DriverRegistrationRole.COURIER_SERVICE) {
+    const stats = await prisma.courierDelivery.aggregate({
+      where: {
+        courierId: driver.id,
+        status: DeliveryStatus.COMPLETED,
+        completedAt: {
+          gte: startOfDay,
+          lte: endOfDay,
+        },
+      },
+      _sum: {
+        finalPrice: true,
+      },
+      _count: {
+        _all: true,
+      },
+    })
+    todayEarning = stats._sum.finalPrice || 0
+    rideCount = stats._count._all
+  } else if (role === DriverRegistrationRole.FREIGHT_SERVICE) {
+    const stats = await prisma.freightDelivery.aggregate({
+      where: {
+        driverId: driver.id,
+        status: FreightStatus.COMPLETED,
+        completedAt: {
+          gte: startOfDay,
+          lte: endOfDay,
+        },
+      },
+      _sum: {
+        finalPrice: true,
+      },
+      _count: {
+        _all: true,
+      },
+    })
+    todayEarning = stats._sum.finalPrice || 0
+    rideCount = stats._count._all
+  } else if (role === DriverRegistrationRole.HIRE_DRIVER) {
+    const stats = await prisma.driverHiring.aggregate({
+      where: {
+        hiredDriverId: driver.id,
+        requestStatus: HiringStatus.COMPLETED,
+        completedAt: {
+          gte: startOfDay,
+          lte: endOfDay,
+        },
+      },
+      _sum: {
+        finalPrice: true,
+      },
+      _count: {
+        _all: true,
+      },
+    })
+    todayEarning = stats._sum.finalPrice || 0
+    rideCount = stats._count._all
+  }
+
+  return {
+    todayEarning,
+    rideCount,
+  }
+}
+
+
 export const DriverServices = {
   createDriver,
   getDriverById,
@@ -949,4 +1055,5 @@ export const DriverServices = {
   findNearbyDrivers,
   getDriverPerformance,
   getDriverEarnings,
+  getTodayRideStats,
 }

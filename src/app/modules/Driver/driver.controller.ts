@@ -158,6 +158,17 @@ const getDriverEarnings = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const getTodayRide = catchAsync(async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  const result = await DriverServices.getTodayRideStats(userId);
+
+  sendResponse(res, {
+    statusCode: 200,
+    message: "Today's ride stats fetched successfully",
+    data: result,
+  });
+});
+
 export const DriverController = {
   createDriver,
   getAllDrivers,
@@ -166,4 +177,6 @@ export const DriverController = {
   getDriverById,
   getDriverPerformance,
   getDriverEarnings,
+  getTodayRide,
 };
+

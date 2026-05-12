@@ -474,6 +474,9 @@ const getUserRecentActivity = async (userId: string, query: any) => {
   }
 }
 
+
+
+
 export const userService = {
   createUserIntoDb,
   verifyOtpAndRegister,
