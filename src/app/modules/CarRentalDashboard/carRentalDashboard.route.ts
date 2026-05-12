@@ -54,11 +54,11 @@ router.patch(
 )
 
 // ------------------
-router.get('/customers', CarRentalDashboardController.getAllCustomers);
-router.get('/earnings/summary', CarRentalDashboardController.getEarningsSummary);
-router.get('/earnings/trend', CarRentalDashboardController.getEarningsTrend);
-router.get('/earnings/breakdown', CarRentalDashboardController.getRevenueBreakdown);
-router.get('/earnings/transactions', CarRentalDashboardController.getTransactions);
+router.get('/customers', auth(UserRole.RENT_CAR, UserRole.ADMIN, UserRole.SUPER_ADMIN), CarRentalDashboardController.getAllCustomers);
+router.get('/earnings/summary', auth(UserRole.RENT_CAR, UserRole.ADMIN, UserRole.SUPER_ADMIN), CarRentalDashboardController.getEarningsSummary);
+router.get('/earnings/trend', auth(UserRole.RENT_CAR, UserRole.ADMIN, UserRole.SUPER_ADMIN), CarRentalDashboardController.getEarningsTrend);
+router.get('/earnings/breakdown', auth(UserRole.RENT_CAR, UserRole.ADMIN, UserRole.SUPER_ADMIN), CarRentalDashboardController.getRevenueBreakdown);
+router.get('/earnings/transactions', auth(UserRole.RENT_CAR, UserRole.ADMIN, UserRole.SUPER_ADMIN), CarRentalDashboardController.getTransactions);
 
 
 

@@ -99,10 +99,10 @@ const getDriverById = async (id: string) => {
   const averageRating =
     allRatings.length > 0
       ? parseFloat(
-          (allRatings.reduce((a, b) => a + b, 0) / allRatings.length).toFixed(
-            1,
-          ),
-        )
+        (allRatings.reduce((a, b) => a + b, 0) / allRatings.length).toFixed(
+          1,
+        ),
+      )
       : null
 
   return {
@@ -120,10 +120,10 @@ const getDriverById = async (id: string) => {
     memberSince: driver.user?.createdAt,
     registration: driver.registration
       ? {
-          status: driver.registration.status,
-          role: driver.registration.registrationRole,
-          vehicle: driver.registration.vehicleInformation,
-        }
+        status: driver.registration.status,
+        role: driver.registration.registrationRole,
+        vehicle: driver.registration.vehicleInformation,
+      }
       : null,
     stats: {
       totalRides: driver._count.rides,
@@ -401,9 +401,9 @@ const getDriverPerformance = async (
     const a =
       Math.sin(dLat / 2) * Math.sin(dLat / 2) +
       Math.cos((lat1 * Math.PI) / 180) *
-        Math.cos((lat2 * Math.PI) / 180) *
-        Math.sin(dLon / 2) *
-        Math.sin(dLon / 2)
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2)
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
     return R * c
   }
@@ -472,8 +472,8 @@ const getDriverPerformance = async (
     const duration =
       ride.startedAt && ride.completedAt
         ? (new Date(ride.completedAt).getTime() -
-            new Date(ride.startedAt).getTime()) /
-          (1000 * 60)
+          new Date(ride.startedAt).getTime()) /
+        (1000 * 60)
         : 0 // minutes
 
     const rating = ride.rating?.rating || 0
@@ -507,8 +507,8 @@ const getDriverPerformance = async (
     const duration =
       delivery.startedAt && delivery.completedAt
         ? (new Date(delivery.completedAt).getTime() -
-            new Date(delivery.startedAt).getTime()) /
-          (1000 * 60)
+          new Date(delivery.startedAt).getTime()) /
+        (1000 * 60)
         : 0
 
     const rating = delivery.rating?.rating || 0
@@ -542,8 +542,8 @@ const getDriverPerformance = async (
     const duration =
       delivery.startedAt && delivery.completedAt
         ? (new Date(delivery.completedAt).getTime() -
-            new Date(delivery.startedAt).getTime()) /
-          (1000 * 60)
+          new Date(delivery.startedAt).getTime()) /
+        (1000 * 60)
         : 0
 
     const rating = delivery.rating?.rating || 0
@@ -571,8 +571,8 @@ const getDriverPerformance = async (
     const duration =
       hiring.startedAt && hiring.completedAt
         ? (new Date(hiring.completedAt).getTime() -
-            new Date(hiring.startedAt).getTime()) /
-          (1000 * 60)
+          new Date(hiring.startedAt).getTime()) /
+        (1000 * 60)
         : 0
 
     const rating = hiring.rating?.rating || 0
@@ -645,10 +645,10 @@ const getDriverPerformance = async (
   const averageRating =
     allRatings.length > 0
       ? parseFloat(
-          (allRatings.reduce((a, b) => a + b, 0) / allRatings.length).toFixed(
-            1,
-          ),
-        )
+        (allRatings.reduce((a, b) => a + b, 0) / allRatings.length).toFixed(
+          1,
+        ),
+      )
       : 0
 
   const allTimes = [
@@ -689,26 +689,26 @@ const getDriverPerformance = async (
   const averageDeliveryTime =
     allTimes.length > 0
       ? parseFloat(
-          (allTimes.reduce((a, b) => a + b, 0) / allTimes.length).toFixed(1),
-        )
+        (allTimes.reduce((a, b) => a + b, 0) / allTimes.length).toFixed(1),
+      )
       : 0
 
   // Format day-wise data for response
   const days =
     period === "daily"
       ? Object.entries(dayWiseData).map(([day, data]) => ({
-          day,
-          deliveries: data.deliveries,
-          distance: parseFloat(data.distance.toFixed(2)),
-          averageRating:
-            data.ratingCount > 0
-              ? parseFloat((data.totalRating / data.ratingCount).toFixed(1))
-              : 0,
-          averageTime:
-            data.timeCount > 0
-              ? parseFloat((data.totalTime / data.timeCount).toFixed(1))
-              : 0,
-        }))
+        day,
+        deliveries: data.deliveries,
+        distance: parseFloat(data.distance.toFixed(2)),
+        averageRating:
+          data.ratingCount > 0
+            ? parseFloat((data.totalRating / data.ratingCount).toFixed(1))
+            : 0,
+        averageTime:
+          data.timeCount > 0
+            ? parseFloat((data.totalTime / data.timeCount).toFixed(1))
+            : 0,
+      }))
       : []
 
   return {
@@ -925,9 +925,9 @@ const getDriverEarnings = async (
   const days =
     period === "daily"
       ? Object.entries(dayWiseData).map(([day, earning]) => ({
-          day,
-          earning: parseFloat(earning.toFixed(2)),
-        }))
+        day,
+        earning: parseFloat(earning.toFixed(2)),
+      }))
       : []
 
   return {
@@ -1308,6 +1308,7 @@ const getEarningOverview = async (userId: string) => {
 
   return {
     totalearning: format(totalearning),
+    withdrawnAmount: format(driver?.withdrawnEarnings || 0),
     daily: {
       ...Object.fromEntries(Object.entries(daily).map(([k, v]) => [k, format(v)])),
       earning: format(dailyEarning),
