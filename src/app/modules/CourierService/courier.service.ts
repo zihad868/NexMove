@@ -20,7 +20,7 @@ import { calculateJourneyTimeEstimate } from "../../utils/googleMaps";
 import { NotificationService } from "../Notification/notification.service";
 import redis from "../../../redis";
 import courierPinEmailQueue from "../../../queues/courierPinEmailQueue";
-import { emitToUser } from "../../helpers/socketHelper";
+import { emitToUser, emitToDrivers } from "../../helpers/socketHelper";
 import { locationTrackingService } from "../Location/location-tracking.service";
 
 // ============ HELPER FUNCTIONS ============
@@ -1046,6 +1046,16 @@ const findDriver = async (
         { jobId: `receiver-pin-${updatedDelivery.id}-${Date.now()}` } // Ensure uniqueness for retries
       );
     }
+
+    emitToDrivers("available-courier-list", {
+      success: true,
+      shouldRefetch: true,
+      event: "COURIER_CREATED",
+      courier: updatedDelivery,
+      deliveryId: updatedDelivery.id,
+      message: "New courier request available",
+      timestamp: new Date().toISOString(),
+    })
 
     return updatedDelivery;
   } catch (error) {

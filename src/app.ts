@@ -10,7 +10,13 @@ import redis from "./redis"
 
 const app: Application = express()
 export const corsOptions = {
-  origin: ["http://localhost:3001", "http://localhost:3000", "http://206.162.244.141:3000"],
+  origin: [
+    "http://localhost:3001",
+    "http://localhost:3000",
+    "http://206.162.244.141:3000",
+    "https://rental.dashboard.ridedrop.org",
+    "https://admin.dashboard.ridedrop.org"
+  ],
   methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
   allowedHeaders: ["Content-Type", "Authorization"],
   credentials: true,
