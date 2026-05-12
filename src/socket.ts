@@ -1378,54 +1378,57 @@ class RideSocket {
         "courier-share-location",
         async (data: {
           userId: string;
-          courierId: string;
+          courierDeliveryId: string;
           lat: number;
           lng: number;
         }) => {
           try {
             const parsed = typeof data === "string" ? JSON.parse(data) : data;
-            const { userId, rideId, lat, lng } = parsed;
+            const { userId, courierId, lat, lng } = parsed;
 
-            if (!rideId || lat === undefined || lng === undefined) {
+            console.log("courier-share-location", userId, courierId, lat, lng);
+
+            if (!courierId || lat === undefined || lng === undefined) {
               socket.emit("error", {
-                message: "ride-share-location requires rideId, lat, and lng",
+                message:
+                  "courier-share-location requires courierDeliveryId, lat, and lng",
               });
               return;
             }
 
-            const ride = await prisma.ride.findUnique({
-              where: { id: rideId },
+            const courierDelivery = await prisma.courierDelivery.findUnique({
+              where: { id: courierId },
             });
 
-            if (!ride) {
-              socket.emit("error", { message: "Ride not found" });
+            if (!courierDelivery) {
+              socket.emit("error", { message: "Courier not found" });
               return;
             }
 
             // emit to self
-            socket.emit("ride-share-location", {
+            socket.emit("courier-share-location", {
               userId,
-              rideId,
+              courierId,
               lat,
               lng,
               timestamp: new Date().toISOString(),
             });
 
-            emitToUser(ride.userId, "ride-share-location", {
+            emitToUser(courierDelivery.userId, "courier-share-location", {
               userId,
-              rideId,
+              courierId,
               lat,
               lng,
               timestamp: new Date().toISOString(),
             });
 
             console.log(
-              `Driver ${userId} sharing location for ride ${rideId}: ${lat}, ${lng}`,
+              `Driver ${userId} sharing location for courier ${courierId}: ${lat}, ${lng}`,
             );
           } catch (error) {
-            console.error("Error in ride-share-location:", error);
+            console.error("Error in courier-share-location:", error);
             socket.emit("error", {
-              message: "Failed to share ride location",
+              message: "Failed to share courier location",
             });
           }
         },
