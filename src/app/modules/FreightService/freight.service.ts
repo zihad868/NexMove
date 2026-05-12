@@ -412,7 +412,8 @@ const acceptOffer = async (
       },
     )
 
-    emitToUser(offer.driverId, "freight-offer-accepted", {
+    console.log('Emitting to driver:', offer.driverId);
+    emitToDriver(offer.driverId, "freight-offer-accepted", {
       success: true,
       message: "Offer accepted successfully",
       freightId: offer.freightId,
@@ -569,7 +570,15 @@ const startFreight = async (
       throw new ApiError(404, "Freight request not found")
     }
 
-    if (freight.driverId !== driverId) {
+    const driver = await prisma.driver.findUnique({
+      where: { userId: driverId },
+    })
+
+    if (!driver) {
+      throw new ApiError(404, "Driver not found")
+    }
+
+    if (freight.driverId !== driver.id) {
       throw new ApiError(403, "Unauthorized - driver mismatch")
     }
 
@@ -638,7 +647,15 @@ const confirmDelivery = async (
       throw new ApiError(404, "Freight request not found")
     }
 
-    if (freight.driverId !== payload.driverId) {
+    const driver = await prisma.driver.findUnique({
+      where: { userId: payload.driverId },
+    })
+
+    if (!driver) {
+      throw new ApiError(404, "Driver not found")
+    }
+
+    if (freight.driverId !== driver.id) {
       throw new ApiError(403, "Unauthorized - driver mismatch")
     }
 
@@ -928,7 +945,7 @@ const userCompleteFreight = async (
   })
 
   if (freight.driverId) {
-    emitToUser(freight.driverId, "freight-completed", {
+    emitToDriver(freight.driverId, "freight-completed", {
       success: true,
       freightId,
       status: FreightStatus.COMPLETED,
@@ -950,7 +967,15 @@ const driverConfirmPayment = async (
     throw new ApiError(404, "Freight request not found")
   }
 
-  if (freight.driverId !== driverId) {
+  const driver = await prisma.driver.findUnique({
+    where: { userId: driverId },
+  })
+
+  if (!driver) {
+    throw new ApiError(404, "Driver not found")
+  }
+
+  if (freight.driverId !== driver.id) {
     throw new ApiError(403, "Not authorized to confirm payment for this freight")
   }
 

@@ -49,6 +49,13 @@ router.get(
   DriverController.getTodayRide
 )
 
+// Ride performance stats
+router.get(
+  "/ride-performance",
+  auth(UserRole.USER),
+  DriverController.getRidePerformance
+)
+
 // Get driver by ID - must be last to avoid catching other routes
 router.get(
   "/:id",
