@@ -51,7 +51,7 @@ router.get(
 
 // Ride performance stats
 router.get(
-  "/ride-performance",
+  "/get-ride-performance",
   auth(UserRole.USER),
   DriverController.getRidePerformance
 )
