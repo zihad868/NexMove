@@ -20,7 +20,7 @@ import { calculateJourneyTimeEstimate } from "../../utils/googleMaps";
 import { NotificationService } from "../Notification/notification.service";
 import redis from "../../../redis";
 import courierPinEmailQueue from "../../../queues/courierPinEmailQueue";
-import { emitToUser, emitToDrivers } from "../../helpers/socketHelper";
+import { emitToUser, emitToDrivers, emitToDriver } from "../../helpers/socketHelper";
 import { locationTrackingService } from "../Location/location-tracking.service";
 
 // ============ HELPER FUNCTIONS ============
@@ -346,7 +346,11 @@ const acceptOffer = async (
       data: { status: "ACCEPTED" },
     });
 
-    emitToUser(delivery.courierId!, "courier-offer-accepted", {
+    console.log("here i am", updatedDelivery.courierId, offer.courierId);
+
+
+    // Driver send notification via socket
+    emitToUser(updatedDelivery.courierId!, "courier-offer-accepted", {
       success: true,
       message: "Offer accepted successfully",
       deliveryId: offer.deliveryId,
