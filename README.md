@@ -1,6 +1,6 @@
 # NexMove 🚀
 
-**NexMove** একটি multi-service mobility এবং logistics backend platform। এটি ride, courier, freight, driver hiring, car rental, chat এবং notifications-এর জন্য REST API ও real-time Socket.IO service প্রদান করে।
+**NexMove** is a multi-service mobility and logistics backend platform. It provides REST APIs and real-time Socket.IO services for ride sharing, courier delivery, freight services, driver hiring, car rental, chat, and notifications.
 
 ## 🌐 Project Overview
 
@@ -55,12 +55,12 @@ mindmap
       Workers
 ```
 
-- Ride-sharing এবং live location tracking
-- Courier ও freight delivery management
+- Ride-sharing and live location tracking
+- Courier and freight delivery management
 - Driver registration and hiring
-- Vehicle listing ও car rental system
+- Vehicle listing and car rental system
 - Real-time notifications and chat
-- Payment, SMS, email, push notification এবং file upload
+- Payment, SMS, email, push notifications, and file upload
 - Admin dashboard and pricing management
 
 ## 🏗️ Technology
